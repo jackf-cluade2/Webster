@@ -26,11 +26,10 @@ Webster builds websites for business owners with an AI agent, then refreshes the
 
 | Plan | Price | Sites | Billing |
 | --- | --- | --- | --- |
-| Standard | $36 | 1–3 | Monthly subscription, 3-day free trial (card up front, charged day 4) |
-| Advanced | $192 | 1–8 | One payment, 6 months, custom domain + growth report |
-| Professional | $348 | 1–20 | One payment, 12 months, white-label, store/bookings, quarterly redesign |
-| Webster Unlimited | $650 | No limit | One payment, 12 months |
-| Agency | $200 | No limit | Monthly subscription. Required for store agencies and cold-calling website agencies |
+| Standard | $36 | 1–24 | Monthly subscription, 3-day free trial (card up front, charged day 4) |
+| Advanced | $192 | 1–48 | One payment, 6 months, custom domain + growth report |
+| Professional | $348 | 1–96 | One payment, 12 months, white-label, store/bookings, quarterly redesign |
+| Webster Unlimited | $650 | No limit | One payment, 12 months. Most required for agencies (store and cold-calling agencies): unlimited client sites, 100 previews a day, client tools |
 
 ## Run it locally
 
@@ -63,7 +62,7 @@ they don't want. Each agent has one-click ready-made tasks, simple pickers (plat
 follow-ups ("Shorter", "More versions"), so nobody has to write a long prompt. Agents and their prompts live in
 `src/lib/team.ts`. Monthly request allowances per plan are in `src/lib/plans.ts` (`agentTasks`).
 
-## Agency tools
+## Agency tools (Webster Unlimited is the plan made for agencies)
 
 - **Free AI preview** (`/preview`, and the Clients page): rebuilds any public website from its address. Only public
   http(s) addresses are fetched (private networks are blocked, redirects re-checked, size and time capped). Daily

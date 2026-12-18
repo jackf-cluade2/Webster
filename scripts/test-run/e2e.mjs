@@ -323,11 +323,13 @@ try {
   await cp.waitForURL(/saved=access-removed/);
   check(sql(`select count(*) from site_collaborators where site_id='${siteId}'`) === "0", "Owner can remove the agency's access");
 
-  // 10b. Agency plan
+  // 10b. Webster Unlimited is labeled for agencies; the old Agency plan is gone
   await page.goto(`${APP}/pricing`);
-  check((await page.locator("text=Required for store agencies and cold-calling website agencies").count()) > 0, "Agency plan shown as required for agencies");
+  check((await page.locator("text=Most required for agencies").count()) > 0 && (await page.locator("text=$200").count()) === 0, "Webster Unlimited shown as most required for agencies");
   await page.goto(`${APP}/checkout/agency`);
-  check((await page.locator("input[name=agency]").count()) === 1 && (await page.locator("text=$200").count()) > 0, "Agency checkout asks for agency confirmation");
+  check((await page.locator("text=Your plan").count()) === 0 && (await page.locator("button:has-text('Continue to secure checkout'), button:has-text('Start my')").count()) === 0, "Agency plan removed");
+  await page.goto(`${APP}/pricing`);
+  check((await page.locator("text=1 to 24 websites").count()) === 1 && (await page.locator("text=1 to 96 websites").count()) === 1, "New site limits shown (24 / 48 / 96 / unlimited)");
 
   // 11. Trial reminder
   sql(`update profiles set plan_status='trialing', trial_ends_at = now() + interval '12 hours', trial_reminder_sent_at=null, cancel_at_period_end=false where id='${userId}'`);

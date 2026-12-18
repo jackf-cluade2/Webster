@@ -4,7 +4,7 @@ create table public.profiles (
   id uuid primary key references auth.users on delete cascade,
   email text,
   agent_name text not null default 'Webster',
-  plan text check (plan in ('standard', 'advanced', 'professional', 'unlimited', 'agency')),
+  plan text check (plan in ('standard', 'advanced', 'professional', 'unlimited')),
   plan_status text not null default 'none', -- none | trialing | active | past_due | canceled | expired
   plan_expires_at timestamptz,               -- end of paid period for one-time plans
   stripe_customer_id text unique,

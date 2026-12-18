@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { SubmitButton } from "@/components/SubmitButton";
-import { agencyWording, autoRenewalWording, START_NOW_WORDING } from "@/lib/consent";
+import { autoRenewalWording, START_NOW_WORDING } from "@/lib/consent";
 import { getPlan } from "@/lib/plans";
 
 export const metadata = { title: "Checkout · Webster" };
@@ -23,7 +23,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
         <div className="mt-4 rounded-2xl border border-white/10 bg-charcoal/60 p-8">
           <p className="text-sm uppercase tracking-widest text-emerald">Your plan</p>
           <h1 className="mt-1 text-3xl font-bold text-white">{plan.name}</h1>
-          {plan.requiredFor && <p className="mt-2 text-sm font-medium text-amber-300">{plan.requiredFor}</p>}
+          {plan.audience && <p className="mt-2 text-sm font-medium text-amber-300">{plan.audience}</p>}
           <p className="mt-2 text-2xl font-semibold text-white">
             ${plan.price}
             <span className="text-base font-normal text-slate-400"> {plan.billing === "monthly" ? "per month" : `once, for ${plan.months} months`}</span>
@@ -49,12 +49,6 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
               <label className="flex items-start gap-3 text-sm text-slate-300">
                 <input type="checkbox" name="auto_renewal" required className="mt-1 accent-emerald" />
                 <span>{autoRenewalWording(plan)}</span>
-              </label>
-            )}
-            {plan.requiredFor && (
-              <label className="flex items-start gap-3 text-sm text-slate-300">
-                <input type="checkbox" name="agency" required className="mt-1 accent-emerald" />
-                <span>{agencyWording(plan)}</span>
               </label>
             )}
             <label className="flex items-start gap-3 text-sm text-slate-300">

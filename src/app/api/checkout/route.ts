@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { agencyWording, autoRenewalWording, START_NOW_WORDING } from "@/lib/consent";
+import { autoRenewalWording, START_NOW_WORDING } from "@/lib/consent";
 import { getPlan } from "@/lib/plans";
 import { getStripe } from "@/lib/stripe";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -21,10 +21,8 @@ export async function POST(request: Request) {
 
   // Both tick boxes are required. Save exactly what the customer agreed to.
   const needsRenewal = plan.billing === "monthly";
-  const needsAgency = !!plan.requiredFor;
   if (
     (needsRenewal && form.get("auto_renewal") !== "on") ||
-    (needsAgency && form.get("agency") !== "on") ||
     form.get("start_now") !== "on"
   ) {
     const msg = encodeURIComponent("Please tick the boxes to continue.");
@@ -52,7 +50,6 @@ export async function POST(request: Request) {
   };
   await admin.from("consents").insert([
     ...(needsRenewal ? [{ ...proof, kind: "auto_renewal", wording: autoRenewalWording(plan) }] : []),
-    ...(needsAgency ? [{ ...proof, kind: "agency", wording: agencyWording(plan) }] : []),
     { ...proof, kind: "start_now", wording: START_NOW_WORDING },
   ]);
 

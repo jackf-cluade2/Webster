@@ -1,7 +1,7 @@
 // Single source of truth for Webster's plans. Prices are in US dollars.
 // Stripe price IDs come from env vars so test and live mode can differ.
 
-export type PlanId = "standard" | "advanced" | "professional" | "unlimited" | "agency";
+export type PlanId = "standard" | "advanced" | "professional" | "unlimited";
 
 export type Plan = {
   id: PlanId;
@@ -19,17 +19,17 @@ export type Plan = {
   /** Free website previews from a web address, per day. */
   previewsPerDay: number;
   badge?: string;
-  /** Who must use this plan (shown prominently on the card and at checkout). */
-  requiredFor?: string;
+  /** Who this plan is made for (shown prominently on the card and at checkout). */
+  audience?: string;
   features: string[];
   /** Plain-language billing terms shown under the buy button (required for clear auto-renewal disclosure). */
   terms: string;
   stripePriceEnv: string;
 };
 
-// NOTE before launch: "Monthly growth report", "White-label", "Online store and bookings",
-// "Quarterly redesign" and "Priority building" are promised below but not built yet. Build them, or remove
-// them from this list, before taking real payments.
+// NOTE before launch: "Monthly growth report", "White-label", "Online store and bookings" and
+// "Quarterly redesign" are promised below but not built yet. Build them, or remove them from this
+// list, before taking real payments.
 
 export const PLANS: Plan[] = [
   {
@@ -39,13 +39,13 @@ export const PLANS: Plan[] = [
     billing: "monthly",
     months: 1,
     priceLabel: "$36 billed monthly",
-    siteLimit: 3,
+    siteLimit: 24,
     trialDays: 3,
     agentTasks: 10,
     previewsPerDay: 3,
     badge: "3-day free trial",
     features: [
-      "1 to 3 sites",
+      "1 to 24 websites",
       "Your own AI agent (name it anything)",
       "AI team: ad writer, script writer, marketing and SEO (10 requests a month)",
       "Unlimited updates while active",
@@ -62,13 +62,13 @@ export const PLANS: Plan[] = [
     billing: "once",
     months: 6,
     priceLabel: "$192 paid once for 6 months",
-    siteLimit: 8,
+    siteLimit: 48,
     trialDays: 0,
     agentTasks: 50,
     previewsPerDay: 5,
     features: [
       "Everything in Standard",
-      "1 to 8 sites",
+      "1 to 48 websites",
       "50 AI team requests a month",
       "Use your own domain",
       "Monthly growth report",
@@ -83,14 +83,14 @@ export const PLANS: Plan[] = [
     billing: "once",
     months: 12,
     priceLabel: "$348 paid once for 12 months",
-    siteLimit: 20,
+    siteLimit: 96,
     trialDays: 0,
     agentTasks: 125,
     previewsPerDay: 10,
     badge: "Best value",
     features: [
       "Everything in Advanced",
-      "1 to 20 sites",
+      "1 to 96 websites",
       "125 AI team requests a month",
       "White-label for client work",
       "Online store and bookings",
@@ -109,42 +109,23 @@ export const PLANS: Plan[] = [
     siteLimit: null,
     trialDays: 0,
     agentTasks: null,
-    previewsPerDay: 25,
-    features: ["Everything in Professional", "Unlimited sites", "Unlimited AI team requests (fair use)"],
+    previewsPerDay: 100,
+    badge: "Most required for agencies",
+    audience: "Most required for agencies, including store agencies and cold-calling website agencies",
+    features: [
+      "Everything in Professional",
+      "Unlimited sites and client sites",
+      "Unlimited AI team requests (fair use)",
+      "100 free website previews a day to win new clients",
+      "Keep access to client sites after handover",
+      "Choose who pays: you or your client",
+      "Monthly client check-ins with reminders",
+    ],
     terms: "One payment of $650 for 12 months. Does not renew automatically.",
     stripePriceEnv: "STRIPE_PRICE_UNLIMITED",
   },
-  {
-    id: "agency",
-    name: "Agency",
-    price: 200,
-    billing: "monthly",
-    months: 1,
-    priceLabel: "$200 billed monthly",
-    siteLimit: null,
-    trialDays: 0,
-    agentTasks: 350,
-    previewsPerDay: 100,
-    badge: "For agencies",
-    requiredFor: "Required for store agencies and cold-calling website agencies",
-    features: [
-      "Everything in Webster Unlimited, with 350 AI team requests a month",
-      "Unlimited client sites",
-      "100 free website previews a day to win new clients",
-      "Keep access to client sites after handover, with monthly check-in reminders",
-      "White-label: your brand, not ours",
-      "Bulk handover of sites to clients",
-      "Priority building, first in line every month",
-      "A fresh design for every client, every month",
-    ],
-    terms: "$200 every month until you cancel. Cancel any time in Billing.",
-    stripePriceEnv: "STRIPE_PRICE_AGENCY",
-  },
 ];
 
-/** Plans for individual businesses and freelancers, shown as the main row of cards. */
-export const CORE_PLANS = PLANS.filter((p) => p.id !== "agency");
-export const AGENCY_PLAN = PLANS.find((p) => p.id === "agency")!;
 
 export function getPlan(id: string): Plan | undefined {
   return PLANS.find((p) => p.id === id);
