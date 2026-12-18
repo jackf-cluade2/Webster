@@ -54,13 +54,14 @@ Pages are served with a CSP sandbox so a site's scripts can't touch Webster's ow
 
 Vercel Cron calls `/api/cron/monthly-refresh` daily. It prepares a refresh for up to 5 live sites that haven't been refreshed in 30 days and whose owner's plan is still active. The refresh is saved as a draft and the owner gets an email; nothing goes live until they press **Publish refresh**. Every published version is saved, so owners can restore an older one.
 
-## AI team
+## One AI agent with skills
 
-Besides the website agent, every plan gets specialist agents at `/dashboard/agents`: Ad writer, Script writer,
-Marketing strategist, SEO and Google, and an All-in-one agent that combines them. Customers can switch off the ones
-they don't want. Each agent has one-click ready-made tasks, simple pickers (platform, tone, length) and one-click
-follow-ups ("Shorter", "More versions"), so nobody has to write a long prompt. Agents and their prompts live in
-`src/lib/team.ts`. Monthly request allowances per plan are in `src/lib/plans.ts` (`agentTasks`).
+Every customer has one AI agent under the name they give it. Besides building and refreshing websites, it has
+skills it switches to on its own when a request needs them: ads, scripts, marketing and SEO (plus growth packs that
+mix them). The page at `/dashboard/agents` has one ask box with ready-made tasks grouped by skill, a tone picker and
+one-click follow-ups ("Shorter", "More versions"), so nobody has to write a long prompt. Each answer shows which
+skills the agent used. Skills and their prompts live in `src/lib/team.ts`. Monthly request allowances per plan are in
+`src/lib/plans.ts` (`agentTasks`).
 
 ## Agency tools (Webster Unlimited is the plan made for agencies)
 

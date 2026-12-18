@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { TEAM } from "@/lib/team";
+import { SKILLS } from "@/lib/team";
 import { PricingCards } from "@/components/PricingCards";
 import { Reveal } from "@/components/Reveal";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
@@ -150,20 +150,20 @@ export default function Home() {
         </section>
 
         <section className="mx-auto max-w-6xl px-6 py-20">
-          <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">Your AI team</p>
-          <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">A marketing team that never sleeps</h2>
+          <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">One agent, every skill</p>
+          <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">Your agent does more than websites</h2>
           <p className="reveal mx-auto mt-3 max-w-2xl text-center text-slate-400">
-            Every plan comes with specialist AI agents. Use the All-in-one agent for everything, or just the one you need. Pick a ready-made task and get work you can copy and use.
+            Name your agent anything you like. Ask it for ads, a video script or this month&apos;s posts, and it switches to the right skill on its own. You get work you can copy and use.
           </p>
           <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
-            {TEAM.map((a) => (
-              <div key={a.id} className={`reveal rounded-2xl border p-5 ${a.id === "team" ? "border-emerald/50 bg-emerald/5" : "border-white/10 bg-charcoal/40"}`}>
-                <h3 className="font-semibold text-white">{a.name}</h3>
-                <p className="mt-2 text-sm text-slate-400">{a.tagline}</p>
+            {SKILLS.map((s) => (
+              <div key={s.id} className="reveal rounded-2xl border border-white/10 bg-charcoal/40 p-5">
+                <h3 className="font-semibold text-white">{s.label}</h3>
+                <p className="mt-2 text-sm text-slate-400">{s.tagline}</p>
               </div>
             ))}
           </div>
-          <p className="reveal mt-4 text-center text-xs text-slate-500">AI agents: always check facts and offers before you publish.</p>
+          <p className="reveal mt-4 text-center text-xs text-slate-500">Your agent is an AI. Always check facts and offers before you publish.</p>
         </section>
 
         <section className="mx-auto max-w-6xl px-6 py-20">

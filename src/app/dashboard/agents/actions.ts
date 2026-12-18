@@ -1,11 +1,11 @@
 "use server";
 import { redirect } from "next/navigation";
-import { friendlyAgentError, runTeamAgent, type ChatMessage } from "@/lib/agent";
+import { friendlyAgentError, runSkillAgent, type ChatMessage } from "@/lib/agent";
 import { hasActivePlan } from "@/lib/billing";
 import { publicSiteUrl } from "@/lib/domains";
 import { getPlan } from "@/lib/plans";
 import { validateAgentName } from "@/lib/agent-name";
-import { agentPromptLabel, getTeamAgent, TEAM } from "@/lib/team";
+import { ALL_EXPERTISE, SKILLS, splitSkills } from "@/lib/team";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 async function me() {
@@ -21,14 +21,14 @@ async function me() {
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
-/** Checks and counts one AI team request against the plan's monthly allowance. Returns an error message or null. */
+/** Checks and counts one AI agent request against the plan's monthly allowance. Returns an error message or null. */
 async function spendOneRequest(profile: Record<string, unknown> & { id: string; plan: string | null }) {
-  if (!hasActivePlan(profile as never)) return "Pick a plan to use your AI team.";
+  if (!hasActivePlan(profile as never)) return "Pick a plan to use your AI agent.";
   const limit = getPlan(profile.plan ?? "")?.agentTasks ?? 0;
   const month = thisMonth();
   const used = profile.agent_tasks_month === month ? Number(profile.agent_tasks_used ?? 0) : 0;
   if (limit !== null && used >= limit) {
-    return `You've used all ${limit} AI team requests for this month. They reset on the 1st, or upgrade for more.`;
+    return `You've used all ${limit} AI agent requests for this month. They reset on the 1st, or upgrade for more.`;
   }
   await createServiceClient().from("profiles").update({ agent_tasks_month: month, agent_tasks_used: used + 1 }).eq("id", profile.id);
   return null;
@@ -54,36 +54,40 @@ async function businessContext(userId: string, siteId: string, typed: string) {
   return { siteId: null, text: typed.trim().slice(0, 2000) || "Not given. Ask one quick question about the business if you need it, then do your best with placeholders." };
 }
 
-function composeRequest(form: FormData, agentId: string) {
-  const agent = getTeamAgent(agentId)!;
+function composeRequest(form: FormData) {
   const request = String(form.get("request") ?? "").trim().slice(0, 6000);
-  const picks = agent.options
-    .map((o) => [o.label, String(form.get(o.name) ?? "")] as const)
-    .filter(([, v]) => v)
-    .map(([k, v]) => `${k}: ${v}`);
-  return picks.length ? `${request}\n\n${picks.join("\n")}` : request;
+  const tone = String(form.get("tone") ?? "");
+  return tone && request ? `${request}\n\nTone: ${tone}` : request;
+}
+
+/** Ask the agent and split its answer into the skills it used and the work itself. */
+async function ask(profile: { agent_name: string }, businessText: string, messages: ChatMessage[]) {
+  const raw = await runSkillAgent({
+    agentName: profile.agent_name,
+    expertise: ALL_EXPERTISE,
+    skillIds: SKILLS.map((s) => s.id),
+    businessContext: businessText,
+    messages,
+  });
+  return { raw, ...splitSkills(raw) };
 }
 
 export async function startThread(formData: FormData) {
   const { user, profile } = await me();
-  const agentId = String(formData.get("agent") ?? "team");
-  const agent = getTeamAgent(agentId);
-  if (!agent) redirect("/dashboard/agents");
-  const content = composeRequest(formData, agent.id);
-  const back = `/dashboard/agents/new?agent=${agent.id}`;
-  if (!content.trim()) redirect(`${back}&error=${encodeURIComponent("Tell your agent what you need, or pick one of the ready-made tasks.")}`);
+  const content = composeRequest(formData);
+  const back = "/dashboard/agents";
+  if (!content.trim()) redirect(`${back}?error=${encodeURIComponent("Tell your agent what you need, or pick one of the ready-made tasks.")}`);
 
   const limitError = await spendOneRequest(profile);
-  if (limitError) redirect(`${back}&error=${encodeURIComponent(limitError)}`);
+  if (limitError) redirect(`${back}?error=${encodeURIComponent(limitError)}`);
 
   const business = await businessContext(user.id, String(formData.get("site_id") ?? ""), String(formData.get("business") ?? ""));
-  const messages: ChatMessage[] = [{ role: "user", content }];
-  let answer: string;
+  let answer: Awaited<ReturnType<typeof ask>>;
   try {
-    answer = await runTeamAgent({ expertise: agent.expertise, agentLabel: agentPromptLabel(agent, profile), businessContext: business.text, messages });
+    answer = await ask(profile, business.text, [{ role: "user", content }]);
   } catch (err) {
-    console.error("Team agent failed", err);
-    redirect(`${back}&error=${encodeURIComponent(friendlyAgentError(err))}`);
+    console.error("Agent failed", err);
+    redirect(`${back}?error=${encodeURIComponent(friendlyAgentError(err))}`);
   }
 
   const now = new Date().toISOString();
@@ -91,12 +95,12 @@ export async function startThread(formData: FormData) {
     .from("agent_threads")
     .insert({
       owner_id: user.id,
-      agent: agent.id,
+      agent: "agent",
       site_id: business.siteId,
       title: content.split("\n")[0].slice(0, 90),
       messages: [
         { role: "user", content, at: now },
-        { role: "assistant", content: answer, at: now },
+        { role: "assistant", content: answer.body, skills: answer.skills, at: now },
       ],
       updated_at: now,
     })
@@ -116,21 +120,30 @@ export async function replyThread(formData: FormData) {
   const limitError = await spendOneRequest(profile);
   if (limitError) redirect(`/dashboard/agents/${id}?error=${encodeURIComponent(limitError)}`);
 
-  const agent = getTeamAgent(thread.agent) ?? TEAM[0];
   const business = await businessContext(user.id, thread.site_id ?? "", "");
-  const history = (thread.messages as (ChatMessage & { at: string })[]).slice(-12);
-  const messages: ChatMessage[] = [...history.map(({ role, content }) => ({ role, content })), { role: "user", content }];
-  let answer: string;
+  const history = (thread.messages as (ChatMessage & { skills?: string[] })[]).slice(-12);
+  // Earlier answers are replayed with their skills line, the way the agent wrote them.
+  const messages: ChatMessage[] = [
+    ...history.map((m) => ({
+      role: m.role,
+      content: m.role === "assistant" && m.skills?.length ? `[skills: ${m.skills.join(", ")}]\n${m.content}` : m.content,
+    })),
+    { role: "user", content },
+  ];
+  let answer: Awaited<ReturnType<typeof ask>>;
   try {
-    answer = await runTeamAgent({ expertise: agent.expertise, agentLabel: agentPromptLabel(agent, profile), businessContext: business.text, messages });
+    answer = await ask(profile, business.text, messages);
   } catch (err) {
-    console.error("Team agent failed", err);
+    console.error("Agent failed", err);
     redirect(`/dashboard/agents/${id}?error=${encodeURIComponent(friendlyAgentError(err))}`);
   }
   const now = new Date().toISOString();
   await db
     .from("agent_threads")
-    .update({ messages: [...thread.messages, { role: "user", content, at: now }, { role: "assistant", content: answer, at: now }], updated_at: now })
+    .update({
+      messages: [...thread.messages, { role: "user", content, at: now }, { role: "assistant", content: answer.body, skills: answer.skills, at: now }],
+      updated_at: now,
+    })
     .eq("id", id);
   redirect(`/dashboard/agents/${id}?turn=${thread.messages.length + 2}`);
 }
@@ -141,38 +154,11 @@ export async function deleteThread(formData: FormData) {
   redirect("/dashboard/agents?saved=deleted");
 }
 
-/** Choose which agents to show. Picking only one is fine: the rest are hidden, not removed. */
-export async function saveTeam(formData: FormData) {
+/** Rename the agent from its own page. Same filter as everywhere else. */
+export async function renameMyAgent(formData: FormData) {
   const { user } = await me();
-  const picked = formData.getAll("agents").map(String).filter((a) => TEAM.some((t) => t.id === a));
-  if (!picked.length) redirect(`/dashboard/agents?error=${encodeURIComponent("Keep at least one agent switched on.")}`);
-  await createServiceClient()
-    .from("profiles")
-    .update({ agents_enabled: picked.length === TEAM.length ? [] : picked })
-    .eq("id", user.id);
-  redirect("/dashboard/agents?saved=team");
-}
-
-/** Give any agent on the team its own name. Uses the same filter as the main agent name. */
-export async function renameTeamAgent(formData: FormData) {
-  const { user, profile } = await me();
-  const agent = getTeamAgent(String(formData.get("agent") ?? ""));
-  if (!agent) redirect("/dashboard/agents");
-  const raw = String(formData.get("name") ?? "").trim();
-  const db = createServiceClient();
-  const names = { ...(profile.agent_names ?? {}) } as Record<string, string>;
-  if (!raw) {
-    // Empty = go back to the role name (the All-in-one agent always keeps a name).
-    if (agent.id !== "team") delete names[agent.id];
-  } else {
-    const result = validateAgentName(raw);
-    if (!result.ok) redirect(`/dashboard/agents?error=${encodeURIComponent(result.error)}`);
-    if (agent.id === "team") {
-      await db.from("profiles").update({ agent_name: result.name }).eq("id", user.id);
-      redirect("/dashboard/agents?saved=agent");
-    }
-    names[agent.id] = result.name;
-  }
-  await db.from("profiles").update({ agent_names: names }).eq("id", user.id);
+  const result = validateAgentName(String(formData.get("agent_name") ?? ""));
+  if (!result.ok) redirect(`/dashboard/agents?error=${encodeURIComponent(result.error)}`);
+  await createServiceClient().from("profiles").update({ agent_name: result.name }).eq("id", user.id);
   redirect("/dashboard/agents?saved=agent");
 }

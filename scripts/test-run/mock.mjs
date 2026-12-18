@@ -22,12 +22,12 @@ http.createServer((req, res) => {
         res.end();
       };
       const system = typeof j.system === "string" ? j.system : "";
-      if (system.includes("Webster AI team")) {
-        const role = (system.match(/You are the (.*?) on the Webster AI team/) || [])[1];
+      if (system.includes("the customer's AI agent inside Webster")) {
+        const role = (system.match(/You are (.*?), the customer's AI agent/) || [])[1];
         const biz = (system.match(/<business>\n([^\n]*)/) || [])[1];
         const last = j.messages[j.messages.length - 1].content;
         log("TEAM role=" + JSON.stringify(role), "biz=" + JSON.stringify(biz), "turns=" + j.messages.length, "effort=" + j.output_config?.effort, "ask=" + JSON.stringify(last.slice(0, 80)));
-        return sse(`## Ad 1\n**Headline:** Fresh bread daily\n- Main text: Warm sourdough every morning.\n- Call to action: Order now\n\n## Ad 2\n1. First idea\n2. Second idea\n\nNext step: test both ads for a week. (turn ${j.messages.length}) <script>alert(1)</script>`);
+        return sse(`[skills: ads, scripts]\n## Ad 1\n**Headline:** Fresh bread daily\n- Main text: Warm sourdough every morning.\n- Call to action: Order now\n\n## Ad 2\n1. First idea\n2. Second idea\n\nNext step: test both ads for a week. (turn ${j.messages.length}) <script>alert(1)</script>`);
       }
       const prompt = j.messages[0].content;
       const name = (prompt.match(/Business name: (.*)/) || [])[1] || "Site";

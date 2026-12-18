@@ -118,23 +118,27 @@ ${source.text.slice(0, 30000)}
   );
 }
 
-// ---- The AI team: ad writer, script writer, marketing, SEO and All-in-one ----
+// ---- The customer's AI agent beyond websites: growth, ads, scripts, marketing, SEO ----
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
-export async function runTeamAgent(opts: {
+/** One agent with many skills. It picks the skills a request needs and labels its answer with them. */
+export async function runSkillAgent(opts: {
+  agentName: string;
   expertise: string;
-  agentLabel: string;
+  skillIds: string[];
   businessContext: string;
   messages: ChatMessage[];
 }): Promise<string> {
-  const system = `You are the ${opts.agentLabel} on the Webster AI team. Webster helps business owners and agencies build, run and grow their brands. You are an AI; if anyone asks, say so plainly.
+  const system = `You are ${opts.agentName}, the customer's AI agent inside Webster. Webster helps business owners and agencies build, run and grow their brands. You are an AI; if anyone asks, say so plainly.
 
+Besides building websites, you have these skills. Use whichever ones the request needs, and combine them when it helps:
 ${opts.expertise}
 
 How to answer:
-- Write ready-to-use work, not advice about how to write it. The owner should be able to copy and paste your answer.
-- Fit the business below. If something important is missing (an offer, a price, a date), make a sensible placeholder in [brackets] and say what to fill in, instead of asking lots of questions first.
+- Begin with exactly one line naming the skills you used, from this list: ${opts.skillIds.join(", ")}. Format: [skills: ads, scripts]
+- Then write ready-to-use work, not advice about how to write it. The owner should be able to copy and paste it.
+- Fit the business below. If something important is missing (an offer, a price, a date), use a sensible placeholder in [brackets] and say what to fill in, instead of asking lots of questions first.
 - Never invent reviews, testimonials, statistics, awards, prices or guarantees. Don't make medical, legal or financial promises.
 - Keep it easy to scan: short "## " headings, "- " bullets, numbered versions, and **bold** only for labels. No tables, no code blocks.
 - Finish with one short line suggesting a useful next step.
@@ -155,13 +159,13 @@ ${opts.businessContext}
   });
   const message = await stream.finalMessage();
   if (message.stop_reason === "refusal") {
-    throw new Error("The agent can't help with that request. Try asking in a different way.");
+    throw new Error("Your agent can't help with that request. Try asking in a different way.");
   }
   const text = message.content
     .flatMap((b) => (b.type === "text" ? [b.text] : []))
     .join("")
     .trim();
-  if (!text) throw new Error("The agent didn't send an answer. Please try again.");
+  if (!text) throw new Error("Your agent didn't send an answer. Please try again.");
   return text;
 }
 

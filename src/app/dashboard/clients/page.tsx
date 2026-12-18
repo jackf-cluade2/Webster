@@ -98,7 +98,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/dashboar
               Client sites you kept access to after handing them over. We email you when a check-in is due and when a client&apos;s monthly refresh is ready.
             </p>
           </div>
-          <Link href="/dashboard/agents/new?agent=scripts" className={ghostBtn}>Write a check-in call script</Link>
+          <Link href="/dashboard/agents?skill=scripts" className={ghostBtn}>Write a check-in call script</Link>
         </div>
         {clients.length ? (
           <ul className="mt-5 space-y-3">
@@ -127,8 +127,8 @@ export default async function ClientsPage({ searchParams }: PageProps<"/dashboar
                   <SubmitButton pendingText="Saving…" className={primaryBtn}>Log check-in</SubmitButton>
                 </form>
                 <div className="mt-3 flex flex-wrap gap-4 text-xs">
-                  <Link href={`/dashboard/agents/new?agent=scripts&site=${c.site_id}`} className="text-emerald hover:underline">Call script for this client</Link>
-                  <Link href={`/dashboard/agents/new?agent=team&site=${c.site_id}`} className="text-emerald hover:underline">Monthly growth pack</Link>
+                  <Link href={`/dashboard/agents?skill=scripts&site=${c.site_id}`} className="text-emerald hover:underline">Call script for this client</Link>
+                  <Link href={`/dashboard/agents?skill=growth&site=${c.site_id}`} className="text-emerald hover:underline">Monthly growth pack</Link>
                   {c.site!.billed_to === user.id && (
                     <form action={stopPaying}>
                       <input type="hidden" name="site_id" value={c.site_id} />

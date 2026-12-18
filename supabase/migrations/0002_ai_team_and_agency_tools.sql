@@ -1,18 +1,12 @@
--- AI team (specialist agents), agency access after handover, who pays after a transfer,
+-- The agent's extra skills, agency access after handover, who pays after a transfer,
 -- and free AI previews built from any web address.
 
--- ---- AI team ----
--- Which agents a customer wants to see. Empty array = show all of them.
-alter table public.profiles add column agents_enabled text[] not null default '{}';
--- Customer's own names for each specialist agent, e.g. {"ads": "Max"}. The All-in-one agent uses agent_name.
-alter table public.profiles add column agent_names jsonb not null default '{}';
-grant update (agents_enabled) on public.profiles to authenticated;
-
--- One conversation with one agent. Messages are stored as [{role, content, at}].
+-- ---- The agent's other skills (ads, scripts, marketing, SEO) ----
+-- One conversation with the customer's agent. Messages are stored as [{role, content, skills?, at}].
 create table public.agent_threads (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references public.profiles on delete cascade,
-  agent text not null,          -- team | ads | scripts | marketing | seo
+  agent text not null default 'agent',
   site_id uuid references public.sites on delete set null,
   title text not null default '',
   messages jsonb not null default '[]',
@@ -85,7 +79,7 @@ create index on public.previews (created_by, created_at desc);
 alter table public.previews enable row level security;
 create policy "own previews" on public.previews for select using (auth.uid() = created_by);
 
--- Monthly AI team usage (reset when the month changes). Written by the server only.
+-- Monthly AI agent usage (reset when the month changes). Written by the server only.
 alter table public.profiles
   add column agent_tasks_month text,
   add column agent_tasks_used integer not null default 0;

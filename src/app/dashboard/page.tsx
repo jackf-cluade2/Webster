@@ -114,10 +114,10 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
       <Link href="/dashboard/agents" className={`${card} mt-10 flex flex-wrap items-center justify-between gap-4 border-emerald/30 transition hover:border-emerald/60`}>
         <span>
-          <span className="block text-lg font-semibold text-white">Your AI team</span>
-          <span className="text-sm text-slate-400">Ad writer, script writer, marketing and SEO agents, or all of them in one chat.</span>
+          <span className="block text-lg font-semibold text-white">{profile.agent_name} does more than websites</span>
+          <span className="text-sm text-slate-400">Ask for ads, video and call scripts, social posts, emails or SEO. It picks the right skill on its own.</span>
         </span>
-        <span className={primaryBtn}>Open AI team</span>
+        <span className={primaryBtn}>Ask {profile.agent_name}</span>
       </Link>
 
       <div className="mt-12 grid gap-6 lg:grid-cols-3">

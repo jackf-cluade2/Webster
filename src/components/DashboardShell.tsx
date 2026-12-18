@@ -41,7 +41,6 @@ const SAVED: Record<string, string> = {
   accepted: "The site is now yours.",
   published: "This month's refresh is live.",
   discarded: "Refresh discarded. Your site stays as it was.",
-  team: "Your AI team is saved.",
   deleted: "Deleted.",
   "access-removed": "Access removed.",
   checkin: "Check-in saved. We'll remind you again next month.",

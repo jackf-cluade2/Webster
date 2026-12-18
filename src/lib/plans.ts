@@ -14,7 +14,7 @@ export type Plan = {
   /** Max sites; null means no limit. */
   siteLimit: number | null;
   trialDays: number;
-  /** AI team requests per month (ad writer, script writer, marketing, SEO, All-in-one). null = no set limit. */
+  /** AI agent requests per month for ads, scripts, marketing and SEO work. null = no set limit. */
   agentTasks: number | null;
   /** Free website previews from a web address, per day. */
   previewsPerDay: number;
@@ -47,7 +47,7 @@ export const PLANS: Plan[] = [
     features: [
       "1 to 24 websites",
       "Your own AI agent (name it anything)",
-      "AI team: ad writer, script writer, marketing and SEO (10 requests a month)",
+      "Your agent also writes ads, scripts, marketing and SEO (10 requests a month)",
       "Unlimited updates while active",
       "A fresh design every month",
       "Hand sites to clients for free",
@@ -69,7 +69,7 @@ export const PLANS: Plan[] = [
     features: [
       "Everything in Standard",
       "1 to 48 websites",
-      "50 AI team requests a month",
+      "50 AI agent requests a month",
       "Use your own domain",
       "Monthly growth report",
     ],
@@ -91,7 +91,7 @@ export const PLANS: Plan[] = [
     features: [
       "Everything in Advanced",
       "1 to 96 websites",
-      "125 AI team requests a month",
+      "125 AI agent requests a month",
       "White-label for client work",
       "Online store and bookings",
       "Quarterly redesign",
@@ -114,7 +114,7 @@ export const PLANS: Plan[] = [
     features: [
       "Everything in Professional",
       "Unlimited sites and client sites",
-      "Unlimited AI team requests (fair use)",
+      "Unlimited AI agent requests (fair use)",
       "100 free website previews a day to win new clients",
       "Keep access to client sites after handover",
       "Choose who pays: you or your client",

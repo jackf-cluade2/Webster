@@ -6,11 +6,11 @@ import { DashboardShell, Notice, card, primaryBtn } from "@/components/Dashboard
 import { PromptBox } from "@/components/PromptBox";
 import { RichText } from "@/components/RichText";
 import { SubmitButton } from "@/components/SubmitButton";
-import { agentDisplayName, getTeamAgent } from "@/lib/team";
+import { getSkill } from "@/lib/team";
 import { createClient } from "@/lib/supabase/server";
 import { deleteThread, replyThread } from "../actions";
 
-export const metadata = { title: "AI team · Webster" };
+export const metadata = { title: "Your AI agent · Webster" };
 export const instant = false;
 
 const FOLLOW_UPS = [
@@ -33,17 +33,16 @@ export default async function Thread({ params, searchParams }: PageProps<"/dashb
   if (!user) redirect("/login?next=/dashboard/agents");
   const [{ data: thread }, { data: profile }] = await Promise.all([
     supabase.from("agent_threads").select("*, sites(name)").eq("id", id).maybeSingle(),
-    supabase.from("profiles").select("agent_name, agent_names").eq("id", user.id).single(),
+    supabase.from("profiles").select("agent_name").eq("id", user.id).single(),
   ]);
   if (!thread) notFound();
-  const agent = getTeamAgent(thread.agent);
-  const label = agent ? agentDisplayName(agent, profile ?? {}) : "Agent";
-  const messages = thread.messages as { role: "user" | "assistant"; content: string; at: string }[];
+  const label = profile?.agent_name ?? "Your agent";
+  const messages = thread.messages as { role: "user" | "assistant"; content: string; skills?: string[]; at: string }[];
   const siteName = (thread.sites as { name: string } | null)?.name;
 
   return (
     <DashboardShell>
-      <Link href="/dashboard/agents" className="text-sm text-slate-400 hover:text-white">← AI team</Link>
+      <Link href="/dashboard/agents" className="text-sm text-slate-400 hover:text-white">← {label}</Link>
       <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white">{thread.title}</h1>
@@ -69,7 +68,14 @@ export default async function Thread({ params, searchParams }: PageProps<"/dashb
           ) : (
             <div key={i} id={i === messages.length - 1 ? "latest" : undefined} className={`${card} scroll-mt-24`}>
               <div className="mb-3 flex items-center justify-between gap-2">
-                <span className="text-sm font-medium text-emerald">{label}</span>
+                <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-emerald">
+                  {label}
+                  {m.skills?.length ? (
+                    <span className="text-xs font-normal text-slate-400">
+                      used {m.skills.map((k) => getSkill(k)?.label ?? k).join(" + ")}
+                    </span>
+                  ) : null}
+                </span>
                 <CopyButton text={m.content} />
               </div>
               <RichText text={m.content} />
