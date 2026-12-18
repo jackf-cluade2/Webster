@@ -55,6 +55,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         ) : (
           <form action={mode === "signup" ? signUp : signIn} className="mt-6 space-y-4">
             <input type="hidden" name="next" value={next} />
+            {mode === "signup" && (
+              <label className="block text-sm text-slate-300">
+                Your name
+                <input name="full_name" required maxLength={60} autoComplete="name" className={field} />
+              </label>
+            )}
             <label className="block text-sm text-slate-300">
               Email
               <input name="email" type="email" required autoComplete="email" className={field} />

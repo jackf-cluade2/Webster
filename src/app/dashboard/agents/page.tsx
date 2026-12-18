@@ -51,19 +51,23 @@ export default async function AgentPage({ searchParams }: PageProps<"/dashboard/
             {name}
             <span className="rounded-full bg-emerald/15 px-2 py-0.5 text-xs font-medium text-emerald">AI agent</span>
           </h1>
-          <p className="mt-1 max-w-2xl text-slate-400">
+          <details className="group mt-2">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-white/10 px-3 py-1 text-sm text-slate-300 hover:border-emerald/50 hover:text-white [&::-webkit-details-marker]:hidden">
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+              Customize name
+            </summary>
+            <form action={renameMyAgent} className="mt-3 flex flex-wrap items-center gap-2">
+              <input name="agent_name" defaultValue={name} maxLength={24} aria-label="New name for your agent" className="w-48 rounded-lg border border-white/10 bg-obsidian px-3 py-1.5 text-white outline-none focus:border-emerald" />
+              <button className="rounded-full bg-emerald px-4 py-1.5 text-sm font-medium text-obsidian hover:bg-emerald-dark">Save</button>
+              <span className="text-xs text-slate-500">Any name you like, 2 to 24 characters.</span>
+            </form>
+          </details>
+          <p className="mt-3 max-w-2xl text-slate-400">
             One agent for everything. Ask for anything and {name} switches to the right skill on its own: ads, scripts, marketing, SEO or a full growth plan.
           </p>
         </div>
         <div className="text-right text-sm text-slate-400">
           <p>{limit === undefined ? "" : limit === null ? `${used} requests this month` : `${used} of ${limit} requests used this month`}</p>
-          <details className="mt-1">
-            <summary className="cursor-pointer hover:text-white">Rename {name}</summary>
-            <form action={renameMyAgent} className="mt-2 flex justify-end gap-2">
-              <input name="agent_name" defaultValue={name} maxLength={24} aria-label="New name for your agent" className="w-36 rounded-lg border border-white/10 bg-obsidian px-2 py-1 text-white outline-none focus:border-emerald" />
-              <button className="rounded-full bg-white/10 px-3 py-1 text-white hover:bg-white/20">Save</button>
-            </form>
-          </details>
         </div>
       </div>
 

@@ -1,6 +1,44 @@
 import { Logo } from "@/components/Logo";
 import { SideNav } from "@/components/SideNav";
+import { Suspense } from "react";
+import Link from "next/link";
 import { signOut } from "@/app/login/actions";
+import { displayName } from "@/lib/agent-name";
+import { createClient } from "@/lib/supabase/server";
+
+/** Bottom of the sidebar: who is signed in, with Settings and Sign out. */
+async function AccountCard() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", user.id).single();
+  const name = displayName(profile?.full_name, user.email);
+  return (
+    <div className="flex items-center gap-3">
+      <Link href="/dashboard/settings" className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 hover:bg-white/5" title="Settings">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald/15 text-emerald">
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6 8-6s8 2 8 6" />
+          </svg>
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-base font-semibold text-white">{name}</span>
+          <span className="block truncate text-xs text-slate-400">{user.email}</span>
+        </span>
+      </Link>
+      <form action={signOut}>
+        <button aria-label="Sign out" title="Sign out" className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white">
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+          </svg>
+          <span className="sr-only">Sign out</span>
+        </button>
+      </form>
+    </div>
+  );
+}
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
@@ -15,9 +53,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <div className="px-3 pb-3 md:flex-1 md:overflow-y-auto md:pb-6">
           <SideNav />
         </div>
-        <form action={signOut} className="hidden border-t border-white/5 px-3 py-4 md:block">
-          <button className="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-400 hover:bg-white/5 hover:text-white">Sign out</button>
-        </form>
+        <div className="hidden border-t border-white/5 px-3 py-4 md:block">
+          <Suspense fallback={<div className="h-12" />}>
+            <AccountCard />
+          </Suspense>
+        </div>
       </aside>
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">{children}</main>
     </div>

@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { handoverChecks, displayStatus, isExpired, transferLink, TRANSFER_DAYS } from "@/lib/transfers";
 import { cancelHandover, cancelPlan, requestRefund, resendHandover, resumePlan, sendHandover } from "./actions";
 
-export const metadata = { title: "Billing and settings · Webster" };
+export const metadata = { title: "Billing · Webster" };
 
 // Reads the signed-in session on every request.
 export const instant = false;
@@ -77,7 +77,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Billing and settings</h1>
+      <h1 className="text-3xl font-bold text-white">Billing</h1>
       <div className="mt-6">
         {saved && SAVED[saved] ? (
           <p role="status" className="mb-6 rounded-lg bg-emerald/10 p-3 text-sm text-emerald">{SAVED[saved]}</p>
@@ -86,7 +86,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div>
         <section id="billing" className={card}>
           <h2 className="text-xl font-semibold text-white">Billing</h2>
           <p className="mt-4 text-sm uppercase tracking-widest text-slate-500">Your plan</p>
@@ -139,26 +139,6 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
           )}
         </section>
 
-        <section id="settings" className={card}>
-          <h2 className="text-xl font-semibold text-white">Settings</h2>
-          <dl className="mt-4 space-y-3 text-sm">
-            <div>
-              <dt className="text-slate-500">Email</dt>
-              <dd className="text-white">{user.email}</dd>
-            </div>
-          </dl>
-          <div className="mt-6 space-y-4">
-            <div>
-              <h3 className="font-medium text-white">Export your data</h3>
-              <p className="mt-1 text-sm text-slate-400">Download your account details, every site and its full version history as one file.</p>
-              <a href="/api/account/export" className={`${ghostBtn} mt-3 inline-block`}>Download my data</a>
-            </div>
-            <div>
-              <h3 className="font-medium text-white">Password</h3>
-              <Link href="/dashboard/password" className={`${ghostBtn} mt-3 inline-block`}>Change password</Link>
-            </div>
-          </div>
-        </section>
       </div>
 
       <section id="ownership" className={`${card} mt-6 scroll-mt-24`}>

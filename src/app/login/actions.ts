@@ -30,6 +30,7 @@ export async function signUp(formData: FormData) {
   if (formData.get("agree") !== "on") {
     redirect(`/login?mode=signup&error=${encodeURIComponent("Please agree to the Terms of Service and Privacy Policy to continue.")}&next=${encodeURIComponent(next)}`);
   }
+  const fullName = String(formData.get("full_name") ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: String(formData.get("email")),
@@ -37,7 +38,7 @@ export async function signUp(formData: FormData) {
     options: {
       emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(next)}`,
       // Record when and to which documents the customer agreed.
-      data: { terms_accepted_at: new Date().toISOString(), terms_version: "2026-12" },
+      data: { full_name: fullName, terms_accepted_at: new Date().toISOString(), terms_version: "2026-12" },
     },
   });
   if (error) redirect(`/login?mode=signup&error=${encodeURIComponent(error.message)}&next=${encodeURIComponent(next)}`);

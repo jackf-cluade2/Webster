@@ -49,6 +49,7 @@ try {
   // 2. Sign up via the trial button (signed-out -> sign-up -> back to checkout)
   await page.click("text=Start 3-day free trial");
   await page.waitForURL(/\/login\?mode=signup/);
+  await page.fill("input[name=full_name]", "Rosa Martinez");
   await page.fill("input[name=email]", "owner@webster.test");
   await page.fill("input[name=password]", "correct-horse-9");
   await shot("03-signup");
@@ -251,6 +252,7 @@ try {
   await cp.screenshot({ path: `${SHOTS}/12-handover-preview.png` });
   check((await cp.locator("iframe").count()) === 1 && (await cp.locator("text=Here are your new websites!").count()) > 0, "Client sees a live preview and the note before accepting");
   await cp.click("text=Create a free account to accept");
+  await cp.fill("input[name=full_name]", "Tony Russo");
   await cp.fill("input[name=email]", "client@webster.test");
   await cp.fill("input[name=password]", "client-pass-123");
   await cp.check("input[name=agree]");
@@ -341,6 +343,7 @@ try {
   await page.click("button:has-text('Send refund request')");
   await page.waitForURL(/saved=refund/);
   check(sql(`select count(*) from refund_requests`) === "1" && mockLog().includes("Refund request from owner@webster.test"), "Refund request logged and emailed to support");
+  await page.goto(`${APP}/dashboard/settings`);
   const [download] = await Promise.all([page.waitForEvent("download"), page.click("text=Download my data")]);
   const exported = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
   check(exported.account?.email === "owner@webster.test" && Array.isArray(exported.consents), "Data export downloads", `${exported.consents.length} consents`);
@@ -367,16 +370,27 @@ try {
   await shot("19-sidebar");
   check((await page.locator("aside a[aria-current=page]:visible").first().textContent()).includes("AI agent"), "Left sidebar navigates and highlights the current page");
   check((await page.locator("#team-agents").count()) === 0, "Sidebar shows one AI agent, no list of separate agents");
-  await page.locator("summary:has-text('Rename')").click();
+  await page.locator("summary:has-text('Customize name')").click();
   await page.fill("input[name=agent_name]", "Max");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.waitForURL(/saved=agent/);
   check((await page.locator("h1:has-text('Max')").count()) === 1 && (await page.locator("button:has-text('Ask Max')").count()) === 1, "Customer can name their agent anything");
-  await page.locator("summary:has-text('Rename')").click();
+  await page.locator("summary:has-text('Customize name')").click();
   await page.fill("input[name=agent_name]", "B1tch");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.waitForURL(/error=/);
   ok("Rude agent names are blocked");
+  await page.locator("aside >> text=Rosa Martinez").waitFor({ timeout: 10000 }).catch(() => {});
+  const asideText = await page.locator("aside").last().innerText();
+  check(/Rosa Martinez\s*owner@webster\.test/.test(asideText), "Sidebar shows the customer's name with their email under it");
+  await page.click("aside >> text=Settings");
+  await page.waitForURL(/\/dashboard\/settings/);
+  await page.fill("input[name=full_name]", "Rosa M. Martinez");
+  await page.click("button:has-text('Save name')");
+  await page.waitForURL(/saved=name/);
+  await page.locator("aside >> text=Rosa M. Martinez").waitFor({ timeout: 10000 }).catch(() => {});
+  check((await page.locator("aside >> text=Rosa M. Martinez").count()) === 1, "Settings page changes the name shown in the sidebar");
+  await shot("20-settings");
 
   // 14. Mobile view of the home page
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
