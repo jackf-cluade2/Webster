@@ -14,6 +14,10 @@ export type Plan = {
   /** Max sites; null means no limit. */
   siteLimit: number | null;
   trialDays: number;
+  /** AI team requests per month (ad writer, script writer, marketing, SEO, All-in-one). null = no set limit. */
+  agentTasks: number | null;
+  /** Free website previews from a web address, per day. */
+  previewsPerDay: number;
   badge?: string;
   /** Who must use this plan (shown prominently on the card and at checkout). */
   requiredFor?: string;
@@ -37,10 +41,13 @@ export const PLANS: Plan[] = [
     priceLabel: "$36 billed monthly",
     siteLimit: 3,
     trialDays: 3,
+    agentTasks: 50,
+    previewsPerDay: 3,
     badge: "3-day free trial",
     features: [
       "1 to 3 sites",
       "Your own AI agent (name it anything)",
+      "AI team: ad writer, script writer, marketing and SEO (50 requests a month)",
       "Unlimited updates while active",
       "A fresh design every month",
       "Hand sites to clients for free",
@@ -57,9 +64,12 @@ export const PLANS: Plan[] = [
     priceLabel: "$192 paid once for 6 months",
     siteLimit: 8,
     trialDays: 0,
+    agentTasks: 150,
+    previewsPerDay: 5,
     features: [
       "Everything in Standard",
       "1 to 8 sites",
+      "150 AI team requests a month",
       "Use your own domain",
       "Monthly growth report",
     ],
@@ -75,10 +85,13 @@ export const PLANS: Plan[] = [
     priceLabel: "$348 paid once for 12 months",
     siteLimit: 20,
     trialDays: 0,
+    agentTasks: 400,
+    previewsPerDay: 10,
     badge: "Best value",
     features: [
       "Everything in Advanced",
       "1 to 20 sites",
+      "400 AI team requests a month",
       "White-label for client work",
       "Online store and bookings",
       "Quarterly redesign",
@@ -95,7 +108,9 @@ export const PLANS: Plan[] = [
     priceLabel: "$650 paid once for 12 months",
     siteLimit: null,
     trialDays: 0,
-    features: ["Everything in Professional", "Unlimited sites"],
+    agentTasks: null,
+    previewsPerDay: 25,
+    features: ["Everything in Professional", "Unlimited sites", "Unlimited AI team requests (fair use)"],
     terms: "One payment of $650 for 12 months. Does not renew automatically.",
     stripePriceEnv: "STRIPE_PRICE_UNLIMITED",
   },
@@ -108,11 +123,16 @@ export const PLANS: Plan[] = [
     priceLabel: "$200 billed monthly",
     siteLimit: null,
     trialDays: 0,
+    agentTasks: null,
+    previewsPerDay: 100,
     badge: "For agencies",
     requiredFor: "Required for store agencies and cold-calling website agencies",
     features: [
       "Everything in Webster Unlimited",
       "Unlimited client sites",
+      "Unlimited AI team requests (fair use)",
+      "100 free website previews a day to win new clients",
+      "Keep access to client sites after handover, with monthly check-in reminders",
       "White-label: your brand, not ours",
       "Bulk handover of sites to clients",
       "Priority building, first in line every month",

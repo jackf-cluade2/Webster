@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DashboardShell, Notice, card, ghostBtn, input, primaryBtn } from "@/components/DashboardShell";
+import { HandoverOptions } from "@/components/HandoverOptions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { hasActivePlan } from "@/lib/billing";
 import { getPlan } from "@/lib/plans";
@@ -229,6 +230,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
               Personal note (optional)
               <textarea name="message" rows={2} maxLength={1000} className={input} placeholder="Here's your new website. It was great working with you!" />
             </label>
+            <HandoverOptions canPay={active} />
             <SubmitButton pendingText="Sending…" className={primaryBtn} disabled={!sites?.length}>
               Send handover
             </SubmitButton>

@@ -8,6 +8,7 @@ export function SiteHeader() {
         <Logo />
         <nav className="flex items-center gap-4 text-sm text-slate-300 sm:gap-6">
           <Link href="/#how" className="hidden hover:text-white sm:inline">How it works</Link>
+          <Link href="/preview" className="hidden hover:text-white sm:inline">Free preview</Link>
           <Link href="/pricing" className="hidden hover:text-white sm:inline">Pricing</Link>
           <Link href="/login" className="hover:text-white">Sign in</Link>
           <Link

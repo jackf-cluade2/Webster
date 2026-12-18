@@ -2,10 +2,13 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { DashboardShell, Notice, card, ghostBtn, input, primaryBtn } from "@/components/DashboardShell";
+import { canBuild } from "@/lib/access";
 import { hasActivePlan } from "@/lib/billing";
 import { publicSiteUrl } from "@/lib/domains";
 import { statusOf } from "@/lib/site-status";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { removeAccess } from "../../account/actions";
+import { HandoverOptions } from "@/components/HandoverOptions";
 import { SubmitButton } from "@/components/SubmitButton";
 import {
   cancelTransfer,
@@ -41,7 +44,15 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
   ]);
   if (!site || !profile) notFound();
 
-  const active = hasActivePlan(profile);
+  const isOwner = site.owner_id === user.id;
+  const db = createServiceClient();
+  const [{ data: helpers }, { data: people }] = await Promise.all([
+    db.from("site_collaborators").select("user_id, last_checkin_at, profiles!site_collaborators_user_id_fkey(email)").eq("site_id", id),
+    db.from("profiles").select("id, email").in("id", [site.owner_id, site.billed_to].filter(Boolean)),
+  ]);
+  const emailOf = (uid: string | null) => people?.find((p) => p.id === uid)?.email ?? "someone";
+  const active = await canBuild(site, profile);
+  const canPay = hasActivePlan(profile);
   const url = publicSiteUrl(site.slug, site.custom_domain);
   const link = str(sp.link);
 
@@ -60,6 +71,11 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
 
       <div className="mt-6">
         <Notice error={str(sp.error)} saved={str(sp.saved)} />
+        {!isOwner && (
+          <p className="mb-6 rounded-lg border border-white/10 bg-white/5 p-3 text-sm text-slate-300">
+            You&apos;re helping with this client site. It&apos;s owned by {emailOf(site.owner_id)}. You can update it and publish refreshes; the owner controls the domain and who has access.
+          </p>
+        )}
         {link && (
           <p className="mb-6 rounded-lg bg-white/5 p-3 text-sm text-slate-300">
             Copy this link and send it to your client. They&apos;ll use it to accept the site: <code className="break-all text-emerald">{link}</code>
@@ -131,6 +147,33 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
 
         <div className="space-y-6">
           <section className={card}>
+            <h2 className="font-semibold text-white">People and billing</h2>
+            <p className="mt-2 text-sm text-slate-300">
+              Paid for by {site.billed_to ? emailOf(site.billed_to) : isOwner ? "you (your plan)" : emailOf(site.owner_id)}
+            </p>
+            {helpers?.length ? (
+              <ul className="mt-3 space-y-2 text-sm">
+                {helpers.map((h) => (
+                  <li key={h.user_id} className="flex items-center justify-between gap-2 text-slate-300">
+                    <span className="truncate">{(h.profiles as unknown as { email: string } | null)?.email} can help with updates</span>
+                    {isOwner && (
+                      <form action={removeAccess}>
+                        <input type="hidden" name="site_id" value={site.id} />
+                        <input type="hidden" name="user_id" value={h.user_id} />
+                        <button className="text-xs text-slate-400 hover:text-red-300">Remove</button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-slate-500">Only you can work on this site.</p>
+            )}
+          </section>
+
+          {isOwner && (
+            <>
+          <section className={card}>
             <h2 className="font-semibold text-white">Custom domain</h2>
             {site.custom_domain ? (
               <>
@@ -171,6 +214,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
                 <input type="hidden" name="site_id" value={site.id} />
                 <input name="email" type="email" required placeholder="client@business.com" className={input} />
                 <textarea name="message" rows={2} maxLength={1000} placeholder="Personal note (optional)" className={input} />
+                <HandoverOptions canPay={canPay} />
                 <SubmitButton pendingText="Sending…" className={primaryBtn}>Send handover</SubmitButton>
                 <Link href="/dashboard/account#ownership" className="block text-xs text-slate-400 hover:text-white">
                   Handing over several sites? Use Website ownership →
@@ -178,6 +222,9 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
               </form>
             )}
           </section>
+
+            </>
+          )}
 
           <section className={card}>
             <h2 className="font-semibold text-white">History</h2>
@@ -201,14 +248,14 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
             </ul>
           </section>
 
-          <details className="text-sm">
+          {isOwner && <details className="text-sm">
             <summary className="cursor-pointer text-red-400 hover:underline">Delete this site</summary>
             <form action={deleteSite} className="mt-3 rounded-lg border border-red-500/20 bg-red-500/5 p-4">
               <input type="hidden" name="site_id" value={site.id} />
               <p className="text-slate-300">This removes the site, its history and its domain. It can&apos;t be undone.</p>
               <button className="mt-3 rounded-full bg-red-500/80 px-4 py-1.5 text-white hover:bg-red-500">Yes, delete it</button>
             </form>
-          </details>
+          </details>}
         </div>
       </div>
     </DashboardShell>

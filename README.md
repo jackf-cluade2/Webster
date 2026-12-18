@@ -55,6 +55,27 @@ Pages are served with a CSP sandbox so a site's scripts can't touch Webster's ow
 
 Vercel Cron calls `/api/cron/monthly-refresh` daily. It prepares a refresh for up to 5 live sites that haven't been refreshed in 30 days and whose owner's plan is still active. The refresh is saved as a draft and the owner gets an email; nothing goes live until they press **Publish refresh**. Every published version is saved, so owners can restore an older one.
 
+## AI team
+
+Besides the website agent, every plan gets specialist agents at `/dashboard/agents`: Ad writer, Script writer,
+Marketing strategist, SEO and Google, and an All-in-one agent that combines them. Customers can switch off the ones
+they don't want. Each agent has one-click ready-made tasks, simple pickers (platform, tone, length) and one-click
+follow-ups ("Shorter", "More versions"), so nobody has to write a long prompt. Agents and their prompts live in
+`src/lib/team.ts`. Monthly request allowances per plan are in `src/lib/plans.ts` (`agentTasks`).
+
+## Agency tools
+
+- **Free AI preview** (`/preview`, and the Clients page): rebuilds any public website from its address. Only public
+  http(s) addresses are fetched (private networks are blocked, redirects re-checked, size and time capped). Daily
+  limits per plan (`previewsPerDay`), 2 a day without an account. Unclaimed previews are deleted after 30 days.
+- **Keep access after handover**: the sender can keep working on a site after the client accepts. The client owns it
+  and can remove that access any time. Helpers can update and publish refreshes, but can't delete, change the domain
+  or hand the site over.
+- **Who pays**: on handover, the client pays (default) or the sender keeps paying (`sites.billed_to`). The sender can
+  stop paying any time from Clients; the client is emailed.
+- **Monthly check-ins**: `/dashboard/clients` lists client sites with check-in status and notes. The reminders job
+  emails a monthly "time to check in" list, and agencies hear when a client's refresh is ready.
+
 ## Legal and compliance features
 
 These match the draft Terms, Privacy and Refund policies:

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { buildSite, friendlyAgentError, refreshSite } from "@/lib/agent";
-import { hasActivePlan } from "@/lib/billing";
+import { canBuild, siteRole } from "@/lib/access";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 // Building a site can take a few minutes.
@@ -16,12 +16,14 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
 
-  const [{ data: profile }, { data: site }] = await Promise.all([
+  const [{ data: profile }, found] = await Promise.all([
     supabase.from("profiles").select("agent_name, plan, plan_status, plan_expires_at").eq("id", user.id).single(),
-    supabase.from("sites").select("*").eq("id", id).single(),
+    siteRole(user.id, id),
   ]);
-  if (!site) return NextResponse.json({ error: "Site not found" }, { status: 404 });
-  if (!profile || !hasActivePlan(profile)) {
+  if (!found) return NextResponse.json({ error: "Site not found" }, { status: 404 });
+  const site = found.site;
+  // The worker's own plan, or the plan of whoever pays for this site (owner or agency), covers the build.
+  if (!profile || !(await canBuild(site as { owner_id: string; billed_to: string | null }, profile))) {
     return NextResponse.json({ error: "Pick a plan to build sites" }, { status: 402 });
   }
 

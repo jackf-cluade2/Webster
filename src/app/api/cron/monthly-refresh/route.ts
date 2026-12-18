@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const { data: sites } = await db
     .from("sites")
-    .select("*, profiles!inner(email, agent_name, plan, plan_status, plan_expires_at)")
+    .select("*, owner:profiles!sites_owner_id_fkey!inner(email, agent_name, plan, plan_status, plan_expires_at), payer:profiles!sites_billed_to_fkey(plan, plan_status, plan_expires_at)")
     .eq("status", "live")
     .not("html", "is", null)
     .is("pending_html", null)
@@ -30,23 +30,37 @@ export async function GET(request: Request) {
     .limit(BATCH * 3);
 
   const results: { id: string; ok: boolean; error?: string }[] = [];
-  for (const site of (sites ?? []).filter((s) => hasActivePlan(s.profiles)).slice(0, BATCH)) {
+  // Covered by the owner's plan, or by the agency that pays for the site.
+  const due = (sites ?? []).filter((s) => (s.payer ? hasActivePlan(s.payer) : hasActivePlan(s.owner))).slice(0, BATCH);
+  for (const site of due) {
     try {
       const html = await refreshSite(
-        site.profiles.agent_name,
+        site.owner.agent_name,
         { businessName: site.name, industry: site.industry, description: site.description, goals: site.goals, style: site.style },
         site.html,
       );
       const now = new Date().toISOString();
       await db.from("sites").update({ pending_html: html, pending_created_at: now, last_refreshed_at: now }).eq("id", site.id);
-      const email = site.profiles.email as string | null;
+      const email = site.owner.email as string | null;
       if (email) {
         const link = `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/dashboard/sites/${site.id}`;
         await sendEmail(
           email,
           `${site.name}: your monthly refresh is ready to review`,
-          `<p>${escapeHtml(site.profiles.agent_name)}, your Webster AI agent, has prepared this month's refresh of <strong>${escapeHtml(site.name)}</strong>.</p><p>Nothing changes on your live site until you approve it.</p><p><a href="${link}">Review and publish</a></p>`,
+          `<p>${escapeHtml(site.owner.agent_name)}, your Webster AI agent, has prepared this month's refresh of <strong>${escapeHtml(site.name)}</strong>.</p><p>Nothing changes on your live site until you approve it.</p><p><a href="${link}">Review and publish</a></p>`,
         );
+      }
+      // Agencies that kept access hear about it too, so they can call the client and walk them through it.
+      const { data: helpers } = await db.from("site_collaborators").select("profiles!site_collaborators_user_id_fkey(email)").eq("site_id", site.id);
+      for (const h of helpers ?? []) {
+        const helperEmail = (h.profiles as unknown as { email: string | null } | null)?.email;
+        if (helperEmail) {
+          await sendEmail(
+            helperEmail,
+            `${site.name}: this month's refresh is ready, a good time to check in`,
+            `<p>The monthly refresh for your client <strong>${escapeHtml(site.name)}</strong> is ready. It's a good moment to call them, show them what's new and ask if they want anything else changed.</p><p><a href="${process.env.NEXT_PUBLIC_APP_URL ?? ""}/dashboard/clients">Open your clients</a></p>`,
+          );
+        }
       }
       results.push({ id: site.id, ok: true });
     } catch (err) {

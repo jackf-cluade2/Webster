@@ -20,7 +20,7 @@ export default async function TransferPage({ params, searchParams }: PageProps<"
   const db = createServiceClient();
   const { data: t } = await db
     .from("site_transfers")
-    .select("to_email, status, expires_at, message, site_name, from_owner, sites(html, custom_domain)")
+    .select("to_email, status, expires_at, message, site_name, from_owner, keep_access, billing, sites(html, custom_domain)")
     .eq("token", token)
     .maybeSingle();
   const { data: sender } = t ? await db.from("profiles").select("email").eq("id", t.from_owner).single() : { data: null };
@@ -57,9 +57,19 @@ export default async function TransferPage({ params, searchParams }: PageProps<"
               <li className="flex gap-2"><span className="text-emerald">✓</span>The full version history</li>
               {site?.custom_domain && <li className="flex gap-2"><span className="text-emerald">✓</span>The domain {site.custom_domain}</li>}
               <li className="flex gap-2"><span className="text-emerald">✓</span>No downtime and no cost to accept</li>
+              {t.billing === "sender" && (
+                <li className="flex gap-2"><span className="text-emerald">✓</span>{sender?.email ?? "The sender"} keeps paying for it, so there&apos;s nothing for you to pay</li>
+              )}
             </ul>
+            {t.keep_access && (
+              <p className="mt-4 rounded-lg border border-white/10 bg-white/5 p-3 text-sm text-slate-300">
+                {sender?.email ?? "The sender"} will keep access so they can keep updating the site and checking in with you. You&apos;re the owner: you can remove their access any time from the site&apos;s page.
+              </p>
+            )}
             <p className="mt-4 text-xs text-slate-500">
-              To ask your AI agent for changes later, you&apos;ll need a Webster plan. Your site stays online either way. This invitation is for {t.to_email} and expires on {fmt(t.expires_at)}.
+              {t.billing === "sender"
+                ? "Your AI agent keeps working on your site while they pay for it. Your site stays online either way."
+                : "To ask your AI agent for changes later, you'll need a Webster plan. Your site stays online either way."} This invitation is for {t.to_email} and expires on {fmt(t.expires_at)}.
             </p>
 
             {error === "email" || wrongEmail ? (

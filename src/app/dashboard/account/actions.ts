@@ -2,7 +2,8 @@
 import { redirect } from "next/navigation";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { getStripe } from "@/lib/stripe";
-import { createTransfers, sendTransferEmail, TRANSFER_DAYS, transferLink, validEmail } from "@/lib/transfers";
+import { hasActivePlan } from "@/lib/billing";
+import { createTransfers, handoverOptions, sendTransferEmail, TRANSFER_DAYS, transferLink, validEmail } from "@/lib/transfers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 async function me() {
@@ -69,12 +70,15 @@ export async function sendHandover(formData: FormData) {
   const { data: sites } = await supabase.from("sites").select("id, name").in("id", siteIds).eq("owner_id", user.id);
   if (!sites?.length) own("error=" + encodeURIComponent("Those websites weren't found."));
 
+  const opts = handoverOptions(formData);
+  if (opts.billing === "sender" && !hasActivePlan(profile)) own("error=" + encodeURIComponent("You need an active plan to keep paying for client sites."));
   const { sent, links } = await createTransfers({
     fromUser: user.id,
     fromEmail: profile.email ?? "Your web designer",
     sites: sites!,
     toEmail: email,
     message,
+    ...opts,
   });
   own(sent ? `saved=handover&n=${sites!.length}` : `saved=handover&n=${sites!.length}&links=${encodeURIComponent(links.join(" "))}`);
 }
@@ -98,6 +102,8 @@ export async function resendHandover(formData: FormData) {
     siteNames: [t.site_name],
     message: t.message,
     links: [transferLink(t.token)],
+    keepAccess: t.keep_access,
+    billing: t.billing,
   });
   own(sent ? "saved=resent" : `saved=resent&links=${encodeURIComponent(transferLink(t.token))}`);
 }
@@ -106,4 +112,57 @@ export async function cancelHandover(formData: FormData) {
   const { db, t } = await myTransfer(String(formData.get("transfer_id")));
   await db.from("site_transfers").update({ status: "canceled" }).eq("id", t.id).eq("status", "pending");
   own("saved=handover-canceled");
+}
+
+// ---- Access and billing after a handover ----
+
+/** Owner removes someone's access to a site (e.g. the agency that built it). */
+export async function removeAccess(formData: FormData) {
+  const { user } = await me();
+  const siteId = String(formData.get("site_id"));
+  const db = createServiceClient();
+  const { data: site } = await db.from("sites").select("id, name, owner_id").eq("id", siteId).eq("owner_id", user.id).maybeSingle();
+  if (!site) redirect("/dashboard");
+  const who = String(formData.get("user_id"));
+  await db.from("site_collaborators").delete().eq("site_id", site.id).eq("user_id", who);
+  const { data: them } = await db.from("profiles").select("email").eq("id", who).single();
+  if (them?.email) {
+    await sendEmail(them.email, `Your access to ${site.name} was removed`, `<p>The owner of <strong>${escapeHtml(site.name)}</strong> removed your access. If you were paying for this site, you still are until you stop it under Clients.</p>`);
+  }
+  redirect(`/dashboard/sites/${site.id}?saved=access-removed`);
+}
+
+/** A collaborator leaves a client site, or anyone stops paying for a site someone else owns. */
+export async function stopPaying(formData: FormData) {
+  const { user } = await me();
+  const db = createServiceClient();
+  const { data: site } = await db.from("sites").select("id, name, owner_id").eq("id", String(formData.get("site_id"))).eq("billed_to", user.id).maybeSingle();
+  if (!site) redirect("/dashboard/clients");
+  await db.from("sites").update({ billed_to: null }).eq("id", site.id);
+  const { data: owner } = await db.from("profiles").select("email").eq("id", site.owner_id).single();
+  if (owner?.email) {
+    await sendEmail(
+      owner.email,
+      `${site.name}: your plan has changed`,
+      `<p>${escapeHtml(user.email ?? "The person who built your website")} is no longer paying for <strong>${escapeHtml(site.name)}</strong>. Your website stays online. To keep asking your AI agent for changes and monthly refreshes, pick a plan in Webster.</p>`,
+    );
+  }
+  redirect("/dashboard/clients?saved=billing-stopped");
+}
+
+export async function leaveSite(formData: FormData) {
+  const { user } = await me();
+  await createServiceClient().from("site_collaborators").delete().eq("site_id", String(formData.get("site_id"))).eq("user_id", user.id);
+  redirect("/dashboard/clients?saved=access-removed");
+}
+
+/** Agency logs its monthly check-in with a client. */
+export async function logCheckin(formData: FormData) {
+  const { user } = await me();
+  await createServiceClient()
+    .from("site_collaborators")
+    .update({ last_checkin_at: new Date().toISOString(), checkin_note: String(formData.get("note") ?? "").trim().slice(0, 1000) })
+    .eq("site_id", String(formData.get("site_id")))
+    .eq("user_id", user.id);
+  redirect("/dashboard/clients?saved=checkin");
 }

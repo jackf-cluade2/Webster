@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TEAM } from "@/lib/team";
 import { PricingCards } from "@/components/PricingCards";
 import { Reveal } from "@/components/Reveal";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
@@ -39,7 +40,13 @@ const audiences = [
   {
     title: "Web developers and agencies",
     body: "Build and run websites for your clients at a fraction of the time. Hand a finished site to a client whenever you're ready.",
-    points: ["Agency plan: unlimited client sites", "Required for store and cold-calling agencies", "Hand whole portfolios to clients for free"],
+    points: [
+      "Agency plan: unlimited client sites",
+      "Required for store and cold-calling agencies",
+      "Free AI previews of any website to win clients",
+      "Keep access after handover and check in monthly",
+      "You or your client pays: your choice",
+    ],
   },
   {
     title: "Brand owners",
@@ -107,9 +114,9 @@ export default function Home() {
               <Link href="/pricing" className="rounded-full bg-emerald px-6 py-3 font-medium text-obsidian transition hover:bg-emerald-dark">
                 Try it free for 3 days
               </Link>
-              <a href="#how" className="rounded-full border border-white/15 px-6 py-3 font-medium text-white transition hover:bg-white/5">
-                See how it works
-              </a>
+              <Link href="/preview" className="rounded-full border border-white/15 px-6 py-3 font-medium text-white transition hover:bg-white/5">
+                Free preview of your website
+              </Link>
             </div>
             <p className="mt-4 text-sm text-slate-500">No design or coding skills needed. Cancel before day 4 and pay nothing.</p>
           </div>
@@ -140,6 +147,23 @@ export default function Home() {
               </div>
             ))}
           </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-6 py-20">
+          <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">Your AI team</p>
+          <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">A marketing team that never sleeps</h2>
+          <p className="reveal mx-auto mt-3 max-w-2xl text-center text-slate-400">
+            Every plan comes with specialist AI agents. Use the All-in-one agent for everything, or just the one you need. Pick a ready-made task and get work you can copy and use.
+          </p>
+          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
+            {TEAM.map((a) => (
+              <div key={a.id} className={`reveal rounded-2xl border p-5 ${a.id === "team" ? "border-emerald/50 bg-emerald/5" : "border-white/10 bg-charcoal/40"}`}>
+                <h3 className="font-semibold text-white">{a.name}</h3>
+                <p className="mt-2 text-sm text-slate-400">{a.tagline}</p>
+              </div>
+            ))}
+          </div>
+          <p className="reveal mt-4 text-center text-xs text-slate-500">AI agents: always check facts and offers before you publish.</p>
         </section>
 
         <section className="mx-auto max-w-6xl px-6 py-20">

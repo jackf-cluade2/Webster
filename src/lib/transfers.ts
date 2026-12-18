@@ -32,11 +32,25 @@ export function displayStatus(t: { status: string; expires_at: string }) {
   return { pending: "Waiting for client", accepted: "Accepted", declined: "Declined", canceled: "Canceled" }[t.status] ?? t.status;
 }
 
+const many_ = (names: string[]) => (names.length > 1 ? "these websites'" : "this website's");
+
 export const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 /** Emails the client. Returns false when email isn't configured, so the UI can show the link instead. */
-export function sendTransferEmail(opts: { to: string; from: string; siteNames: string[]; message: string; links: string[] }) {
+export function sendTransferEmail(opts: {
+  to: string;
+  from: string;
+  siteNames: string[];
+  message: string;
+  links: string[];
+  keepAccess?: boolean;
+  billing?: "client" | "sender";
+}) {
   const { to, from, siteNames, message, links } = opts;
+  const extras = [
+    opts.billing === "sender" ? `${escapeHtml(from)} will keep paying for ${many_(siteNames)} plan, so there's nothing for you to pay.` : "",
+    opts.keepAccess ? `${escapeHtml(from)} will keep access to help with updates. You can remove that access any time.` : "",
+  ].filter(Boolean);
   const many = siteNames.length > 1;
   const list = siteNames
     .map((n, i) => `<li><strong>${escapeHtml(n)}</strong> · <a href="${links[i]}">Preview and accept</a></li>`)
@@ -49,6 +63,7 @@ export function sendTransferEmail(opts: { to: string; from: string; siteNames: s
 <p>${escapeHtml(from)} is handing ${many ? "these websites" : "this website"} over to you on Webster. It's free, and everything comes with it: the pages, the full version history and any connected domain.</p>
 ${message ? `<blockquote style="border-left:3px solid #10b981;margin:16px 0;padding:4px 12px;color:#334155">${escapeHtml(message)}</blockquote>` : ""}
 <ul>${list}</ul>
+${extras.map((e) => `<p>${e}</p>`).join("")}
 <p>Sign in or create a free Webster account with <strong>${escapeHtml(to)}</strong> to accept. ${many ? "These links expire" : "This link expires"} in ${TRANSFER_DAYS} days.</p>
 </div>`,
   );
@@ -61,6 +76,8 @@ export async function createTransfers(opts: {
   sites: { id: string; name: string }[];
   toEmail: string;
   message: string;
+  keepAccess?: boolean;
+  billing?: "client" | "sender";
 }) {
   const db = createServiceClient();
   const ids = opts.sites.map((s) => s.id);
@@ -74,6 +91,8 @@ export async function createTransfers(opts: {
         from_owner: opts.fromUser,
         to_email: opts.toEmail,
         message: opts.message,
+        keep_access: !!opts.keepAccess,
+        billing: opts.billing ?? "client",
       })),
     )
     .select("token, site_name");
@@ -85,6 +104,8 @@ export async function createTransfers(opts: {
     siteNames: data.map((t) => t.site_name),
     message: opts.message,
     links,
+    keepAccess: opts.keepAccess,
+    billing: opts.billing,
   });
   return { sent, links };
 }
@@ -97,4 +118,12 @@ export function handoverChecks(site: { html: string | null; pending_html: string
   if (site.custom_domain) notes.push({ tone: "ok", text: `${site.custom_domain} stays connected; no downtime.` });
   if (site.html && !site.pending_html) notes.push({ tone: "ok", text: "Ready: pages and full history move with it." });
   return notes;
+}
+
+/** Reads the "keep access" and "who pays" choices from a handover form. */
+export function handoverOptions(formData: FormData) {
+  return {
+    keepAccess: formData.get("keep_access") === "1",
+    billing: (formData.get("billing") === "sender" ? "sender" : "client") as "client" | "sender",
+  };
 }

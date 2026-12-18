@@ -32,6 +32,8 @@ const owner = await browser.newContext({ viewport: { width: 1280, height: 900 } 
 const page = await owner.newPage();
 page.setDefaultTimeout(20000);
 const shot = (name) => page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false });
+let dialogFired = false;
+page.on("dialog", (d) => { dialogFired = true; d.dismiss(); });
 
 try {
   // 1. Landing and pricing
@@ -140,6 +142,84 @@ try {
   await page.waitForURL(/saved=restored/);
   ok("Restore an earlier version");
 
+  // 8b. AI team: specialist agents, starters, follow-ups, usage limits, choosing agents
+  await page.goto(`${APP}/dashboard/agents`);
+  await shot("13-ai-team");
+  check((await page.locator("text=Start a task").count()) === 5, "AI team shows 5 agents (4 specialists + All-in-one)");
+  await page.goto(`${APP}/dashboard/agents/new?agent=ads`);
+  await page.click("button:has-text('Google search ads')");
+  check((await page.inputValue("textarea[name=request]")).includes("10 headlines"), "One-click starter fills the request");
+  await page.selectOption("select[name=platform]", "Google search");
+  await shot("14-ai-task");
+  await page.click("button:has-text('Get it done')");
+  await page.waitForURL(/\/dashboard\/agents\/[0-9a-f-]{36}/, { timeout: 60000 });
+  await shot("15-ai-answer");
+  check(/TEAM role="Ad writer" biz="Name: Rosa's Bakery"/.test(mockLog()) && sql(`select (messages->0->>'content') like '%Where it will run: Google search%' from agent_threads order by created_at limit 1`) === "t", "Ad writer gets the business details and picked options");
+  check((await page.locator("h3:has-text('Ad 1')").count()) === 1 && (await page.locator("ol li").count()) === 2, "Answer is formatted (headings, lists)");
+  check(!dialogFired && (await page.locator("text=<script>alert(1)</script>").count()) === 1, "Agent output can't run code on the page");
+  await page.click("button:has-text('Shorter')");
+  await page.click("button:has-text('Send')");
+  await page.waitForSelector("text=(turn 3)", { timeout: 60000 });
+  check(mockLog().includes("turns=3") && (await page.locator("text=Copy").count()) >= 2, "Follow-up keeps the conversation");
+  check(sql(`select agent_tasks_used from profiles where id='${userId}'`) === "2", "AI team requests are counted");
+  sql(`update profiles set agent_tasks_used=50 where id='${userId}'`);
+  await page.goto(`${APP}/dashboard/agents/new?agent=team`);
+  await page.fill("textarea[name=request]", "Monthly growth pack please");
+  await page.click("button:has-text('Get it done')");
+  await page.waitForURL(/error=/);
+  check((await page.locator("text=used all 50 AI team requests").count()) === 1, "Monthly AI limit is enforced with a clear message");
+  sql(`update profiles set agent_tasks_used=0 where id='${userId}'`);
+  await page.fill("textarea[name=request]", "Monthly growth pack please");
+  await page.click("button:has-text('Get it done')");
+  await page.waitForURL(/\/dashboard\/agents\/[0-9a-f-]{36}/, { timeout: 60000 });
+  check(/TEAM role="All-in-one agent \(named Sparky\)"/.test(mockLog()), "All-in-one agent uses the customer's agent name");
+  await page.goto(`${APP}/dashboard/agents`);
+  for (const id of ["team", "scripts", "marketing", "seo"]) await page.uncheck(`input[name=agents][value=${id}]`);
+  await page.click("button:has-text('Save my team')");
+  await page.waitForURL(/saved=team/);
+  check((await page.locator("text=Start a task").count()) === 1 && (await page.locator("h2:has-text('Ad writer')").count()) === 1, "Customer can use just one agent");
+  for (const id of ["team", "scripts", "marketing", "seo"]) await page.check(`input[name=agents][value=${id}]`);
+  await page.click("button:has-text('Save my team')");
+  await page.waitForURL(/saved=team/);
+
+  // 8c. Free AI preview from any web address
+  const visitor = await browser.newContext();
+  const vp = await visitor.newPage();
+  await vp.goto(`${APP}/preview`);
+  await vp.fill("input[name=url]", "localhost");
+  await vp.click("button:has-text('Build my free preview')");
+  await vp.waitForURL(/error=/);
+  check((await vp.locator("text=doesn't look like a public website").count()) === 1, "Preview refuses non-public addresses");
+  await vp.fill("input[name=url]", "http://10.0.0.5/admin");
+  await vp.click("button:has-text('Build my free preview')");
+  await vp.waitForURL(/error=.*previewed/);
+  ok("Preview refuses private network addresses");
+  await vp.fill("input[name=url]", "http://127.0.0.1:4010/oldsite");
+  await vp.click("button:has-text('Build my free preview')");
+  await vp.waitForURL(/\/preview\/[0-9a-f]{32}/, { timeout: 60000 });
+  await vp.screenshot({ path: `${SHOTS}/16-preview.png` });
+  check((await vp.locator("h1:has-text(\"Rosa's Old Bakery\")").count()) === 1 && (await vp.locator("iframe").count()) === 1, "Preview built from an existing website");
+  const plog = mockLog();
+  check(plog.includes("Family bakery since 1998") && plog.includes("tel:+15125550100") && !plog.includes("var secret"), "Preview reads the real details (not the page's scripts)");
+  const previewUrl = vp.url();
+  await vp.goto(`${APP}/preview`);
+  await vp.fill("input[name=url]", "http://127.0.0.1:4010/oldsite");
+  await vp.click("button:has-text('Build my free preview')");
+  await vp.waitForURL(/\/preview\/[0-9a-f]{32}/, { timeout: 60000 });
+  await vp.goto(`${APP}/preview`);
+  await vp.fill("input[name=url]", "http://127.0.0.1:4010/oldsite");
+  await vp.click("button:has-text('Build my free preview')");
+  await vp.waitForURL(/error=/);
+  check((await vp.locator("text=used today's free previews").count()) === 1, "Free previews are limited per day");
+  await visitor.close();
+  await page.goto(previewUrl);
+  await page.click("button:has-text('Make this my website')");
+  await page.waitForURL(/saved=claimed/);
+  const claimed = sql(`select count(*) from sites where owner_id='${userId}' and name like 'Rosa''s Old%' and html is not null`);
+  check(claimed === "1", "Preview becomes a real site in one click");
+  sql(`delete from sites where name like 'Rosa''s Old%'`);
+  await page.goto(`${APP}/dashboard/sites/${siteId}`);
+
   // 9. Custom domain (no Vercel keys yet)
   await page.fill("input[name=domain]", "rosasbakery.com");
   await page.click("button:has-text('Connect domain')");
@@ -192,8 +272,56 @@ try {
   const newOwner = sql(`select p.email from sites s join profiles p on p.id=s.owner_id where s.id='${siteId}'`);
   check(newOwner === "client@webster.test", "Client accepted and now owns the site");
   check(mockLog().includes("has been handed over") && mockLog().includes("You now own"), "Receipts emailed to both sides");
-  const ownerView = await page.goto(`${APP}/dashboard/sites/${siteId}`);
-  check(page.url().endsWith("/dashboard") || (await page.locator("text=Rosa").count()) === 0 || ownerView.status() === 404, "Previous owner no longer sees it");
+  await page.goto(`${APP}/dashboard/sites/${siteId}`);
+  check(
+    (await page.locator("text=You're helping with this client site").count()) === 1 && (await page.locator("summary:has-text('Delete this site')").count()) === 0,
+    "Agency keeps helper access (no delete, domain or handover controls)",
+  );
+
+  // 10c. Agency keeps paying for a client's site
+  const tonySite = sql(`select id from sites where name like 'Tony%'`);
+  await page.goto(`${APP}/dashboard/sites/${tonySite}`);
+  await page.fill("input[name=email]", "client@webster.test");
+  await page.check("input[name=billing][value=sender]");
+  await page.click("button:has-text('Send handover')");
+  await page.waitForURL(/saved=transfer/);
+  const tonyToken = sql(`select token from site_transfers where status='pending' and site_name like 'Tony%'`);
+  await cp.goto(`${APP}/transfer/${tonyToken}`);
+  check((await cp.locator("text=keeps paying for it").count()) === 1 && (await cp.locator("text=will keep access").count()) === 1, "Client is told who pays and who keeps access");
+  await cp.click("button:has-text('Accept website')");
+  await cp.waitForURL(/saved=accepted/);
+  check(sql(`select billed_to from sites where id='${tonySite}'`) === userId, "Site billed to the agency after handover");
+  await cp.screenshot({ path: `${SHOTS}/17-client-site.png` });
+  check((await cp.locator("text=Paid for by owner@webster.test").count()) === 1, "Client sees who pays for their site");
+  await cp.click("button:has-text('Build my site')");
+  await cp.waitForURL((u) => u.pathname.endsWith(tonySite) && u.search === "", { timeout: 60000 });
+  check(sql(`select status from sites where id='${tonySite}'`) === "live", "Client without a plan can build because the agency pays");
+
+  // 10d. Agency works on the client's site and logs monthly check-ins
+  await page.goto(`${APP}/dashboard/sites/${tonySite}`);
+  await page.fill("textarea[name=notes]", "Add a winter special");
+  await page.click("button:has-text('Update my site')");
+  await page.waitForTimeout(3000);
+  check(sql(`select count(*) from site_versions where site_id='${tonySite}'`) === "2", "Agency can update a client's site after handover");
+  await page.goto(`${APP}/dashboard/clients`);
+  await page.screenshot({ path: `${SHOTS}/18-clients.png`, fullPage: true });
+  check((await page.locator("text=Check-in due").count()) === 2, "Clients page lists client sites due a check-in");
+  await page.locator(`form:has(input[name=site_id][value='${tonySite}']) input[name=note]`).fill("Wants a holiday banner");
+  await page.locator(`form:has(input[name=site_id][value='${tonySite}']) button:has-text('Log check-in')`).click();
+  await page.waitForURL(/saved=checkin/);
+  check(sql(`select checkin_note from site_collaborators where site_id='${tonySite}'`) === "Wants a holiday banner", "Check-in logged with a note");
+  const remC = await cron("/api/cron/reminders");
+  check(remC.checkinReminders === 1 && mockLog().includes("Time to check in with 1 client"), "Monthly check-in reminder emailed to the agency", JSON.stringify(remC));
+  await page.goto(`${APP}/dashboard/clients`);
+  await page.locator(`form:has(input[value='${tonySite}']) button:has-text('Stop paying for this site')`).click();
+  await page.waitForURL(/saved=billing-stopped/);
+  check(sql(`select coalesce(billed_to::text,'none') from sites where id='${tonySite}'`) === "none" && mockLog().includes("your plan has changed"), "Agency can stop paying; client is told");
+
+  // 10e. Client removes the agency's access
+  await cp.goto(`${APP}/dashboard/sites/${siteId}`);
+  await cp.click("button:has-text('Remove')");
+  await cp.waitForURL(/saved=access-removed/);
+  check(sql(`select count(*) from site_collaborators where site_id='${siteId}'`) === "0", "Owner can remove the agency's access");
 
   // 10b. Agency plan
   await page.goto(`${APP}/pricing`);

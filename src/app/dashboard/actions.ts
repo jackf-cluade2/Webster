@@ -5,7 +5,8 @@ import { validateAgentName } from "@/lib/agent-name";
 import { hasActivePlan, siteLimitFor } from "@/lib/billing";
 import { attachDomain, detachDomain, isValidDomain, slugify } from "@/lib/domains";
 import { getPlan } from "@/lib/plans";
-import { createTransfers, validEmail } from "@/lib/transfers";
+import { siteRole, sitesCountedFor } from "@/lib/access";
+import { createTransfers, handoverOptions, validEmail } from "@/lib/transfers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 async function requireUser() {
@@ -19,11 +20,20 @@ async function requireUser() {
   return { supabase, user, profile };
 }
 
+/** Owner-only actions: delete, domains, handover. */
 async function ownedSite(siteId: string) {
   const ctx = await requireUser();
-  const { data: site } = await ctx.supabase.from("sites").select("*").eq("id", siteId).single();
-  if (!site) redirect("/dashboard");
-  return { ...ctx, site };
+  const found = await siteRole(ctx.user.id, siteId);
+  if (!found || found.role !== "owner") redirect("/dashboard");
+  return { ...ctx, site: found.site };
+}
+
+/** Actions the owner or a collaborator (e.g. the agency that kept access) may take. */
+async function workableSite(siteId: string) {
+  const ctx = await requireUser();
+  const found = await siteRole(ctx.user.id, siteId);
+  if (!found) redirect("/dashboard");
+  return { ...ctx, site: found.site };
 }
 
 const back = (id: string, q: string) => redirect(`/dashboard/sites/${id}?${q}`);
@@ -42,8 +52,8 @@ export async function createSite(formData: FormData) {
   if (!hasActivePlan(profile)) redirect("/pricing");
 
   const limit = siteLimitFor(profile);
-  const { count } = await supabase.from("sites").select("id", { count: "exact", head: true }).eq("owner_id", user.id);
-  if (limit !== null && (count ?? 0) >= limit) {
+  const count = await sitesCountedFor(user.id);
+  if (limit !== null && count >= limit) {
     redirect(`/dashboard?error=${encodeURIComponent(`Your plan allows ${limit} sites. Upgrade for more.`)}`);
   }
 
@@ -75,7 +85,7 @@ export async function deleteSite(formData: FormData) {
 }
 
 export async function restoreVersion(formData: FormData) {
-  const { site } = await ownedSite(String(formData.get("site_id")));
+  const { site } = await workableSite(String(formData.get("site_id")));
   const db = createServiceClient();
   const { data: version } = await db
     .from("site_versions")
@@ -90,7 +100,7 @@ export async function restoreVersion(formData: FormData) {
 }
 
 export async function publishRefresh(formData: FormData) {
-  const { site } = await ownedSite(String(formData.get("site_id")));
+  const { site } = await workableSite(String(formData.get("site_id")));
   if (!site.pending_html) back(site.id, "");
   const db = createServiceClient();
   const now = new Date().toISOString();
@@ -100,13 +110,18 @@ export async function publishRefresh(formData: FormData) {
 }
 
 export async function discardRefresh(formData: FormData) {
-  const { site } = await ownedSite(String(formData.get("site_id")));
+  const { site } = await workableSite(String(formData.get("site_id")));
   await createServiceClient().from("sites").update({ pending_html: null, pending_created_at: null }).eq("id", site.id);
   back(site.id, "saved=discarded");
 }
 
 export async function setCustomDomain(formData: FormData) {
-  const { profile, site } = await ownedSite(String(formData.get("site_id")));
+  const { profile: me, site } = await ownedSite(String(formData.get("site_id")));
+  // The plan that covers this site: the owner's, or the agency's if they pay for it.
+  const { data: payer } = site.billed_to
+    ? await createServiceClient().from("profiles").select("*").eq("id", site.billed_to).single()
+    : { data: me };
+  const profile = payer ?? me;
   const plan = getPlan(profile.plan ?? "");
   if (!hasActivePlan(profile) || !plan || plan.id === "standard") {
     back(site.id, `error=${encodeURIComponent("Custom domains come with Advanced and up.")}`);
@@ -135,12 +150,15 @@ export async function startTransfer(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   if (!validEmail(email)) back(site.id, `error=${encodeURIComponent("Enter your client's email.")}`);
   if (email === (profile.email ?? "").toLowerCase()) back(site.id, `error=${encodeURIComponent("That's your own email.")}`);
+  const opts = handoverOptions(formData);
+  if (opts.billing === "sender" && !hasActivePlan(profile)) back(site.id, `error=${encodeURIComponent("You need an active plan to keep paying for client sites.")}`);
   const { sent, links } = await createTransfers({
     fromUser: user.id,
     fromEmail: profile.email ?? "Your web designer",
     sites: [{ id: site.id, name: site.name }],
     toEmail: email,
     message: String(formData.get("message") ?? "").trim().slice(0, 1000),
+    ...opts,
   });
   back(site.id, sent ? "saved=transfer" : `saved=transfer&link=${encodeURIComponent(links[0])}`);
 }

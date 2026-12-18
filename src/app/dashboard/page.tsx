@@ -2,11 +2,12 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DashboardShell, Notice, card, input, primaryBtn } from "@/components/DashboardShell";
+import { sitesCountedFor } from "@/lib/access";
 import { hasActivePlan, siteLimitFor } from "@/lib/billing";
 import { publicSiteUrl } from "@/lib/domains";
 import { getPlan } from "@/lib/plans";
 import { statusOf } from "@/lib/site-status";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { SubmitButton } from "@/components/SubmitButton";
 import { createSite, renameAgent } from "./actions";
 
@@ -28,14 +29,19 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
   const [{ data: profile }, { data: sites }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single(),
-    supabase.from("sites").select("id, name, slug, status, custom_domain, updated_at, pending_html").order("created_at", { ascending: false }),
+    supabase.from("sites").select("id, name, slug, status, custom_domain, updated_at, pending_html").eq("owner_id", user.id).order("created_at", { ascending: false }),
   ]);
+  const [{ data: helping }, counted] = await Promise.all([
+    createServiceClient().from("site_collaborators").select("sites(id, name, pending_html)").eq("user_id", user.id),
+    sitesCountedFor(user.id),
+  ]);
+  const clientSites = (helping ?? []).map((h) => h.sites as unknown as { id: string; name: string; pending_html: string | null } | null).filter(Boolean);
   if (!profile) redirect("/login");
 
   const active = hasActivePlan(profile);
   const plan = getPlan(profile.plan ?? "");
   const limit = siteLimitFor(profile);
-  const count = sites?.length ?? 0;
+  const count = counted;
   const canAdd = active && (limit === null || count < limit);
 
   return (
@@ -77,7 +83,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
             {s.pending_html && <p className="mt-2 text-sm text-emerald">New monthly refresh ready to review</p>}
           </Link>
         ))}
-        {count === 0 && (
+        {!sites?.length && (
           <div className={`${card} md:col-span-2 lg:col-span-3`}>
             <h2 className="font-semibold text-white">Let&apos;s build your first website</h2>
             <ol className="mt-3 list-inside list-decimal space-y-1 text-slate-400">
@@ -88,6 +94,31 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           </div>
         )}
       </div>
+
+      {clientSites.length > 0 && (
+        <div className="mt-10">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold text-white">Client sites you help with</h2>
+            <Link href="/dashboard/clients" className="text-sm text-emerald hover:underline">Check-ins →</Link>
+          </div>
+          <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {clientSites.map((s) => (
+              <Link key={s!.id} href={`/dashboard/sites/${s!.id}`} className={`${card} transition hover:border-emerald/50`}>
+                <h3 className="font-semibold text-white">{s!.name}</h3>
+                <p className="mt-1 text-sm text-slate-500">{s!.pending_html ? "Monthly refresh ready" : "Owned by your client"}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <Link href="/dashboard/agents" className={`${card} mt-10 flex flex-wrap items-center justify-between gap-4 border-emerald/30 transition hover:border-emerald/60`}>
+        <span>
+          <span className="block text-lg font-semibold text-white">Your AI team</span>
+          <span className="text-sm text-slate-400">Ad writer, script writer, marketing and SEO agents, or all of them in one chat.</span>
+        </span>
+        <span className={primaryBtn}>Open AI team</span>
+      </Link>
 
       <div className="mt-12 grid gap-6 lg:grid-cols-3">
         <section className={`${card} lg:col-span-2`}>
