@@ -16,8 +16,14 @@ export type Plan = {
   trialDays: number;
   badge?: string;
   features: string[];
+  /** Plain-language billing terms shown under the buy button (required for clear auto-renewal disclosure). */
+  terms: string;
   stripePriceEnv: string;
 };
+
+// NOTE before launch: "Monthly growth report", "White-label", "Online store and bookings"
+// and "Quarterly redesign" are promised below but not built yet. Build them, or remove
+// them from this list, before taking real payments.
 
 export const PLANS: Plan[] = [
   {
@@ -32,11 +38,12 @@ export const PLANS: Plan[] = [
     badge: "3-day free trial",
     features: [
       "1 to 3 sites",
-      "AI agent you can rename",
+      "Your own AI agent (name it anything)",
       "Unlimited updates while active",
-      "Monthly AI refresh of every site",
-      "Free ownership transfer to clients",
+      "A fresh design every month",
+      "Hand sites to clients for free",
     ],
+    terms: "Free for 3 days, then $36 every month until you cancel. Card required. Cancel any time in your dashboard.",
     stripePriceEnv: "STRIPE_PRICE_STANDARD",
   },
   {
@@ -51,9 +58,10 @@ export const PLANS: Plan[] = [
     features: [
       "Everything in Standard",
       "1 to 8 sites",
-      "Custom domain",
+      "Use your own domain",
       "Monthly growth report",
     ],
+    terms: "One payment of $192 for 6 months. Does not renew automatically.",
     stripePriceEnv: "STRIPE_PRICE_ADVANCED",
   },
   {
@@ -73,6 +81,7 @@ export const PLANS: Plan[] = [
       "Online store and bookings",
       "Quarterly redesign",
     ],
+    terms: "One payment of $348 for 12 months. Does not renew automatically.",
     stripePriceEnv: "STRIPE_PRICE_PROFESSIONAL",
   },
   {
@@ -84,7 +93,8 @@ export const PLANS: Plan[] = [
     priceLabel: "$650 paid once for 12 months",
     siteLimit: null,
     trialDays: 0,
-    features: ["Everything in Professional", "No limits on anything"],
+    features: ["Everything in Professional", "Unlimited sites"],
+    terms: "One payment of $650 for 12 months. Does not renew automatically.",
     stripePriceEnv: "STRIPE_PRICE_UNLIMITED",
   },
 ];

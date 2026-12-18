@@ -14,7 +14,7 @@ export function SiteHeader() {
             href="/pricing"
             className="rounded-full bg-emerald px-4 py-2 font-medium text-obsidian transition hover:bg-emerald-dark"
           >
-            Start free trial
+            Try it free
           </Link>
         </nav>
       </div>
@@ -31,6 +31,9 @@ export function SiteFooter() {
           <Link href="/terms" className="hover:text-white">Terms</Link>
           <Link href="/privacy" className="hover:text-white">Privacy</Link>
           <Link href="/refunds" className="hover:text-white">Refunds</Link>
+          {process.env.NEXT_PUBLIC_SUPPORT_EMAIL && (
+            <a href={`mailto:${process.env.NEXT_PUBLIC_SUPPORT_EMAIL}`} className="hover:text-white">Contact</a>
+          )}
         </nav>
         <p>© Webster</p>
       </div>

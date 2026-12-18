@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { PLANS } from "@/lib/plans";
 
 export function PricingCards() {
   return (
+    <>
     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
       {PLANS.map((plan) => {
         const highlight = plan.badge === "Best value";
@@ -28,22 +30,24 @@ export function PricingCards() {
                 </li>
               ))}
             </ul>
-            <form action="/api/checkout" method="post" className="mt-6">
-              <input type="hidden" name="plan" value={plan.id} />
-              <button
-                className={`w-full rounded-full px-4 py-2.5 font-medium transition ${
-                  highlight ? "bg-emerald text-obsidian hover:bg-emerald-dark" : "bg-white/10 text-white hover:bg-white/20"
-                }`}
-              >
-                {plan.trialDays ? `Start ${plan.trialDays}-day free trial` : `Get ${plan.name}`}
-              </button>
-            </form>
-            {plan.trialDays > 0 && (
-              <p className="mt-2 text-center text-xs text-slate-500">Card required. First charge on day {plan.trialDays + 1}.</p>
-            )}
+            <Link
+              href={`/checkout/${plan.id}`}
+              className={`mt-6 block w-full rounded-full px-4 py-2.5 text-center font-medium transition ${
+                highlight ? "bg-emerald text-obsidian hover:bg-emerald-dark" : "bg-white/10 text-white hover:bg-white/20"
+              }`}
+            >
+              {plan.trialDays ? `Start ${plan.trialDays}-day free trial` : `Get ${plan.name}`}
+            </Link>
+            <p className="mt-3 text-center text-xs leading-relaxed text-slate-500">{plan.terms}</p>
           </div>
         );
       })}
     </div>
+    <p className="mt-8 text-center text-sm text-slate-500">
+      Prices in US dollars. Taxes may apply. See our{" "}
+      <Link href="/refunds" className="underline hover:text-white">refund policy</Link> and{" "}
+      <Link href="/terms" className="underline hover:text-white">terms</Link>.
+    </p>
+    </>
   );
 }

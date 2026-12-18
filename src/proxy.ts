@@ -25,7 +25,8 @@ export async function proxy(request: NextRequest) {
   }
 
   const path = request.nextUrl.pathname;
-  if (!path.startsWith("/dashboard") && path !== "/login") return NextResponse.next();
+  const guarded = path.startsWith("/dashboard") || path.startsWith("/checkout/");
+  if (!guarded && path !== "/login") return NextResponse.next();
 
   // 2. Webster app: refresh the Supabase session and guard the dashboard.
   let response = NextResponse.next({ request });
@@ -50,9 +51,11 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user && path.startsWith("/dashboard")) {
+  if (!user && guarded) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    url.search = "";
+    if (path.startsWith("/checkout/")) url.searchParams.set("mode", "signup");
     url.searchParams.set("next", path);
     return NextResponse.redirect(url);
   }

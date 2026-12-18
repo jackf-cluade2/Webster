@@ -1,0 +1,11 @@
+import type { Plan } from "@/lib/plans";
+
+// Exact wording shown next to each checkout tick box. The same text is saved
+// in the consents table as proof of what the customer agreed to.
+
+export function autoRenewalWording(plan: Plan) {
+  return `I agree that after my ${plan.trialDays}-day free trial, Webster will charge my card $${plan.price} every month until I cancel. I can cancel any time in Billing, and I won't be charged if I cancel before the trial ends.`;
+}
+
+export const START_NOW_WORDING =
+  "Please start my plan right away. I understand that if I cancel within 14 days, I'll be refunded as described in the Refund Policy, which may deduct the days I've already used.";

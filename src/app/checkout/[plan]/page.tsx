@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
+import { SubmitButton } from "@/components/SubmitButton";
+import { autoRenewalWording, START_NOW_WORDING } from "@/lib/consent";
+import { getPlan } from "@/lib/plans";
+
+export const metadata = { title: "Checkout · Webster" };
+
+// Reads the URL on every request.
+export const instant = false;
+
+export default async function CheckoutPage({ params, searchParams }: PageProps<"/checkout/[plan]">) {
+  const plan = getPlan((await params).plan);
+  if (!plan) notFound();
+  const { error } = await searchParams;
+
+  return (
+    <>
+      <SiteHeader />
+      <main className="mx-auto w-full max-w-xl px-6 py-16">
+        <Link href="/pricing" className="text-sm text-slate-400 hover:text-white">← All plans</Link>
+        <div className="mt-4 rounded-2xl border border-white/10 bg-charcoal/60 p-8">
+          <p className="text-sm uppercase tracking-widest text-emerald">Your plan</p>
+          <h1 className="mt-1 text-3xl font-bold text-white">{plan.name}</h1>
+          <p className="mt-2 text-2xl font-semibold text-white">
+            ${plan.price}
+            <span className="text-base font-normal text-slate-400"> {plan.billing === "monthly" ? "per month" : `once, for ${plan.months} months`}</span>
+          </p>
+          <ul className="mt-6 space-y-2 text-sm text-slate-300">
+            {plan.features.map((f) => (
+              <li key={f} className="flex gap-2"><span className="text-emerald">✓</span>{f}</li>
+            ))}
+          </ul>
+
+          <div className="mt-6 rounded-xl bg-obsidian/60 p-4 text-sm text-slate-300">
+            <p className="font-medium text-white">What you&apos;ll pay</p>
+            <p className="mt-1">{plan.terms}</p>
+          </div>
+
+          {typeof error === "string" && (
+            <p role="alert" className="mt-6 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">{error}</p>
+          )}
+
+          <form action="/api/checkout" method="post" className="mt-6 space-y-4">
+            <input type="hidden" name="plan" value={plan.id} />
+            {plan.billing === "monthly" && (
+              <label className="flex items-start gap-3 text-sm text-slate-300">
+                <input type="checkbox" name="auto_renewal" required className="mt-1 accent-emerald" />
+                <span>{autoRenewalWording(plan)}</span>
+              </label>
+            )}
+            <label className="flex items-start gap-3 text-sm text-slate-300">
+              <input type="checkbox" name="start_now" required className="mt-1 accent-emerald" />
+              <span>{START_NOW_WORDING}</span>
+            </label>
+            <SubmitButton
+              pendingText="Opening secure checkout…"
+              className="w-full rounded-full bg-emerald px-4 py-3 font-medium text-obsidian transition hover:bg-emerald-dark"
+            >
+              {plan.trialDays ? `Start my ${plan.trialDays}-day free trial` : `Continue to payment`}
+            </SubmitButton>
+            <p className="text-center text-xs text-slate-500">
+              Payments are processed securely by Stripe. See our{" "}
+              <Link href="/terms" className="underline hover:text-white">Terms</Link>,{" "}
+              <Link href="/refunds" className="underline hover:text-white">Refund Policy</Link> and{" "}
+              <Link href="/privacy" className="underline hover:text-white">Privacy Policy</Link>.
+            </p>
+          </form>
+        </div>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

@@ -3,10 +3,14 @@ import { notFound, redirect } from "next/navigation";
 import { DashboardShell, Notice, card, ghostBtn, input, primaryBtn } from "@/components/DashboardShell";
 import { hasActivePlan } from "@/lib/billing";
 import { publicSiteUrl } from "@/lib/domains";
+import { statusOf } from "@/lib/site-status";
 import { createClient } from "@/lib/supabase/server";
+import { SubmitButton } from "@/components/SubmitButton";
 import {
   cancelTransfer,
   deleteSite,
+  discardRefresh,
+  publishRefresh,
   removeCustomDomain,
   restoreVersion,
   setCustomDomain,
@@ -49,35 +53,71 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
             <a href={url} target="_blank" rel="noreferrer" className="text-sm text-emerald hover:underline">{url}</a>
           )}
         </div>
-        <span className="rounded-full bg-white/5 px-3 py-1 text-sm text-slate-300">{site.status}</span>
+        <span className={`rounded-full px-3 py-1 text-sm ${statusOf(site.status).className}`}>{statusOf(site.status).label}</span>
       </div>
 
       <div className="mt-6">
         <Notice error={str(sp.error)} saved={str(sp.saved)} />
         {link && (
           <p className="mb-6 rounded-lg bg-white/5 p-3 text-sm text-slate-300">
-            Email isn&apos;t set up yet, so send this link to your client yourself: <code className="break-all text-emerald">{link}</code>
+            Copy this link and send it to your client. They&apos;ll use it to accept the site: <code className="break-all text-emerald">{link}</code>
           </p>
         )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section className={`${card} lg:col-span-2`}>
-          <h2 className="text-xl font-semibold text-white">{profile.agent_name}</h2>
+          {site.pending_html && (
+            <div className="mb-6 rounded-xl border border-emerald/40 bg-emerald/5 p-4">
+              <h2 className="font-semibold text-white">This month&apos;s refresh is ready</h2>
+              <p className="mt-1 text-sm text-slate-300">
+                {profile.agent_name} prepared a fresh version. Nothing changes on your live site until you publish it.
+              </p>
+              <div className="mt-3 overflow-hidden rounded-lg border border-white/10 bg-white">
+                <iframe title="Refresh preview" srcDoc={site.pending_html} sandbox="allow-scripts" className="h-[420px] w-full" />
+              </div>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <form action={publishRefresh}>
+                  <input type="hidden" name="site_id" value={site.id} />
+                  <SubmitButton pendingText="Publishing…" className={primaryBtn}>Publish refresh</SubmitButton>
+                </form>
+                <form action={discardRefresh}>
+                  <input type="hidden" name="site_id" value={site.id} />
+                  <SubmitButton pendingText="Discarding…" className={ghostBtn}>Keep my current site</SubmitButton>
+                </form>
+              </div>
+            </div>
+          )}
+          <h2 className="flex flex-wrap items-center gap-2 text-xl font-semibold text-white">
+            {site.html ? `Ask ${profile.agent_name} for changes` : `Build with ${profile.agent_name}`}
+            <span className="rounded-full bg-emerald/15 px-2 py-0.5 text-xs font-medium text-emerald">AI agent</span>
+          </h2>
+          {!site.html && (
+            <p className="mt-1 text-sm text-slate-400">Your agent will design the pages and write the wording from your description.</p>
+          )}
           <form action={`/api/sites/${site.id}/build`} method="post" className="mt-4 space-y-3">
             {site.html && (
               <textarea name="notes" rows={3} className={input}
                 placeholder={`Tell ${profile.agent_name} what to change: new menu items, a holiday sale, a different color…`} />
             )}
-            <button className={primaryBtn} disabled={!active}>
+            <SubmitButton
+              className={primaryBtn}
+              disabled={!active}
+              pendingText={`${profile.agent_name} is working on it… (about 1–2 minutes)`}
+            >
               {site.html ? "Update my site" : "Build my site"}
-            </button>
+            </SubmitButton>
             <p className="text-xs text-slate-500">
-              {active ? "This takes a minute or two. Keep this tab open." : "Pick a plan to build and update sites."}
+              {active ? "Keep this tab open while your agent works." : "Pick a plan to build and update sites."}
             </p>
           </form>
 
-          <div className="mt-6 overflow-hidden rounded-xl border border-white/10 bg-white">
+          {site.html && (
+            <p className="mt-6 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-amber-200">
+              Your agent writes this content with AI. Before you share the site, check that names, prices, hours and contact details are correct, and fill in anything shown in [brackets].
+            </p>
+          )}
+          <div className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-white">
             {site.html ? (
               // sandbox without allow-same-origin: the preview can't touch Webster's cookies.
               <iframe title="Site preview" srcDoc={site.html} sandbox="allow-scripts" className="h-[640px] w-full" />
@@ -105,7 +145,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
               <form action={setCustomDomain} className="mt-3 space-y-3">
                 <input type="hidden" name="site_id" value={site.id} />
                 <input name="domain" placeholder="mybusiness.com" className={input} />
-                <button className={primaryBtn}>Connect domain</button>
+                <SubmitButton pendingText="Connecting…" className={primaryBtn}>Connect domain</SubmitButton>
                 <p className="text-xs text-slate-500">Advanced plan and up.</p>
               </form>
             )}
@@ -113,7 +153,9 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
 
           <section className={card}>
             <h2 className="font-semibold text-white">Hand over to a client</h2>
-            <p className="mt-1 text-sm text-slate-400">Free on every plan. Your client accepts by email.</p>
+            <p className="mt-1 text-sm text-slate-400">
+              Built this for a client? Send it to them for free. They get an email, accept, and the site moves to their own account.
+            </p>
             {transfer ? (
               <>
                 <p className="mt-3 text-sm text-slate-300">Waiting for {transfer.to_email} to accept.</p>
@@ -126,7 +168,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
               <form action={startTransfer} className="mt-3 space-y-3">
                 <input type="hidden" name="site_id" value={site.id} />
                 <input name="email" type="email" required placeholder="client@business.com" className={input} />
-                <button className={primaryBtn}>Send transfer</button>
+                <SubmitButton pendingText="Sending…" className={primaryBtn}>Send transfer</SubmitButton>
               </form>
             )}
           </section>
@@ -137,7 +179,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
               {versions?.map((v, i) => (
                 <li key={v.id} className="flex items-center justify-between gap-2 text-slate-300">
                   <span>
-                    {new Date(v.created_at).toLocaleDateString()} · {v.reason}
+                    {new Date(v.created_at).toLocaleDateString("en-US", { dateStyle: "medium" })} · {{ build: "First build", refresh: "Monthly refresh", edit: "Your changes" }[v.reason as string] ?? v.reason}
                     {i === 0 && <span className="text-emerald"> (current)</span>}
                   </span>
                   {i > 0 && (
@@ -153,10 +195,14 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
             </ul>
           </section>
 
-          <form action={deleteSite}>
-            <input type="hidden" name="site_id" value={site.id} />
-            <button className="text-sm text-red-400 hover:underline">Delete this site</button>
-          </form>
+          <details className="text-sm">
+            <summary className="cursor-pointer text-red-400 hover:underline">Delete this site</summary>
+            <form action={deleteSite} className="mt-3 rounded-lg border border-red-500/20 bg-red-500/5 p-4">
+              <input type="hidden" name="site_id" value={site.id} />
+              <p className="text-slate-300">This removes the site, its history and its domain. It can&apos;t be undone.</p>
+              <button className="mt-3 rounded-full bg-red-500/80 px-4 py-1.5 text-white hover:bg-red-500">Yes, delete it</button>
+            </form>
+          </details>
         </div>
       </div>
     </DashboardShell>

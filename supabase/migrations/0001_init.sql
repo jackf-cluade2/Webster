@@ -9,6 +9,32 @@ create table public.profiles (
   plan_expires_at timestamptz,               -- end of paid period for one-time plans
   stripe_customer_id text unique,
   stripe_subscription_id text unique,
+  trial_ends_at timestamptz,
+  current_period_end timestamptz,            -- next monthly charge for Standard
+  cancel_at_period_end boolean not null default false,
+  trial_reminder_sent_at timestamptz,
+  expiry_reminder_sent_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+-- Proof of what each customer agreed to and when (keep at least 3 years).
+create table public.consents (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles on delete cascade,
+  kind text not null, -- terms | auto_renewal | start_now
+  plan text,
+  wording text not null,
+  ip text,
+  user_agent text,
+  created_at timestamptz not null default now()
+);
+
+create table public.refund_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles on delete cascade,
+  plan text,
+  reason text not null default '',
+  status text not null default 'open', -- open | approved | declined
   created_at timestamptz not null default now()
 );
 
@@ -22,6 +48,8 @@ create table public.sites (
   goals text not null default '',
   style text not null default '',
   html text,
+  pending_html text,          -- monthly refresh waiting for the owner's approval
+  pending_created_at timestamptz,
   status text not null default 'draft', -- draft | building | live | error
   custom_domain text unique,
   last_refreshed_at timestamptz,
@@ -58,6 +86,12 @@ create function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   insert into public.profiles (id, email) values (new.id, new.email);
+  if new.raw_user_meta_data ? 'terms_accepted_at' then
+    insert into public.consents (user_id, kind, wording, created_at)
+    values (new.id, 'terms',
+            'Agreed to the Terms of Service and Privacy Policy, version ' || coalesce(new.raw_user_meta_data->>'terms_version', 'unknown'),
+            (new.raw_user_meta_data->>'terms_accepted_at')::timestamptz);
+  end if;
   return new;
 end;
 $$;
@@ -71,6 +105,8 @@ alter table public.profiles enable row level security;
 alter table public.sites enable row level security;
 alter table public.site_versions enable row level security;
 alter table public.site_transfers enable row level security;
+alter table public.consents enable row level security;
+alter table public.refund_requests enable row level security;
 
 create policy "own profile" on public.profiles
   for select using (auth.uid() = id);
@@ -89,3 +125,9 @@ create policy "own site versions" on public.site_versions
 
 create policy "own transfers" on public.site_transfers
   for select using (auth.uid() = from_owner);
+
+create policy "own consents" on public.consents
+  for select using (auth.uid() = user_id);
+
+create policy "own refund requests" on public.refund_requests
+  for select using (auth.uid() = user_id);

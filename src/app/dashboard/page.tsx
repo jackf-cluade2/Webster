@@ -4,7 +4,9 @@ import { DashboardShell, Notice, card, input, primaryBtn } from "@/components/Da
 import { hasActivePlan, siteLimitFor } from "@/lib/billing";
 import { publicSiteUrl } from "@/lib/domains";
 import { getPlan } from "@/lib/plans";
+import { statusOf } from "@/lib/site-status";
 import { createClient } from "@/lib/supabase/server";
+import { SubmitButton } from "@/components/SubmitButton";
 import { createSite, renameAgent } from "./actions";
 
 export const metadata = { title: "Dashboard · Webster" };
@@ -24,7 +26,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
   const [{ data: profile }, { data: sites }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single(),
-    supabase.from("sites").select("id, name, slug, status, custom_domain, updated_at").order("created_at", { ascending: false }),
+    supabase.from("sites").select("id, name, slug, status, custom_domain, updated_at, pending_html").order("created_at", { ascending: false }),
   ]);
   if (!profile) redirect("/login");
 
@@ -38,7 +40,9 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
     <DashboardShell>
       <Notice error={str(sp.error)} saved={str(sp.saved)} />
       {sp.checkout === "success" && (
-        <p className="mb-6 rounded-lg bg-emerald/10 p-3 text-sm text-emerald">Payment received. Your plan is being activated.</p>
+        <p className="mb-6 rounded-lg bg-emerald/10 p-3 text-sm text-emerald">
+          Thank you! Your payment went through. Your plan turns on within a few seconds; refresh this page if you don&apos;t see it yet.
+        </p>
       )}
 
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -46,8 +50,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           <h1 className="text-3xl font-bold text-white">Your sites</h1>
           <p className="mt-1 text-slate-400">
             {active && plan
-              ? `${plan.name} plan${profile.plan_status === "trialing" ? " (free trial)" : ""} · ${count} of ${limit ?? "unlimited"} sites`
-              : "No active plan"}
+              ? `${plan.name} plan${profile.plan_status === "trialing" ? " · free trial" : ""} · ${count} of ${limit ?? "unlimited"} sites used`
+              : profile.plan_status === "past_due"
+                ? "Your last payment didn't go through. Update your card under Billing to keep your sites updating."
+                : "You don't have an active plan yet."}
+            {profile.plan_expires_at && active && ` · Active until ${new Date(profile.plan_expires_at).toLocaleDateString("en-US", { dateStyle: "medium" })}`}
           </p>
         </div>
         {!active && (
@@ -60,19 +67,30 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {sites?.map((s) => (
           <Link key={s.id} href={`/dashboard/sites/${s.id}`} className={`${card} transition hover:border-emerald/50`}>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="font-semibold text-white">{s.name}</h2>
-              <span className="rounded-full bg-white/5 px-2 py-0.5 text-xs text-slate-400">{s.status}</span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${statusOf(s.status).className}`}>{statusOf(s.status).label}</span>
             </div>
             <p className="mt-2 truncate text-sm text-slate-500">{publicSiteUrl(s.slug, s.custom_domain)}</p>
+            {s.pending_html && <p className="mt-2 text-sm text-emerald">New monthly refresh ready to review</p>}
           </Link>
         ))}
-        {count === 0 && <p className="text-slate-400">No sites yet. Describe your business below and your agent will build one.</p>}
+        {count === 0 && (
+          <div className={`${card} md:col-span-2 lg:col-span-3`}>
+            <h2 className="font-semibold text-white">Let&apos;s build your first website</h2>
+            <ol className="mt-3 list-inside list-decimal space-y-1 text-slate-400">
+              <li>Fill in the short form below about the business.</li>
+              <li>Open the site and press &ldquo;Build my site&rdquo;. It takes a minute or two.</li>
+              <li>Check the details, ask for any changes, then share your link.</li>
+            </ol>
+          </div>
+        )}
       </div>
 
       <div className="mt-12 grid gap-6 lg:grid-cols-3">
         <section className={`${card} lg:col-span-2`}>
-          <h2 className="text-xl font-semibold text-white">New site</h2>
+          <h2 className="text-xl font-semibold text-white">Add a website</h2>
+          <p className="mt-1 text-sm text-slate-400">The more you tell your agent, the better the first version will be.</p>
           {canAdd ? (
             <form action={createSite} className="mt-4 grid gap-4 sm:grid-cols-2">
               <label className="text-sm text-slate-300">
@@ -85,18 +103,19 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               </label>
               <label className="text-sm text-slate-300 sm:col-span-2">
                 What do you do?
-                <textarea name="description" required rows={3} className={input} placeholder="Family bakery in Austin. Sourdough, custom cakes, weekend brunch." />
+                <textarea name="description" required rows={3} className={input} placeholder="Family bakery in Austin. Sourdough, custom cakes and weekend brunch. Open Tue–Sun, 7am–3pm." />
+                <span className="mt-1 block text-xs text-slate-500">Include products or services, location, hours and contact details you want shown.</span>
               </label>
               <label className="text-sm text-slate-300">
-                Goals
-                <input name="goals" className={input} placeholder="More cake orders online" />
+                Main goal
+                <input name="goals" className={input} placeholder="Get more cake orders" />
               </label>
               <label className="text-sm text-slate-300">
-                Style
+                Look and feel
                 <input name="style" className={input} placeholder="Warm, cozy, modern" />
               </label>
               <div className="sm:col-span-2">
-                <button className={primaryBtn}>Create site</button>
+                <SubmitButton pendingText="Creating…" className={primaryBtn}>Create site</SubmitButton>
               </div>
             </form>
           ) : (
@@ -108,11 +127,16 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
         </section>
 
         <section className={card}>
-          <h2 className="text-xl font-semibold text-white">Your agent</h2>
-          <p className="mt-1 text-sm text-slate-400">Give your AI agent a name.</p>
+          <h2 className="flex items-center gap-2 text-xl font-semibold text-white">
+            {profile.agent_name}
+            <span className="rounded-full bg-emerald/15 px-2 py-0.5 text-xs font-medium text-emerald">AI agent</span>
+          </h2>
+          <p className="mt-1 text-sm text-slate-400">
+            {profile.agent_name} is an AI, not a person. It builds and updates your sites. Give it any name you like.
+          </p>
           <form action={renameAgent} className="mt-4 space-y-3">
             <input name="agent_name" defaultValue={profile.agent_name} maxLength={24} className={input} />
-            <button className={primaryBtn}>Save name</button>
+            <SubmitButton pendingText="Saving…" className={primaryBtn}>Save name</SubmitButton>
           </form>
         </section>
       </div>

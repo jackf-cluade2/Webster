@@ -89,6 +89,22 @@ export async function restoreVersion(formData: FormData) {
   back(site.id, "saved=restored");
 }
 
+export async function publishRefresh(formData: FormData) {
+  const { site } = await ownedSite(String(formData.get("site_id")));
+  if (!site.pending_html) back(site.id, "");
+  const db = createServiceClient();
+  const now = new Date().toISOString();
+  await db.from("sites").update({ html: site.pending_html, pending_html: null, pending_created_at: null, updated_at: now }).eq("id", site.id);
+  await db.from("site_versions").insert({ site_id: site.id, html: site.pending_html, reason: "refresh" });
+  back(site.id, "saved=published");
+}
+
+export async function discardRefresh(formData: FormData) {
+  const { site } = await ownedSite(String(formData.get("site_id")));
+  await createServiceClient().from("sites").update({ pending_html: null, pending_created_at: null }).eq("id", site.id);
+  back(site.id, "saved=discarded");
+}
+
 export async function setCustomDomain(formData: FormData) {
   const { profile, site } = await ownedSite(String(formData.get("site_id")));
   const plan = getPlan(profile.plan ?? "");

@@ -4,29 +4,85 @@ import { Reveal } from "@/components/Reveal";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 
 const steps = [
-  { n: "1", title: "Tell your agent about your business", body: "A few sentences about what you sell, who you serve and how you want to look." },
-  { n: "2", title: "Watch it build your site", body: "Your agent designs and codes a full site with animations, scroll effects and real copy in minutes." },
-  { n: "3", title: "It stays fresh every month", body: "Each month your agent refreshes the design and content and suggests one new way to grow." },
+  {
+    n: "1",
+    title: "Describe your business",
+    body: "Answer a few simple questions: what you sell, who your customers are and the look you like. It takes about two minutes.",
+  },
+  {
+    n: "2",
+    title: "Get a finished website",
+    body: "Your AI agent designs the pages, writes the text and adds smooth animations. Look it over, ask for changes in plain words, then share your link.",
+  },
+  {
+    n: "3",
+    title: "It stays up to date",
+    body: "Every month your agent prepares a refreshed design and wording, plus one idea to bring in more customers. Nothing goes live until you approve it.",
+  },
 ];
 
-const compare = [
-  { label: "Cold callers", points: ["Pushy sales calls", "Template sites", "Extra fees for every change"] },
-  { label: "Web developers", points: ["Thousands up front", "Weeks of back and forth", "Paid by the hour for updates"] },
-  { label: "Webster", points: ["Live in minutes", "Unlimited updates included", "Monthly refresh and growth advice"], us: true },
+const features = [
+  { title: "Looks professional on every screen", body: "Modern layouts, clean type and animations that work on phones, tablets and computers." },
+  { title: "Written for your business", body: "Real wording about what you offer, not filler text. You can change anything you like." },
+  { title: "Monthly refresh included", body: "A fresh design and updated wording every month, so customers never land on a stale site." },
+  { title: "Changes in plain words", body: "Type \"add our new holiday hours\" or \"make it feel warmer\" and your agent does the rest." },
+  { title: "Use your own domain", body: "Connect a name like yourbusiness.com on Advanced plans and up." },
+  { title: "Nothing is ever lost", body: "Every version is saved. Restore an earlier one with a single click." },
 ];
 
 const audiences = [
-  { title: "Business owners", body: "Restaurants, salons, shops, trades. Get online and stay current without learning web design." },
-  { title: "Brand owners", body: "Launch products and campaigns fast with pages that match your brand." },
-  { title: "Web developers", body: "Run client sites at scale, white-label them, and hand ownership over for free." },
+  {
+    title: "Business owners",
+    body: "Restaurants, salons, shops, trades and services. Get a website you're proud of without hiring anyone or learning web design.",
+    points: ["Ready the same day", "No technical skills needed", "Updates included in your plan"],
+  },
+  {
+    title: "Web developers and agencies",
+    body: "Build and run websites for your clients at a fraction of the time. Hand a finished site to a client whenever you're ready.",
+    points: ["Up to 20 sites, or unlimited", "White-label for client work", "Free ownership transfer to clients"],
+  },
+  {
+    title: "Brand owners",
+    body: "Launch products, campaigns and seasonal pages quickly, with pages that stay in step with your brand.",
+    points: ["Fast launches", "Consistent look across sites", "Fresh pages every month"],
+  },
+];
+
+const compare = [
+  { label: "Cold-call web agencies", points: ["Sales calls and long contracts", "Often reuse the same template", "Extra fees for most changes"] },
+  { label: "Hiring a web developer", points: ["Large cost up front", "Weeks of back and forth", "Updates usually billed by the hour"] },
+  { label: "Webster", points: ["A finished site in minutes", "Unlimited updates while your plan is active", "A monthly refresh and growth ideas"], us: true },
 ];
 
 const faqs = [
-  { q: "Do I need to know how to code?", a: "No. You describe your business and your agent does the design and code. You can ask for changes in plain words." },
-  { q: "What happens each month?", a: "Your agent refreshes every active site: new design touches, updated copy, and a growth idea. You can add notes for what you want changed." },
-  { q: "Can I rename my agent?", a: "Yes. Give it any name you like, as long as it's clean." },
-  { q: "Can I give a site to my client?", a: "Yes. Ownership transfers are free on every plan." },
-  { q: "How does the free trial work?", a: "Standard comes with a 3-day free trial. Your card is collected at sign-up and first charged on day 4. Cancel any time before then." },
+  {
+    q: "Do I need any technical skills?",
+    a: "No. You describe your business in everyday words and your agent handles the design and code. If you can write an email, you can run your website.",
+  },
+  {
+    q: "What happens each month?",
+    a: "Your agent prepares a refresh of each active site: design touches, updated wording and one idea to help you grow. We email you when it is ready, and nothing goes live until you approve it. You can restore any earlier version at any time.",
+  },
+  {
+    q: "Is the content written by AI?",
+    a: "Yes. Your agent writes the first draft from what you tell it. Always check details like prices, opening hours and contact information before sharing your site. You can change any wording.",
+  },
+  {
+    q: "Who owns my website?",
+    a: "You do. The words and pictures you provide stay yours. You can also hand any site to a client for free, and it moves into their own Webster account.",
+  },
+  {
+    q: "How does the free trial work?",
+    a: "Standard comes with a 3-day free trial. We ask for a card when you sign up and charge $36 on day 4, then every month until you cancel. Cancel any time from your dashboard before day 4 and you won't be charged.",
+  },
+  {
+    q: "Do the 6-month and yearly plans renew automatically?",
+    a: "No. Advanced, Professional and Unlimited are single payments. When the period ends you choose whether to buy again.",
+  },
+  {
+    q: "Can I rename my AI agent?",
+    a: "Yes. Give it any name you like, as long as it's respectful.",
+  },
 ];
 
 export default function Home() {
@@ -39,27 +95,29 @@ export default function Home() {
           <div className="pointer-events-none absolute inset-x-0 -top-40 h-[480px] bg-[radial-gradient(closest-side,rgba(16,185,129,0.25),transparent)]" />
           <div className="relative mx-auto max-w-4xl px-6 pb-24 pt-28 text-center">
             <p className="reveal inline-block rounded-full border border-emerald/30 bg-emerald/10 px-4 py-1 text-sm text-emerald">
-              Your AI web agent
+              Websites for businesses, built and updated by AI
             </p>
             <h1 className="reveal mt-6 text-5xl font-bold tracking-tight text-white sm:text-6xl">
-              A website that builds itself and <span className="text-emerald">never goes stale</span>.
+              A professional website in minutes. <span className="text-emerald">Fresh every month.</span>
             </h1>
             <p className="reveal mx-auto mt-6 max-w-2xl text-lg text-slate-300">
-              Webster&apos;s AI agent designs and codes your business website, then refreshes it every month with new designs, fresh copy and ideas to help you grow.
+              Tell Webster about your business. Your AI agent designs, writes and publishes your website, then keeps it up to date every month, so you can get back to running your business.
             </p>
             <div className="reveal mt-10 flex flex-wrap justify-center gap-4">
               <Link href="/pricing" className="rounded-full bg-emerald px-6 py-3 font-medium text-obsidian transition hover:bg-emerald-dark">
-                Start your 3-day free trial
+                Try it free for 3 days
               </Link>
               <a href="#how" className="rounded-full border border-white/15 px-6 py-3 font-medium text-white transition hover:bg-white/5">
                 See how it works
               </a>
             </div>
+            <p className="reveal mt-4 text-sm text-slate-500">No design or coding skills needed. Cancel before day 4 and pay nothing.</p>
           </div>
         </section>
 
-        <section id="how" className="mx-auto max-w-6xl px-6 py-20">
-          <h2 className="reveal text-center text-3xl font-bold text-white">How it works</h2>
+        <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-20">
+          <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">How it works</p>
+          <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">From idea to live website in three steps</h2>
           <div className="mt-12 grid gap-6 md:grid-cols-3">
             {steps.map((s) => (
               <div key={s.n} className="reveal rounded-2xl border border-white/10 bg-charcoal/60 p-6">
@@ -72,18 +130,30 @@ export default function Home() {
         </section>
 
         <section className="mx-auto max-w-6xl px-6 py-20">
-          <h2 className="reveal text-center text-3xl font-bold text-white">Why Webster</h2>
+          <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">What you get</p>
+          <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">Everything your website needs, handled for you</h2>
+          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map((f) => (
+              <div key={f.title} className="reveal rounded-2xl border border-white/10 bg-charcoal/40 p-6">
+                <h3 className="font-semibold text-white">{f.title}</h3>
+                <p className="mt-2 text-slate-400">{f.body}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-6 py-20">
+          <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">Who it&apos;s for</p>
+          <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">Run your own website, or your clients&apos;</h2>
           <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {compare.map((c) => (
-              <div
-                key={c.label}
-                className={`reveal rounded-2xl border p-6 ${c.us ? "border-emerald bg-charcoal" : "border-white/10 bg-charcoal/40"}`}
-              >
-                <h3 className={`text-lg font-semibold ${c.us ? "text-emerald" : "text-white"}`}>{c.label}</h3>
-                <ul className="mt-4 space-y-2 text-slate-300">
-                  {c.points.map((p) => (
+            {audiences.map((a) => (
+              <div key={a.title} className="reveal flex flex-col rounded-2xl border border-white/10 bg-charcoal/60 p-6">
+                <h3 className="text-lg font-semibold text-white">{a.title}</h3>
+                <p className="mt-2 text-slate-400">{a.body}</p>
+                <ul className="mt-4 space-y-1.5 text-sm text-slate-300">
+                  {a.points.map((p) => (
                     <li key={p} className="flex gap-2">
-                      <span className={c.us ? "text-emerald" : "text-slate-500"}>{c.us ? "✓" : "✕"}</span>
+                      <span className="text-emerald">✓</span>
                       {p}
                     </li>
                   ))}
@@ -94,19 +164,31 @@ export default function Home() {
         </section>
 
         <section className="mx-auto max-w-6xl px-6 py-20">
-          <h2 className="reveal text-center text-3xl font-bold text-white">Who it&apos;s for</h2>
+          <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">Why Webster</p>
+          <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">A better way to get a website</h2>
           <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {audiences.map((a) => (
-              <div key={a.title} className="reveal rounded-2xl border border-white/10 bg-charcoal/60 p-6">
-                <h3 className="text-lg font-semibold text-white">{a.title}</h3>
-                <p className="mt-2 text-slate-400">{a.body}</p>
+            {compare.map((c) => (
+              <div
+                key={c.label}
+                className={`reveal rounded-2xl border p-6 ${c.us ? "border-emerald bg-charcoal" : "border-white/10 bg-charcoal/40"}`}
+              >
+                <h3 className={`text-lg font-semibold ${c.us ? "text-emerald" : "text-white"}`}>{c.label}</h3>
+                <ul className="mt-4 space-y-2 text-slate-300">
+                  {c.points.map((p) => (
+                    <li key={p} className="flex gap-2">
+                      <span className={c.us ? "text-emerald" : "text-slate-500"}>{c.us ? "✓" : "–"}</span>
+                      {p}
+                    </li>
+                  ))}
+                </ul>
               </div>
             ))}
           </div>
         </section>
 
-        <section id="pricing" className="mx-auto max-w-6xl px-6 py-20">
-          <h2 className="reveal text-center text-3xl font-bold text-white">Pricing</h2>
+        <section id="pricing" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-20">
+          <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">Pricing</p>
+          <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">Simple plans, no surprises</h2>
           <p className="reveal mt-3 text-center text-slate-400">Every plan includes unlimited updates while it&apos;s active.</p>
           <div className="mt-12">
             <PricingCards />
@@ -114,13 +196,13 @@ export default function Home() {
         </section>
 
         <section className="mx-auto max-w-3xl px-6 py-20">
-          <h2 className="reveal text-center text-3xl font-bold text-white">Questions</h2>
+          <h2 className="reveal text-center text-3xl font-bold text-white">Common questions</h2>
           <div className="mt-10 space-y-3">
             {faqs.map((f) => (
               <details key={f.q} className="reveal group rounded-xl border border-white/10 bg-charcoal/60 p-5">
-                <summary className="cursor-pointer list-none font-medium text-white">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium text-white">
                   {f.q}
-                  <span className="float-right text-emerald transition group-open:rotate-45">+</span>
+                  <span className="text-xl text-emerald transition group-open:rotate-45">+</span>
                 </summary>
                 <p className="mt-3 text-slate-400">{f.a}</p>
               </details>
@@ -130,9 +212,10 @@ export default function Home() {
 
         <section className="mx-auto max-w-4xl px-6 pb-28 pt-10 text-center">
           <div className="reveal rounded-3xl border border-emerald/30 bg-charcoal p-12">
-            <h2 className="text-3xl font-bold text-white">Ready for a site that keeps up with you?</h2>
+            <h2 className="text-3xl font-bold text-white">Your next customer is looking you up right now</h2>
+            <p className="mx-auto mt-3 max-w-xl text-slate-400">Give them a website that shows your business at its best, and let your agent keep it that way.</p>
             <Link href="/pricing" className="mt-8 inline-block rounded-full bg-emerald px-6 py-3 font-medium text-obsidian transition hover:bg-emerald-dark">
-              Start your free trial
+              Try it free for 3 days
             </Link>
           </div>
         </section>

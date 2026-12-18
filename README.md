@@ -17,6 +17,9 @@ Webster builds websites for business owners with an AI agent, then refreshes the
 | Hosting customer sites | `src/app/s/[slug]`, `src/app/hosted/[host]`, `src/lib/domains.ts` |
 | Ownership transfers | `src/app/dashboard/actions.ts`, `src/app/transfer/[token]` |
 | Legal pages (placeholders) | `src/app/terms`, `src/app/privacy`, `src/app/refunds` |
+| Checkout tick boxes (auto-renewal, start now) | `src/app/checkout/[plan]`, `src/lib/consent.ts` |
+| Billing and settings: cancel plan, refund request, export | `src/app/dashboard/account`, `src/app/api/account/export` |
+| Customer emails and reminders | `src/lib/emails.ts`, `src/app/api/cron/reminders` |
 | Database schema | `supabase/migrations/0001_init.sql` |
 
 ## Plans
@@ -49,4 +52,21 @@ Pages are served with a CSP sandbox so a site's scripts can't touch Webster's ow
 
 ## Monthly refresh
 
-Vercel Cron calls `/api/cron/monthly-refresh` daily. It refreshes up to 5 live sites that haven't been refreshed in 30 days and whose owner's plan is still active. Every version is saved, so owners can restore an older one from the dashboard.
+Vercel Cron calls `/api/cron/monthly-refresh` daily. It prepares a refresh for up to 5 live sites that haven't been refreshed in 30 days and whose owner's plan is still active. The refresh is saved as a draft and the owner gets an email; nothing goes live until they press **Publish refresh**. Every published version is saved, so owners can restore an older one.
+
+## Legal and compliance features
+
+These match the draft Terms, Privacy and Refund policies:
+
+- Sign-up requires agreeing to the Terms and Privacy Policy; the time and version are stored in `consents`.
+- Checkout asks for an auto-renewal tick box (Standard) and an EU/UK "start now" tick box (all plans). The exact wording, time, IP and browser are stored in `consents`. Keep these records for at least 3 years.
+- Stripe Checkout repeats the price and renewal terms above the pay button.
+- A purchase confirmation email is sent after payment.
+- **Billing > Cancel plan** cancels online in one step. **Billing > Request a refund** logs the request and emails support.
+- `/api/cron/reminders` (hourly) emails a reminder 24 hours before a trial ends and 14 days before a one-time plan ends. Hourly cron needs a Vercel Pro plan.
+- **Settings > Export** downloads all of a customer's data as JSON.
+- The agent is labeled as an AI everywhere it appears, and the site editor reminds owners to check AI-written facts.
+- The agent is told never to invent reviews, testimonials, ratings, awards or statistics.
+- Webster only sets essential cookies; a notice says so. If analytics are added later, this must become an opt-in banner.
+
+Still to do by hand: email customers 7–30 days before any price change, and have a lawyer review the policies before launch.
