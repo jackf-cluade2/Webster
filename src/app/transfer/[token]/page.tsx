@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -9,6 +10,7 @@ export const metadata = { title: "Accept site · Webster" };
 export const instant = false;
 
 export default async function TransferPage({ params, searchParams }: PageProps<"/transfer/[token]">) {
+  await connection(); // per-request page: wait for the request before reading session data
   const { token } = await params;
   const { error } = await searchParams;
   const { data: t } = await createServiceClient()

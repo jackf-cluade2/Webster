@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { DashboardShell, Notice, card, ghostBtn, input, primaryBtn } from "@/components/DashboardShell";
@@ -23,6 +24,7 @@ const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : n
 export const instant = false;
 
 export default async function SitePage({ params, searchParams }: PageProps<"/dashboard/sites/[id]">) {
+  await connection(); // per-request page: wait for the request before reading session data
   const { id } = await params;
   const sp = await searchParams;
   const supabase = await createClient();

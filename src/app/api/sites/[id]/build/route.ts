@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { buildSite, refreshSite } from "@/lib/agent";
+import { buildSite, friendlyAgentError, refreshSite } from "@/lib/agent";
 import { hasActivePlan } from "@/lib/billing";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
@@ -47,7 +47,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
     await db.from("site_versions").insert({ site_id: id, html, reason: site.html ? "edit" : "build" });
   } catch (err) {
     await db.from("sites").update({ status: site.html ? "live" : "error" }).eq("id", id);
-    const message = err instanceof Error ? err.message : "Build failed";
+    console.error("Agent build failed", id, err);
+    const message = friendlyAgentError(err);
     return NextResponse.redirect(new URL(`/dashboard/sites/${id}?error=${encodeURIComponent(message)}`, request.url), 303);
   }
 

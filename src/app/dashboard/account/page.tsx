@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DashboardShell, Notice, card, ghostBtn, input, primaryBtn } from "@/components/DashboardShell";
@@ -22,6 +23,7 @@ const SAVED: Record<string, string> = {
 };
 
 export default async function AccountPage({ searchParams }: PageProps<"/dashboard/account">) {
+  await connection(); // per-request page: wait for the request before reading session data
   const sp = await searchParams;
   const supabase = await createClient();
   const {

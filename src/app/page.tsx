@@ -94,16 +94,16 @@ export default function Home() {
         <section className="relative overflow-hidden">
           <div className="pointer-events-none absolute inset-x-0 -top-40 h-[480px] bg-[radial-gradient(closest-side,rgba(16,185,129,0.25),transparent)]" />
           <div className="relative mx-auto max-w-4xl px-6 pb-24 pt-28 text-center">
-            <p className="reveal inline-block rounded-full border border-emerald/30 bg-emerald/10 px-4 py-1 text-sm text-emerald">
-              Websites for businesses, built and updated by AI
+            <p className="inline-block rounded-full border border-emerald/30 bg-emerald/10 px-4 py-1 text-sm text-emerald">
+              Business websites, built and updated by AI
             </p>
-            <h1 className="reveal mt-6 text-5xl font-bold tracking-tight text-white sm:text-6xl">
+            <h1 className="mt-6 text-5xl font-bold tracking-tight text-white sm:text-6xl">
               A professional website in minutes. <span className="text-emerald">Fresh every month.</span>
             </h1>
-            <p className="reveal mx-auto mt-6 max-w-2xl text-lg text-slate-300">
+            <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-300">
               Tell Webster about your business. Your AI agent designs, writes and publishes your website, then keeps it up to date every month, so you can get back to running your business.
             </p>
-            <div className="reveal mt-10 flex flex-wrap justify-center gap-4">
+            <div className="mt-10 flex flex-wrap justify-center gap-4">
               <Link href="/pricing" className="rounded-full bg-emerald px-6 py-3 font-medium text-obsidian transition hover:bg-emerald-dark">
                 Try it free for 3 days
               </Link>
@@ -111,7 +111,7 @@ export default function Home() {
                 See how it works
               </a>
             </div>
-            <p className="reveal mt-4 text-sm text-slate-500">No design or coding skills needed. Cancel before day 4 and pay nothing.</p>
+            <p className="mt-4 text-sm text-slate-500">No design or coding skills needed. Cancel before day 4 and pay nothing.</p>
           </div>
         </section>
 

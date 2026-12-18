@@ -6,9 +6,9 @@ export function SiteHeader() {
     <header className="sticky top-0 z-20 border-b border-white/5 bg-obsidian/80 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
         <Logo />
-        <nav className="flex items-center gap-6 text-sm text-slate-300">
+        <nav className="flex items-center gap-4 text-sm text-slate-300 sm:gap-6">
           <Link href="/#how" className="hidden hover:text-white sm:inline">How it works</Link>
-          <Link href="/pricing" className="hover:text-white">Pricing</Link>
+          <Link href="/pricing" className="hidden hover:text-white sm:inline">Pricing</Link>
           <Link href="/login" className="hover:text-white">Sign in</Link>
           <Link
             href="/pricing"

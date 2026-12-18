@@ -31,7 +31,7 @@ export async function signUp(formData: FormData) {
     redirect(`/login?mode=signup&error=${encodeURIComponent("Please agree to the Terms of Service and Privacy Policy to continue.")}&next=${encodeURIComponent(next)}`);
   }
   const supabase = await createClient();
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email: String(formData.get("email")),
     password: String(formData.get("password")),
     options: {
@@ -41,6 +41,8 @@ export async function signUp(formData: FormData) {
     },
   });
   if (error) redirect(`/login?mode=signup&error=${encodeURIComponent(error.message)}&next=${encodeURIComponent(next)}`);
+  // When email confirmation is off, Supabase signs the person in straight away.
+  if (data.session) redirect(next);
   redirect("/login?check=email");
 }
 

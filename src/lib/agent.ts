@@ -64,7 +64,7 @@ async function runAgent(agentName: string, userPrompt: string): Promise<string> 
     .trim();
   const start = text.indexOf("<!DOCTYPE html>");
   const end = text.lastIndexOf("</html>");
-  if (start === -1 || end === -1) throw new Error("The agent did not return a full HTML page.");
+  if (start === -1 || end === -1) throw new Error("Your agent's draft came back incomplete. Please try again.");
   return text.slice(start, end + "</html>".length);
 }
 
@@ -93,4 +93,19 @@ Industry: ${brief.industry}
 ${currentHtml}
 </current_site>`,
   );
+}
+
+/** A message that's safe and useful to show a customer. Technical details stay in the server logs. */
+export function friendlyAgentError(err: unknown): string {
+  if (err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError) {
+    return "Your agent is very busy right now. Please try again in a few minutes.";
+  }
+  if (err instanceof Anthropic.APIError) {
+    return "Your agent couldn't reach its AI service. We've been notified; please try again shortly.";
+  }
+  if (err instanceof Error && err.message.includes("ANTHROPIC_API_KEY")) {
+    return "Your agent isn't switched on yet. Please contact support.";
+  }
+  if (err instanceof Error && !(err instanceof Anthropic.AnthropicError)) return err.message;
+  return "Something went wrong while building. Please try again.";
 }
