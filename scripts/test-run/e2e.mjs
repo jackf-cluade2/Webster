@@ -162,12 +162,12 @@ try {
   await page.waitForSelector("text=(turn 3)", { timeout: 60000 });
   check(mockLog().includes("turns=3") && (await page.locator("text=Copy").count()) >= 2, "Follow-up keeps the conversation");
   check(sql(`select agent_tasks_used from profiles where id='${userId}'`) === "2", "AI team requests are counted");
-  sql(`update profiles set agent_tasks_used=50 where id='${userId}'`);
+  sql(`update profiles set agent_tasks_used=10 where id='${userId}'`);
   await page.goto(`${APP}/dashboard/agents/new?agent=team`);
   await page.fill("textarea[name=request]", "Monthly growth pack please");
   await page.click("button:has-text('Get it done')");
   await page.waitForURL(/error=/);
-  check((await page.locator("text=used all 50 AI team requests").count()) === 1, "Monthly AI limit is enforced with a clear message");
+  check((await page.locator("text=used all 10 AI team requests").count()) === 1, "Monthly AI limit is enforced with a clear message");
   sql(`update profiles set agent_tasks_used=0 where id='${userId}'`);
   await page.fill("textarea[name=request]", "Monthly growth pack please");
   await page.click("button:has-text('Get it done')");
