@@ -15,7 +15,7 @@ Webster builds websites for business owners with an AI agent, then refreshes the
 | Monthly refresh job | `src/app/api/cron/monthly-refresh`, `vercel.json` |
 | Payments | `src/app/api/checkout`, `src/app/api/stripe/webhook` |
 | Hosting customer sites | `src/app/s/[slug]`, `src/app/hosted/[host]`, `src/lib/domains.ts` |
-| Ownership transfers | `src/app/dashboard/actions.ts`, `src/app/transfer/[token]` |
+| Website ownership (handovers) | `src/lib/transfers.ts`, `src/app/dashboard/account` (Website ownership), `src/app/transfer/[token]` |
 | Legal pages (placeholders) | `src/app/terms`, `src/app/privacy`, `src/app/refunds` |
 | Checkout tick boxes (auto-renewal, start now) | `src/app/checkout/[plan]`, `src/lib/consent.ts` |
 | Billing and settings: cancel plan, refund request, export | `src/app/dashboard/account`, `src/app/api/account/export` |
@@ -30,6 +30,7 @@ Webster builds websites for business owners with an AI agent, then refreshes the
 | Advanced | $192 | 1–8 | One payment, 6 months, custom domain + growth report |
 | Professional | $348 | 1–20 | One payment, 12 months, white-label, store/bookings, quarterly redesign |
 | Webster Unlimited | $650 | No limit | One payment, 12 months |
+| Agency | $200 | No limit | Monthly subscription. Required for store agencies and cold-calling website agencies |
 
 ## Run it locally
 
@@ -64,6 +65,7 @@ These match the draft Terms, Privacy and Refund policies:
 - A purchase confirmation email is sent after payment.
 - **Billing > Cancel plan** cancels online in one step. **Billing > Request a refund** logs the request and emails support.
 - `/api/cron/reminders` (hourly) emails a reminder 24 hours before a trial ends and 14 days before a one-time plan ends. Hourly cron needs a Vercel Pro plan.
+- **Website ownership** in Billing and settings: hand one or many sites to a client's email with a personal note. The client sees a live preview, then accepts (creating a free account if needed) or declines. Links last 7 days, the client gets a reminder 2 days before, and the sender can resend or cancel any time. Pages, version history and domain move with no downtime, and both sides get a receipt.
 - **Settings > Export** downloads all of a customer's data as JSON.
 - The agent is labeled as an AI everywhere it appears, and the site editor reminds owners to check AI-written facts.
 - The agent is told never to invent reviews, testimonials, ratings, awards or statistics.

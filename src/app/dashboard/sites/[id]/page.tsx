@@ -170,7 +170,11 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
               <form action={startTransfer} className="mt-3 space-y-3">
                 <input type="hidden" name="site_id" value={site.id} />
                 <input name="email" type="email" required placeholder="client@business.com" className={input} />
-                <SubmitButton pendingText="Sending…" className={primaryBtn}>Send transfer</SubmitButton>
+                <textarea name="message" rows={2} maxLength={1000} placeholder="Personal note (optional)" className={input} />
+                <SubmitButton pendingText="Sending…" className={primaryBtn}>Send handover</SubmitButton>
+                <Link href="/dashboard/account#ownership" className="block text-xs text-slate-400 hover:text-white">
+                  Handing over several sites? Use Website ownership →
+                </Link>
               </form>
             )}
           </section>

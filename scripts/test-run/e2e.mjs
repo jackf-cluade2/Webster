@@ -146,32 +146,60 @@ try {
   await page.waitForURL(/error=/);
   check((await page.locator("text=Custom domains come with Advanced").count()) > 0, "Custom domain blocked on Standard plan");
   sql(`update sites set custom_domain='rosasbakery.com' where id='${siteId}'`);
-  const hosted = await fetch(`${APP}/`, { headers: { host: "rosasbakery.com" } });
-  check(hosted.status === 200 && (await hosted.text()).includes("Rosa"), "Custom domain serves the customer's site");
+  const hosted = execSync(`curl -s -H "Host: rosasbakery.com" ${APP}/`).toString();
+  check(hosted.includes("Rosa"), "Custom domain serves the customer's site");
   sql(`update sites set custom_domain=null where id='${siteId}'`);
 
   // 10. Transfer to a client
-  await page.fill("form:has(button:has-text('Send transfer')) input[name=email]", "client@webster.test");
-  await page.click("button:has-text('Send transfer')");
-  await page.waitForURL(/saved=transfer/);
+  // 10a. Bulk handover from Billing and settings, with resend and cancel
+  await page.goto(`${APP}/dashboard`);
+  await page.fill("input[name=name]", "Tony's Barbers");
+  await page.fill("textarea[name=description]", "Barber shop.");
+  await page.click("button:has-text('Create site')");
+  await page.waitForURL(/\/dashboard\/sites\//);
+  await page.goto(`${APP}/dashboard/account#ownership`);
+  await page.locator("input[name=site_ids]").nth(0).check();
+  await page.locator("input[name=site_ids]").nth(1).check();
+  await page.fill("#ownership input[name=email]", "client@webster.test");
+  await page.fill("#ownership textarea[name=message]", "Here are your new websites!");
+  await page.screenshot({ path: `${SHOTS}/11-ownership.png`, fullPage: true });
+  await page.click("button:has-text('Send handover')");
+  await page.waitForURL(/saved=handover/);
+  check(sql(`select count(*) from site_transfers where status='pending'`) === "2" && mockLog().includes("2 websites are ready for you to take over"), "Bulk handover: 2 sites, one email");
+  await page.locator("button:has-text('Resend')").first().click();
+  await page.waitForURL(/saved=resent/);
+  ok("Resend handover");
+  const tonyId = sql(`select id from site_transfers where status='pending' and site_name like 'Tony%'`);
+  await page.locator(`form:has(input[value='${tonyId}']) button:has-text('Cancel')`).click();
+  await page.waitForURL(/saved=handover-canceled/);
+  check(sql(`select status from site_transfers where id='${tonyId}'`) === "canceled", "Cancel a handover before it's accepted");
   const token = sql(`select token from site_transfers where status='pending'`);
   check(!!token && mockLog().includes("to=client@webster.test"), "Transfer email sent to client");
   const client = await browser.newContext();
   const cp = await client.newPage();
   await cp.goto(`${APP}/transfer/${token}`);
-  await cp.click("text=Sign in or create an account to accept");
+  await cp.screenshot({ path: `${SHOTS}/12-handover-preview.png` });
+  check((await cp.locator("iframe").count()) === 1 && (await cp.locator("text=Here are your new websites!").count()) > 0, "Client sees a live preview and the note before accepting");
+  await cp.click("text=Create a free account to accept");
   await cp.fill("input[name=email]", "client@webster.test");
   await cp.fill("input[name=password]", "client-pass-123");
   await cp.check("input[name=agree]");
   await cp.click("button:has-text('Create account')");
   await cp.waitForURL(/\/transfer\//);
   await cp.screenshot({ path: `${SHOTS}/08-transfer-accept.png` });
-  await cp.click("button:has-text('Accept site')");
+  await cp.click("button:has-text('Accept website')");
   await cp.waitForURL(/saved=accepted/);
   const newOwner = sql(`select p.email from sites s join profiles p on p.id=s.owner_id where s.id='${siteId}'`);
   check(newOwner === "client@webster.test", "Client accepted and now owns the site");
+  check(mockLog().includes("has been handed over") && mockLog().includes("You now own"), "Receipts emailed to both sides");
   const ownerView = await page.goto(`${APP}/dashboard/sites/${siteId}`);
   check(page.url().endsWith("/dashboard") || (await page.locator("text=Rosa").count()) === 0 || ownerView.status() === 404, "Previous owner no longer sees it");
+
+  // 10b. Agency plan
+  await page.goto(`${APP}/pricing`);
+  check((await page.locator("text=Required for store agencies and cold-calling website agencies").count()) > 0, "Agency plan shown as required for agencies");
+  await page.goto(`${APP}/checkout/agency`);
+  check((await page.locator("input[name=agency]").count()) === 1 && (await page.locator("text=$200").count()) > 0, "Agency checkout asks for agency confirmation");
 
   // 11. Trial reminder
   sql(`update profiles set plan_status='trialing', trial_ends_at = now() + interval '12 hours', trial_reminder_sent_at=null, cancel_at_period_end=false where id='${userId}'`);
@@ -199,6 +227,7 @@ try {
 
   // 13. Password reset and sign out / guard
   await page.click("button:has-text('Sign out')");
+  await page.waitForURL(APP + "/");
   await page.goto(`${APP}/dashboard`);
   check(page.url().includes("/login"), "Signed-out visitors are sent to sign in");
   await page.goto(`${APP}/login?mode=reset`);

@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { validateAgentName } from "@/lib/agent-name";
 import { hasActivePlan, siteLimitFor } from "@/lib/billing";
 import { attachDomain, detachDomain, isValidDomain, slugify } from "@/lib/domains";
-import { escapeHtml, sendEmail } from "@/lib/email";
 import { getPlan } from "@/lib/plans";
+import { createTransfers, validEmail } from "@/lib/transfers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 async function requireUser() {
@@ -133,24 +133,16 @@ export async function removeCustomDomain(formData: FormData) {
 export async function startTransfer(formData: FormData) {
   const { user, profile, site } = await ownedSite(String(formData.get("site_id")));
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) back(site.id, `error=${encodeURIComponent("Enter your client's email.")}`);
+  if (!validEmail(email)) back(site.id, `error=${encodeURIComponent("Enter your client's email.")}`);
   if (email === (profile.email ?? "").toLowerCase()) back(site.id, `error=${encodeURIComponent("That's your own email.")}`);
-
-  const db = createServiceClient();
-  await db.from("site_transfers").update({ status: "canceled" }).eq("site_id", site.id).eq("status", "pending");
-  const { data: transfer } = await db
-    .from("site_transfers")
-    .insert({ site_id: site.id, from_owner: user.id, to_email: email })
-    .select("token")
-    .single();
-
-  const link = `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/transfer/${transfer!.token}`;
-  const sent = await sendEmail(
-    email,
-    `${site.name} is ready for you to take over`,
-    `<p>Hi,</p><p>${escapeHtml(profile.email ?? "Your web designer")} is handing the website <strong>${escapeHtml(site.name)}</strong> over to you on Webster. It's free.</p><p><a href="${link}">Accept ownership</a></p><p>Sign in or create a Webster account with this email address to accept.</p>`,
-  );
-  back(site.id, sent ? "saved=transfer" : `saved=transfer&link=${encodeURIComponent(link)}`);
+  const { sent, links } = await createTransfers({
+    fromUser: user.id,
+    fromEmail: profile.email ?? "Your web designer",
+    sites: [{ id: site.id, name: site.name }],
+    toEmail: email,
+    message: String(formData.get("message") ?? "").trim().slice(0, 1000),
+  });
+  back(site.id, sent ? "saved=transfer" : `saved=transfer&link=${encodeURIComponent(links[0])}`);
 }
 
 export async function cancelTransfer(formData: FormData) {

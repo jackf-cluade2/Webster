@@ -39,7 +39,7 @@ const audiences = [
   {
     title: "Web developers and agencies",
     body: "Build and run websites for your clients at a fraction of the time. Hand a finished site to a client whenever you're ready.",
-    points: ["Up to 20 sites, or unlimited", "White-label for client work", "Free ownership transfer to clients"],
+    points: ["Agency plan: unlimited client sites", "Required for store and cold-calling agencies", "Hand whole portfolios to clients for free"],
   },
   {
     title: "Brand owners",
@@ -49,7 +49,7 @@ const audiences = [
 ];
 
 const compare = [
-  { label: "Cold-call web agencies", points: ["Sales calls and long contracts", "Often reuse the same template", "Extra fees for most changes"] },
+  { label: "Typical website agencies", points: ["Sales calls and long contracts", "Often reuse the same template", "Extra fees for most changes"] },
   { label: "Hiring a web developer", points: ["Large cost up front", "Weeks of back and forth", "Updates usually billed by the hour"] },
   { label: "Webster", points: ["A finished site in minutes", "Unlimited updates while your plan is active", "A monthly refresh and growth ideas"], us: true },
 ];

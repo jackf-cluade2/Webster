@@ -4,7 +4,7 @@ create table public.profiles (
   id uuid primary key references auth.users on delete cascade,
   email text,
   agent_name text not null default 'Webster',
-  plan text check (plan in ('standard', 'advanced', 'professional', 'unlimited')),
+  plan text check (plan in ('standard', 'advanced', 'professional', 'unlimited', 'agency')),
   plan_status text not null default 'none', -- none | trialing | active | past_due | canceled | expired
   plan_expires_at timestamptz,               -- end of paid period for one-time plans
   stripe_customer_id text unique,
@@ -72,14 +72,21 @@ create table public.site_transfers (
   site_id uuid not null references public.sites on delete cascade,
   from_owner uuid not null references public.profiles on delete cascade,
   to_email text not null,
+  site_name text not null default '',   -- kept for history even if the site is renamed or deleted
+  message text not null default '',     -- optional personal note to the client
   token text not null unique default encode(gen_random_bytes(24), 'hex'),
-  status text not null default 'pending', -- pending | accepted | canceled
+  status text not null default 'pending', -- pending | accepted | declined | canceled
   created_at timestamptz not null default now(),
-  accepted_at timestamptz
+  expires_at timestamptz not null default now() + interval '7 days',
+  reminder_sent_at timestamptz,
+  last_sent_at timestamptz not null default now(),
+  accepted_at timestamptz,
+  to_owner uuid references public.profiles on delete set null
 );
 
 create index on public.sites (owner_id);
 create index on public.site_versions (site_id, created_at desc);
+create index on public.site_transfers (lower(to_email), status);
 
 -- Create a profile whenever someone signs up.
 create function public.handle_new_user() returns trigger
@@ -124,7 +131,11 @@ create policy "own site versions" on public.site_versions
   for select using (exists (select 1 from public.sites s where s.id = site_id and s.owner_id = auth.uid()));
 
 create policy "own transfers" on public.site_transfers
-  for select using (auth.uid() = from_owner);
+  for select using (
+    auth.uid() = from_owner
+    or auth.uid() = to_owner
+    or lower(to_email) = lower(auth.jwt() ->> 'email')
+  );
 
 create policy "own consents" on public.consents
   for select using (auth.uid() = user_id);

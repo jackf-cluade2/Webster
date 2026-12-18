@@ -34,7 +34,7 @@ const SAVED: Record<string, string> = {
   password: "Your password has been changed.",
   restored: "That version is live again.",
   domain: "Domain settings saved.",
-  transfer: "Transfer sent. We'll move the site once your client accepts.",
+  transfer: "Handover sent. We'll move the site once your client accepts.",
   "transfer-canceled": "Transfer canceled. The site stays with you.",
   accepted: "The site is now yours.",
   published: "This month's refresh is live.",

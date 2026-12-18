@@ -19,7 +19,10 @@ ${body}
 export function sendPurchaseConfirmation(to: string, plan: Plan, opts: { trialEnds?: Date | null; expires?: Date | null }) {
   const billing = `${app()}/dashboard/account`;
   const lines =
-    plan.billing === "monthly"
+    plan.billing === "monthly" && plan.trialDays === 0
+      ? `<p>Thanks for choosing <strong>${plan.name}</strong>. We've charged <strong>$${plan.price}</strong> today, and we'll charge $${plan.price} every month until you cancel.</p>
+<p>Cancel any time in <a href="${billing}">Billing</a>.</p>`
+      : plan.billing === "monthly"
       ? `<p>Your ${plan.trialDays}-day free trial of <strong>${plan.name}</strong> has started.${opts.trialEnds ? ` It ends on <strong>${fmt(opts.trialEnds)}</strong>.` : ""}</p>
 <p>If you don't cancel before then, we'll charge <strong>$${plan.price}</strong> and then $${plan.price} every month until you cancel. We'll email you a reminder 24 hours before the trial ends.</p>
 <p>Cancel any time in <a href="${billing}">Billing</a>.</p>`

@@ -1,21 +1,56 @@
 "use server";
 import { redirect } from "next/navigation";
+import { escapeHtml, sendEmail } from "@/lib/email";
+import { isExpired } from "@/lib/transfers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
-export async function acceptTransfer(formData: FormData) {
-  const token = String(formData.get("token"));
+async function load(token: string) {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect(`/login?next=/transfer/${token}`);
-
+  if (!user) redirect(`/login?mode=signup&next=/transfer/${token}`);
   const db = createServiceClient();
   const { data: t } = await db.from("site_transfers").select("*").eq("token", token).eq("status", "pending").maybeSingle();
-  if (!t) redirect(`/transfer/${token}?error=expired`);
+  if (!t || isExpired(t)) redirect(`/transfer/${token}?error=expired`);
   if (t.to_email.toLowerCase() !== (user.email ?? "").toLowerCase()) redirect(`/transfer/${token}?error=email`);
+  return { db, t, user };
+}
 
-  await db.from("sites").update({ owner_id: user.id }).eq("id", t.site_id).eq("owner_id", t.from_owner);
-  await db.from("site_transfers").update({ status: "accepted", accepted_at: new Date().toISOString() }).eq("id", t.id);
+export async function acceptTransfer(formData: FormData) {
+  const token = String(formData.get("token"));
+  const { db, t, user } = await load(token);
+
+  // Only move the site if the sender still owns it.
+  const { data: moved } = await db
+    .from("sites")
+    .update({ owner_id: user.id })
+    .eq("id", t.site_id)
+    .eq("owner_id", t.from_owner)
+    .select("id");
+  if (!moved?.length) redirect(`/transfer/${token}?error=expired`);
+
+  const now = new Date().toISOString();
+  await db.from("site_transfers").update({ status: "accepted", accepted_at: now, to_owner: user.id }).eq("id", t.id);
+
+  // Receipts for both sides.
+  const { data: sender } = await db.from("profiles").select("email").eq("id", t.from_owner).single();
+  const when = new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" });
+  const receipt = (who: string) =>
+    `<div style="font-family:system-ui,sans-serif;max-width:560px;margin:auto;color:#0f172a;line-height:1.5"><h2>Ownership transfer complete</h2><p>${who}</p><p>Website: <strong>${escapeHtml(t.site_name)}</strong><br>From: ${escapeHtml(sender?.email ?? "")}<br>To: ${escapeHtml(user.email ?? "")}<br>Completed: ${when} UTC<br>Reference: ${t.id}</p></div>`;
+  if (sender?.email) await sendEmail(sender.email, `${t.site_name} has been handed over`, receipt(`${escapeHtml(user.email ?? "Your client")} accepted the website. It's now in their account.`));
+  if (user.email) await sendEmail(user.email, `You now own ${t.site_name}`, receipt("Welcome! The website is now in your Webster account and stays online exactly as it was."));
+
   redirect(`/dashboard/sites/${t.site_id}?saved=accepted`);
+}
+
+export async function declineTransfer(formData: FormData) {
+  const token = String(formData.get("token"));
+  const { db, t, user } = await load(token);
+  await db.from("site_transfers").update({ status: "declined" }).eq("id", t.id);
+  const { data: sender } = await db.from("profiles").select("email").eq("id", t.from_owner).single();
+  if (sender?.email) {
+    await sendEmail(sender.email, `${t.site_name}: handover declined`, `<p>${escapeHtml(user.email ?? "Your client")} declined the handover of <strong>${escapeHtml(t.site_name)}</strong>. The website stays in your account.</p>`);
+  }
+  redirect(`/transfer/${token}?declined=1`);
 }
