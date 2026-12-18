@@ -1,0 +1,49 @@
+import { PLANS } from "@/lib/plans";
+
+export function PricingCards() {
+  return (
+    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+      {PLANS.map((plan) => {
+        const highlight = plan.badge === "Best value";
+        return (
+          <div
+            key={plan.id}
+            className={`reveal flex flex-col rounded-2xl border p-6 ${
+              highlight ? "border-emerald bg-charcoal shadow-[0_0_40px_-10px] shadow-emerald/40" : "border-white/10 bg-charcoal/60"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-white">{plan.name}</h3>
+              {plan.badge && (
+                <span className="rounded-full bg-emerald/15 px-3 py-1 text-xs font-medium text-emerald">{plan.badge}</span>
+              )}
+            </div>
+            <p className="mt-4 text-4xl font-bold text-white">${plan.price}</p>
+            <p className="mt-1 text-sm text-slate-400">{plan.priceLabel}</p>
+            <ul className="mt-6 flex-1 space-y-2 text-sm text-slate-300">
+              {plan.features.map((f) => (
+                <li key={f} className="flex gap-2">
+                  <span className="text-emerald">✓</span>
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <form action="/api/checkout" method="post" className="mt-6">
+              <input type="hidden" name="plan" value={plan.id} />
+              <button
+                className={`w-full rounded-full px-4 py-2.5 font-medium transition ${
+                  highlight ? "bg-emerald text-obsidian hover:bg-emerald-dark" : "bg-white/10 text-white hover:bg-white/20"
+                }`}
+              >
+                {plan.trialDays ? `Start ${plan.trialDays}-day free trial` : `Get ${plan.name}`}
+              </button>
+            </form>
+            {plan.trialDays > 0 && (
+              <p className="mt-2 text-center text-xs text-slate-500">Card required. First charge on day {plan.trialDays + 1}.</p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
