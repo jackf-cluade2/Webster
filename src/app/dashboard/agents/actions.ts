@@ -24,7 +24,9 @@ const thisMonth = () => new Date().toISOString().slice(0, 7);
 /** Checks and counts one AI agent request against the plan's monthly allowance. Returns an error message or null. */
 async function spendOneRequest(profile: Record<string, unknown> & { id: string; plan: string | null }) {
   if (!hasActivePlan(profile as never)) return "Pick a plan to use your AI agent.";
-  const limit = getPlan(profile.plan ?? "")?.agentTasks ?? 0;
+  const plan = getPlan(profile.plan ?? "");
+  // null means no set limit (Webster Unlimited), so don't fall back to 0 for it.
+  const limit = plan ? plan.agentTasks : 0;
   const month = thisMonth();
   const used = profile.agent_tasks_month === month ? Number(profile.agent_tasks_used ?? 0) : 0;
   if (limit !== null && used >= limit) {
@@ -61,13 +63,14 @@ function composeRequest(form: FormData) {
 }
 
 /** Ask the agent and split its answer into the skills it used and the work itself. */
-async function ask(profile: { agent_name: string }, businessText: string, messages: ChatMessage[]) {
+async function ask(profile: { agent_name: string; plan: string | null }, businessText: string, messages: ChatMessage[]) {
   const raw = await runSkillAgent({
     agentName: profile.agent_name,
     expertise: ALL_EXPERTISE,
     skillIds: SKILLS.map((s) => s.id),
     businessContext: businessText,
     messages,
+    mixModels: getPlan(profile.plan ?? "")?.mixedModels === true,
   });
   return { raw, ...splitSkills(raw) };
 }

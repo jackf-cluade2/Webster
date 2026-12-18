@@ -8,8 +8,8 @@ import OpenAI from "openai";
 const MODEL = process.env.WEBSTER_AGENT_MODEL ?? "claude-opus-5-5";
 // Claude runs at its highest effort ("max"): the agent's best mode.
 const EFFORT = "max" as const;
-// A second model mixed in for the agent's skills (ads, scripts, marketing, SEO).
-// Only used when OPENAI_API_KEY is set; otherwise the agent runs on Claude alone.
+// A second model mixed in for the agent's skills (ads, scripts, marketing, SEO) on Webster Unlimited.
+// Only used when OPENAI_API_KEY is set; every other plan, and any time GPT is off, runs on Claude alone.
 const OPENAI_MODEL = process.env.WEBSTER_OPENAI_MODEL ?? "gpt-6.3-astra";
 
 let openai: OpenAI | null = null;
@@ -142,6 +142,8 @@ export async function runSkillAgent(opts: {
   skillIds: string[];
   businessContext: string;
   messages: ChatMessage[];
+  /** Webster Unlimited only: GPT-6.3 Astra drafts alongside Claude and Claude merges both. */
+  mixModels?: boolean;
 }): Promise<string> {
   const system = `You are ${opts.agentName}, the customer's AI agent inside Webster. Webster helps business owners and agencies build, run and grow their brands. You are an AI; if anyone asks, say so plainly.
 
@@ -162,7 +164,7 @@ ${opts.businessContext}
 
   // Claude and GPT draft at the same time. If both answer, Claude merges the best of each into one reply,
   // so the customer still sees one agent. If GPT is off or fails, Claude's draft is used on its own.
-  const gpt = getOpenAI();
+  const gpt = opts.mixModels ? getOpenAI() : null;
   const [claudeDraft, gptDraft] = await Promise.allSettled([
     claudeText(system, opts.messages, 16000, EFFORT),
     gpt ? gptText(gpt, system, opts.messages) : Promise.reject(new Error("OpenAI is not configured")),

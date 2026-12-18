@@ -16,6 +16,8 @@ export type Plan = {
   trialDays: number;
   /** AI agent requests per month for ads, scripts, marketing and SEO work. null = no set limit. */
   agentTasks: number | null;
+  /** The agent's skills also draft with GPT-6.3 Astra and merge with Claude. Otherwise Claude only. */
+  mixedModels?: boolean;
   /** Free website previews from a web address, per day. */
   previewsPerDay: number;
   badge?: string;
@@ -109,12 +111,14 @@ export const PLANS: Plan[] = [
     siteLimit: null,
     trialDays: 0,
     agentTasks: null,
+    mixedModels: true,
     previewsPerDay: 100,
     audience: "Most required for agencies, including store agencies and cold-calling website agencies",
     features: [
       "Everything in Professional",
       "Unlimited sites and client sites",
       "Unlimited AI agent requests (fair use)",
+      "Top AI mode: Claude and GPT-6.3 Astra work together on every answer",
       "100 free website previews a day to win new clients",
       "Keep access to client sites after handover",
       "Choose who pays: you or your client",
