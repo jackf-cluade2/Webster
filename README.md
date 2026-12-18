@@ -60,7 +60,12 @@ Every customer has one AI agent under the name they give it. Besides building an
 skills it switches to on its own when a request needs them: ads, scripts, marketing and SEO (plus growth packs that
 mix them). The page at `/dashboard/agents` has one ask box with ready-made tasks grouped by skill, a tone picker and
 one-click follow-ups ("Shorter", "More versions"), so nobody has to write a long prompt. Each answer shows which
-skills the agent used. Skills and their prompts live in `src/lib/team.ts`. Monthly request allowances per plan are in
+skills the agent used. Skills and their prompts live in `src/lib/team.ts`.
+
+Models: Claude (`claude-opus-5-5`) runs at its highest effort (`max`). When `OPENAI_API_KEY` is set, OpenAI's
+GPT-6.3 Astra (`gpt-6.3-astra`, reasoning effort `max`) drafts each skill request at the same time, and Claude merges
+the two drafts into one reply, so customers still see one agent. If GPT is off or fails, Claude answers alone. A
+Claude refusal is final; the app never retries a refused request on GPT. Website builds and refreshes use Claude only. Monthly request allowances per plan are in
 `src/lib/plans.ts` (`agentTasks`).
 
 ## Agency tools (Webster Unlimited is the plan made for agencies)

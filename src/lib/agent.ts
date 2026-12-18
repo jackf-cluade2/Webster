@@ -1,10 +1,23 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
 
 // The Webster AI agent: builds a full single-page site from a business brief,
 // and refreshes an existing site each month.
 
 const MODEL = process.env.WEBSTER_AGENT_MODEL ?? "claude-opus-5-5";
+// Claude runs at its highest effort ("max"): the agent's best mode.
+const EFFORT = "max" as const;
+// A second model mixed in for the agent's skills (ads, scripts, marketing, SEO).
+// Only used when OPENAI_API_KEY is set; otherwise the agent runs on Claude alone.
+const OPENAI_MODEL = process.env.WEBSTER_OPENAI_MODEL ?? "gpt-6.3-astra";
+
+let openai: OpenAI | null = null;
+function getOpenAI() {
+  if (!process.env.OPENAI_API_KEY) return null;
+  openai ??= new OpenAI();
+  return openai;
+}
 
 let client: Anthropic | null = null;
 function getClient() {
@@ -43,7 +56,7 @@ async function runAgent(agentName: string, userPrompt: string): Promise<string> 
     model: MODEL,
     max_tokens: 64000,
     thinking: { type: "adaptive" },
-    output_config: { effort: "high" },
+    output_config: { effort: EFFORT },
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     system: systemPrompt(agentName),
@@ -147,15 +160,50 @@ How to answer:
 ${opts.businessContext}
 </business>`;
 
+  // Claude and GPT draft at the same time. If both answer, Claude merges the best of each into one reply,
+  // so the customer still sees one agent. If GPT is off or fails, Claude's draft is used on its own.
+  const gpt = getOpenAI();
+  const [claudeDraft, gptDraft] = await Promise.allSettled([
+    claudeText(system, opts.messages, 16000, EFFORT),
+    gpt ? gptText(gpt, system, opts.messages) : Promise.reject(new Error("OpenAI is not configured")),
+  ]);
+  // Claude's refusal or outage decides: we never fall back to a second model to get around a refusal.
+  if (claudeDraft.status === "rejected") throw claudeDraft.reason;
+  if (gptDraft.status === "rejected") {
+    if (gpt) console.error("GPT draft failed; using Claude alone", gptDraft.reason);
+    return claudeDraft.value;
+  }
+
+  const mergeSystem = `${system}
+
+You are finishing a reply for the customer. Two drafts of it were written independently, by you and by a second AI model. Combine them into the single best reply: keep the strongest ideas, lines and versions from each, drop repeats and anything weaker, and fix any mistakes. It must still follow every rule above, including the first [skills: ...] line. Reply with the final answer only; never mention the drafts or that two models were involved.`;
+  const mergeAsk = `<draft_a>
+${claudeDraft.value}
+</draft_a>
+
+<draft_b>
+${gptDraft.value}
+</draft_b>
+
+Write the final reply to the customer's last message.`;
+  try {
+    return await claudeText(mergeSystem, [...opts.messages.slice(0, -1), { role: "user", content: `${opts.messages.at(-1)?.content ?? ""}\n\n${mergeAsk}` }], 16000, "high");
+  } catch (err) {
+    console.error("Merging drafts failed; using Claude's draft", err);
+    return claudeDraft.value;
+  }
+}
+
+async function claudeText(system: string, messages: ChatMessage[], maxTokens: number, effort: "high" | "max") {
   const stream = getClient().beta.messages.stream({
     model: MODEL,
-    max_tokens: 16000,
+    max_tokens: maxTokens,
     thinking: { type: "adaptive" },
-    output_config: { effort: "medium" },
+    output_config: { effort },
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     system,
-    messages: opts.messages,
+    messages,
   });
   const message = await stream.finalMessage();
   if (message.stop_reason === "refusal") {
@@ -166,6 +214,19 @@ ${opts.businessContext}
     .join("")
     .trim();
   if (!text) throw new Error("Your agent didn't send an answer. Please try again.");
+  return text;
+}
+
+async function gptText(client: OpenAI, instructions: string, messages: ChatMessage[]) {
+  const response = await client.responses.create({
+    model: OPENAI_MODEL,
+    instructions,
+    input: messages.map((m) => ({ role: m.role, content: m.content })),
+    reasoning: { effort: EFFORT },
+    max_output_tokens: 16000,
+  });
+  const text = response.output_text?.trim();
+  if (response.status !== "completed" || !text) throw new Error(`GPT draft not usable (status ${response.status})`);
   return text;
 }
 

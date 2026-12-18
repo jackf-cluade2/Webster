@@ -13,6 +13,9 @@ import { deleteThread, replyThread } from "../actions";
 export const metadata = { title: "Your AI agent · Webster" };
 export const instant = false;
 
+// Asking the agent can take a few minutes: Claude at max effort, GPT in parallel, then a merge.
+export const maxDuration = 800;
+
 const FOLLOW_UPS = [
   { label: "Shorter", prompt: "Make it shorter and punchier." },
   { label: "More versions", prompt: "Give me 3 more versions to choose from." },

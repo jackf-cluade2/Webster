@@ -7,6 +7,15 @@ http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {
+    if (req.url.startsWith("/v1/responses")) {
+      const j = JSON.parse(body);
+      log("GPT model=" + j.model, "effort=" + j.reasoning?.effort, "inputs=" + j.input.length);
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify({
+        id: "resp_mock", object: "response", created_at: 0, model: j.model, status: "completed",
+        output: [{ type: "message", id: "msg_gpt", role: "assistant", status: "completed", content: [{ type: "output_text", text: "[skills: ads]\n## Ad 1\n2. GPT draft idea", annotations: [] }] }],
+      }));
+    }
     if (req.url.startsWith("/v1/messages")) {
       calls++;
       const j = JSON.parse(body);
@@ -22,6 +31,11 @@ http.createServer((req, res) => {
         res.end();
       };
       const system = typeof j.system === "string" ? j.system : "";
+      if (system.includes("Two drafts of it were written independently")) {
+        const last = j.messages[j.messages.length - 1].content;
+        log("MERGE effort=" + j.output_config?.effort, "hasA=" + last.includes("<draft_a>"), "hasB=" + last.includes("GPT draft idea"));
+        return sse(`[skills: ads, scripts]\n## Ad 1\n**Headline:** Fresh bread daily\n- Main text: Warm sourdough every morning.\n- Call to action: Order now\n\n## Ad 2\n1. First idea\n2. GPT draft idea\n\nNext step: test both ads for a week. (turn ${j.messages.length}) <script>alert(1)</script>`);
+      }
       if (system.includes("the customer's AI agent inside Webster")) {
         const role = (system.match(/You are (.*?), the customer's AI agent/) || [])[1];
         const biz = (system.match(/<business>\n([^\n]*)/) || [])[1];

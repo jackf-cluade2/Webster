@@ -4,7 +4,7 @@ import { canBuild, siteRole } from "@/lib/access";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 // Building a site can take a few minutes.
-export const maxDuration = 300;
+export const maxDuration = 800;
 
 // POST /api/sites/:id/build  (optional form field: notes)
 // First build if the site has no HTML yet, otherwise a refresh with the owner's notes.

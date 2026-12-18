@@ -157,6 +157,7 @@ try {
   await page.waitForURL(/\/dashboard\/agents\/[0-9a-f-]{36}/, { timeout: 60000 });
   await shot("15-ai-answer");
   check(/TEAM role="Sparky" biz="Name: Rosa's Bakery"/.test(mockLog()) && sql(`select (messages->0->>'content') like '%Tone:%' from agent_threads order by created_at limit 1`) === "t", "Agent gets the business details and picked tone");
+  check(/TEAM role="Sparky".*effort=max/.test(mockLog()) && /GPT model=gpt-6\.3-astra effort=max/.test(mockLog()) && /MERGE effort=high hasA=true hasB=true/.test(mockLog()) && (await page.locator("text=GPT draft idea").count()) === 1, "Claude (max effort) and GPT-6.3 Astra both draft, then merge into one answer");
   check((await page.locator("text=used Ads + Scripts").count()) === 1 && (await page.locator("text=[skills:").count()) === 0, "Answer shows which skills the agent picked on its own");
   check((await page.locator("h3:has-text('Ad 1')").count()) === 1 && (await page.locator("ol li").count()) === 2, "Answer is formatted (headings, lists)");
   check(!dialogFired && (await page.locator("text=<script>alert(1)</script>").count()) === 1, "Agent output can't run code on the page");

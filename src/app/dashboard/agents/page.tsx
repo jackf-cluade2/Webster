@@ -12,6 +12,9 @@ import { renameMyAgent, startThread } from "./actions";
 export const metadata = { title: "Your AI agent · Webster" };
 export const instant = false;
 
+// Asking the agent can take a few minutes: Claude at max effort, GPT in parallel, then a merge.
+export const maxDuration = 800;
+
 const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : null);
 
 export default async function AgentPage({ searchParams }: PageProps<"/dashboard/agents">) {

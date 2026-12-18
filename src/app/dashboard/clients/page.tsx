@@ -10,7 +10,7 @@ import { leaveSite, logCheckin, stopPaying } from "../account/actions";
 export const metadata = { title: "Clients · Webster" };
 export const instant = false;
 // The preview form on this page builds a site, which can take a couple of minutes.
-export const maxDuration = 300;
+export const maxDuration = 800;
 
 const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : null);
 const fmt = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-US", { dateStyle: "medium" }) : "Never");

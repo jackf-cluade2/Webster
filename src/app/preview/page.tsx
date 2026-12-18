@@ -5,7 +5,7 @@ import { createPreview } from "./actions";
 export const metadata = { title: "Free AI website preview · Webster", robots: { index: true } };
 
 // Building a preview reads the old site and writes a new one, which can take a couple of minutes.
-export const maxDuration = 300;
+export const maxDuration = 800;
 export const instant = false;
 
 export default async function PreviewPage({ searchParams }: PageProps<"/preview">) {
