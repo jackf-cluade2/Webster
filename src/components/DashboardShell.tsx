@@ -6,6 +6,16 @@ import { signOut } from "@/app/login/actions";
 import { displayName } from "@/lib/agent-name";
 import { createClient } from "@/lib/supabase/server";
 
+/** The sidebar, with the agent's name for its slide-out. */
+async function SideNavWithAgent() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: profile } = user ? await supabase.from("profiles").select("agent_name").eq("id", user.id).single() : { data: null };
+  return <SideNav agentName={profile?.agent_name ?? null} />;
+}
+
 /** Bottom of the sidebar: who is signed in, with Settings and Sign out. */
 async function AccountCard() {
   const supabase = await createClient();
@@ -51,7 +61,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </form>
         </div>
         <div className="px-3 pb-3 md:flex-1 md:overflow-y-auto md:pb-6">
-          <SideNav />
+          <Suspense fallback={<SideNav />}>
+            <SideNavWithAgent />
+          </Suspense>
         </div>
         <div className="hidden border-t border-white/5 px-3 py-4 md:block">
           <Suspense fallback={<div className="h-12" />}>

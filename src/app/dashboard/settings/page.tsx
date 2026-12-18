@@ -106,6 +106,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
             </div>
             <div className={row}>
               <div className="max-w-xl">
+                <p className="font-medium text-white">Help</p>
+                <p className="text-sm text-slate-400">Answers to common questions, or send us a message.</p>
+              </div>
+              <Link href="/help" className={ghostBtn}>Open help center</Link>
+            </div>
+            <div className={row}>
+              <div className="max-w-xl">
                 <p className="font-medium text-white">Legal</p>
                 <p className="text-sm text-slate-400">
                   <Link href="/terms" className="text-emerald hover:underline">Terms of Service</Link> ·{" "}

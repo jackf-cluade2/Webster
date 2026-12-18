@@ -1,6 +1,7 @@
 // Local stand-ins for the Claude API (streaming) and Resend (email) used in the test run.
 import http from "node:http";
 import fs from "node:fs";
+import { sampleSite } from "./sample-site.mjs";
 const log = (...a) => fs.appendFileSync(new URL("./mock.log", import.meta.url).pathname, a.join(" ") + "\n");
 let calls = 0;
 http.createServer((req, res) => {
@@ -48,7 +49,7 @@ http.createServer((req, res) => {
       const refresh = prompt.includes("monthly refresh") || prompt.includes("<current_site>");
       if (prompt.includes("<current_website_text>")) log("PREVIEW facts=" + JSON.stringify((prompt.match(/<current_website_text>\n([\s\S]{0,600})/) || [])[1]));
       log("CLAUDE", req.url, "model=" + j.model, "fallbacks=" + JSON.stringify(j.fallbacks), "effort=" + j.output_config?.effort, refresh ? "refresh" : "build", name);
-      const html = `<!DOCTYPE html><html><head><title>${name}</title></head><body><h1>${name}</h1><p>${refresh ? "Refreshed version " + calls : "First version"}</p><p>[Your phone number]</p><footer>© ${name}</footer></body></html>`;
+      const html = sampleSite(name, { refresh, version: calls });
       res.writeHead(200, { "content-type": "text/event-stream", "request-id": "req_mock" });
       const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
       ev("message_start", { message: { id: "msg_mock" + calls, type: "message", role: "assistant", model: j.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 100, output_tokens: 0 } } });

@@ -29,6 +29,7 @@ export function SiteFooter() {
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 py-8 text-sm text-slate-400 sm:flex-row">
         <Logo />
         <nav className="flex gap-4">
+          <Link href="/help" className="hover:text-white">Help</Link>
           <Link href="/terms" className="hover:text-white">Terms</Link>
           <Link href="/privacy" className="hover:text-white">Privacy</Link>
           <Link href="/refunds" className="hover:text-white">Refunds</Link>

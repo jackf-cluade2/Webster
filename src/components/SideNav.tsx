@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { SKILLS } from "@/lib/team";
 
 // The app's left sidebar. On phones it becomes a scrollable row under the header.
 
@@ -12,6 +14,7 @@ const ICONS: Record<string, React.ReactNode> = {
   ownership: <path d="M17 3l4 4-4 4M3 7h18M7 21l-4-4 4-4M21 17H3" />,
   billing: <path d="M3 6h18v12H3zM3 10h18M7 15h4" />,
   settings: <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />,
+  help: <path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01" />,
   plans: <path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" />,
 };
 
@@ -37,12 +40,17 @@ const GROUPS = [
       { href: "/dashboard/account", label: "Billing", icon: "billing", exact: true },
       { href: "/pricing", label: "Plans", icon: "plans" },
       { href: "/dashboard/settings", label: "Settings", icon: "settings" },
+      { href: "/help", label: "Help center", icon: "help" },
     ],
   },
 ];
 
-export function SideNav() {
+export function SideNav({ agentName }: { agentName?: string | null }) {
   const path = usePathname();
+  const params = useSearchParams();
+  const inAgent = path.startsWith("/dashboard/agents");
+  const currentSkill = inAgent ? params.get("skill") : null;
+  const [agentOpen, setAgentOpen] = useState(inAgent);
   const isActive = (href: string, exact?: boolean) => {
     const base = href.split("#")[0];
     if (href.includes("#")) return false;
@@ -70,7 +78,49 @@ export function SideNav() {
                 {it.label}
               </Link>
             );
-            return link;
+            if (it.icon !== "team") return link;
+            // The AI agent slides open: the agent itself first, then each of its skills.
+            const open = agentOpen || inAgent;
+            const sub = (href: string, label: string, on: boolean) => (
+              <li key={href}>
+                <Link
+                  href={href}
+                  tabIndex={open ? undefined : -1}
+                  aria-current={on ? "page" : undefined}
+                  className={`block rounded-md px-3 py-1.5 text-sm ${on ? "font-medium text-emerald" : "text-slate-400 hover:bg-white/5 hover:text-white"}`}
+                >
+                  {label}
+                </Link>
+              </li>
+            );
+            return (
+              <div key={it.href} className="flex shrink-0 gap-1 md:block">
+                <div className="flex items-center">
+                  <div className="flex-1">{link}</div>
+                  <button
+                    type="button"
+                    onClick={() => setAgentOpen(!open)}
+                    aria-expanded={open}
+                    aria-controls="agent-skills"
+                    aria-label={open ? "Hide skills" : "Show skills"}
+                    className="hidden rounded-md p-2 text-slate-400 hover:bg-white/5 hover:text-white md:block"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-4 w-4 fill-none stroke-current stroke-2 transition-transform ${open ? "rotate-90" : ""}`}>
+                      <path d="M9 6l6 6-6 6" />
+                    </svg>
+                  </button>
+                </div>
+                <div
+                  id="agent-skills"
+                  className={`hidden overflow-hidden transition-all duration-300 md:grid ${open ? "md:grid-rows-[1fr] md:opacity-100" : "md:grid-rows-[0fr] md:opacity-0"}`}
+                >
+                  <ul className="ml-5 min-h-0 border-l border-white/10 pl-2">
+                    {sub("/dashboard/agents", agentName ? `${agentName} (all skills)` : "All skills", inAgent && path === "/dashboard/agents" && !currentSkill)}
+                    {SKILLS.map((s) => sub(`/dashboard/agents?skill=${s.id}`, s.label, currentSkill === s.id))}
+                  </ul>
+                </div>
+              </div>
+            );
           })}
         </div>
       ))}

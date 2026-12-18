@@ -375,7 +375,12 @@ try {
   await page.waitForURL(/\/dashboard\/agents/);
   await shot("19-sidebar");
   check((await page.locator("aside a[aria-current=page]:visible").first().textContent()).includes("AI agent"), "Left sidebar navigates and highlights the current page");
-  check((await page.locator("#team-agents").count()) === 0, "Sidebar shows one AI agent, no list of separate agents");
+  check((await page.locator("#agent-skills a:visible").count()) === 6 && (await page.locator("#agent-skills a:visible").first().textContent()).includes("Sparky"), "AI agent slides open in the sidebar: the agent, then each skill");
+  await page.click("#agent-skills >> text=SEO");
+  await page.waitForURL(/skill=seo/);
+  check((await page.locator("h2:has-text('SEO: what do you need?')").count()) === 1 && (await page.locator("input[name=focus][value=seo]").count()) === 1, "Picking a skill opens the agent with that skill chosen");
+  await shot("21-sidebar-open");
+  await page.goto(`${APP}/dashboard/agents`);
   await page.locator("summary:has-text('Customize name')").click();
   await page.fill("input[name=agent_name]", "Max");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -397,6 +402,15 @@ try {
   await page.locator("aside >> text=Rosa M. Martinez").waitFor({ timeout: 10000 }).catch(() => {});
   check((await page.locator("aside >> text=Rosa M. Martinez").count()) === 1, "Settings page changes the name shown in the sidebar");
   await shot("20-settings");
+  await page.click("aside >> text=Help center");
+  await page.waitForURL(/\/help/);
+  await shot("22-help");
+  await page.fill("input[type=search]", "cancel");
+  check((await page.locator("summary:has-text('How do I cancel?')").count()) === 1 && (await page.locator("summary:has-text('How do I make my first website?')").count()) === 0, "Help center search finds the right answer");
+  await page.fill("textarea[name=message]", "How do I add a second location?");
+  await page.click("button:has-text('Send message')");
+  await page.waitForURL(/sent=1/);
+  check(/Help request \(Websites\) from owner@webster\.test/.test(mockLog()), "Help center contact form emails support");
 
   // 14. Mobile view of the home page
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });

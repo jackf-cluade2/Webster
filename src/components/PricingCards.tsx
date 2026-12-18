@@ -23,6 +23,15 @@ export function PricingCards() {
               {plan.audience && <p className="mt-2 text-sm font-medium text-amber-300">{plan.audience}</p>}
               <p className="mt-4 text-4xl font-bold text-white">${plan.price}</p>
               <p className="mt-1 text-sm text-slate-400">{plan.priceLabel}</p>
+              {plan.spotlight && (
+                <div className="mt-4 rounded-xl border border-emerald/40 bg-emerald/10 p-3">
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-current"><path d="M12 2l2.4 6.9H22l-6 4.6 2.3 7.1L12 16.3l-6.3 4.3L8 13.5 2 8.9h7.6z" /></svg>
+                    {plan.spotlight.title}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-300">{plan.spotlight.text}</p>
+                </div>
+              )}
               <ul className="mt-6 flex-1 space-y-2 text-sm text-slate-300">
                 {plan.features.map((f) => (
                   <li key={f} className="flex gap-2">

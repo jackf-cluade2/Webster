@@ -23,6 +23,8 @@ export type Plan = {
   badge?: string;
   /** Who this plan is made for (shown prominently on the card and at checkout). */
   audience?: string;
+  /** A standout perk shown in its own box on the pricing card. */
+  spotlight?: { title: string; text: string };
   features: string[];
   /** Plain-language billing terms shown under the buy button (required for clear auto-renewal disclosure). */
   terms: string;
@@ -48,7 +50,7 @@ export const PLANS: Plan[] = [
     badge: "3-day free trial",
     features: [
       "1 to 24 websites",
-      "Your own AI agent (name it anything)",
+      "Basic AI agent, powered by Claude (name it anything)",
       "Your agent also writes ads, scripts, marketing and SEO (10 requests a month)",
       "Unlimited updates while active",
       "A fresh design every month",
@@ -71,7 +73,7 @@ export const PLANS: Plan[] = [
     features: [
       "Everything in Standard",
       "1 to 48 websites",
-      "50 AI agent requests a month",
+      "Basic AI agent: 50 requests a month",
       "Use your own domain",
       "Monthly growth report",
     ],
@@ -93,7 +95,7 @@ export const PLANS: Plan[] = [
     features: [
       "Everything in Advanced",
       "1 to 96 websites",
-      "125 AI agent requests a month",
+      "Basic AI agent: 125 requests a month",
       "White-label for client work",
       "Online store and bookings",
       "Quarterly redesign",
@@ -112,13 +114,16 @@ export const PLANS: Plan[] = [
     trialDays: 0,
     agentTasks: null,
     mixedModels: true,
+    spotlight: {
+      title: "Best advanced AI agents",
+      text: "Your agent runs on Claude's top mode and OpenAI's GPT-6.3 Astra together, then gives you the best of both in one answer.",
+    },
     previewsPerDay: 100,
     audience: "Most required for agencies, including store agencies and cold-calling website agencies",
     features: [
       "Everything in Professional",
       "Unlimited sites and client sites",
       "Unlimited AI agent requests (fair use)",
-      "Top AI mode: Claude and GPT-6.3 Astra work together on every answer",
       "100 free website previews a day to win new clients",
       "Keep access to client sites after handover",
       "Choose who pays: you or your client",

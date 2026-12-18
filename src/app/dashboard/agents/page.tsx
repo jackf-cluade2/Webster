@@ -79,16 +79,33 @@ export default async function AgentPage({ searchParams }: PageProps<"/dashboard/
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {SKILLS.map((s) => (
-          <div key={s.id} className="rounded-xl border border-white/10 bg-charcoal/40 p-4">
-            <p className="text-sm font-semibold text-white">{s.label}</p>
-            <p className="mt-1 text-xs text-slate-400">{s.tagline}</p>
-          </div>
-        ))}
+        {SKILLS.map((s) => {
+          const on = first?.id === s.id;
+          return (
+            <Link
+              key={s.id}
+              href={on ? "/dashboard/agents" : `/dashboard/agents?skill=${s.id}`}
+              aria-current={on ? "true" : undefined}
+              className={`rounded-xl border p-4 transition ${on ? "border-emerald bg-emerald/10" : "border-white/10 bg-charcoal/40 hover:border-emerald/40"}`}
+            >
+              <p className={`text-sm font-semibold ${on ? "text-emerald" : "text-white"}`}>{s.label}</p>
+              <p className="mt-1 text-xs text-slate-400">{s.tagline}</p>
+            </Link>
+          );
+        })}
       </div>
 
       <form action={startThread} className={`${card} mt-6 space-y-5`}>
-        <h2 className="text-xl font-semibold text-white">What do you need today?</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold text-white">{first ? `${first.label}: what do you need?` : "What do you need today?"}</h2>
+          {first && (
+            <p className="text-sm text-slate-400">
+              {name} will focus on {first.label === "SEO" ? "SEO" : first.label.toLowerCase()}.{" "}
+              <Link href="/dashboard/agents" className="text-emerald hover:underline">Use any skill</Link>
+            </p>
+          )}
+        </div>
+        {first && <input type="hidden" name="focus" value={first.id} />}
         <label className="block text-sm text-slate-300">
           Which business is this for?
           {own?.length || clientSites.length ? (

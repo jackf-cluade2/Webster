@@ -5,7 +5,7 @@ import { hasActivePlan } from "@/lib/billing";
 import { publicSiteUrl } from "@/lib/domains";
 import { getPlan } from "@/lib/plans";
 import { validateAgentName } from "@/lib/agent-name";
-import { ALL_EXPERTISE, SKILLS, splitSkills } from "@/lib/team";
+import { ALL_EXPERTISE, SKILLS, getSkill, splitSkills } from "@/lib/team";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 async function me() {
@@ -59,7 +59,9 @@ async function businessContext(userId: string, siteId: string, typed: string) {
 function composeRequest(form: FormData) {
   const request = String(form.get("request") ?? "").trim().slice(0, 6000);
   const tone = String(form.get("tone") ?? "");
-  return tone && request ? `${request}\n\nTone: ${tone}` : request;
+  const focus = getSkill(String(form.get("focus") ?? ""));
+  if (!request) return request;
+  return [request, tone && `Tone: ${tone}`, focus && `Focus on your ${focus.label} skill.`].filter(Boolean).join("\n\n");
 }
 
 /** Ask the agent and split its answer into the skills it used and the work itself. */
