@@ -110,7 +110,6 @@ export const PLANS: Plan[] = [
     trialDays: 0,
     agentTasks: null,
     previewsPerDay: 100,
-    badge: "Most required for agencies",
     audience: "Most required for agencies, including store agencies and cold-calling website agencies",
     features: [
       "Everything in Professional",

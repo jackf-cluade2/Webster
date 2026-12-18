@@ -39,6 +39,7 @@ try {
   // 1. Landing and pricing
   await page.goto(APP);
   await shot("01-home");
+  await page.locator("button:has-text('OK')").click().catch(() => {}); // dismiss the cookie notice
   check((await page.textContent("h1")).includes("professional website"), "Home page loads");
   await page.goto(`${APP}/pricing`);
   await page.waitForTimeout(800);
@@ -356,7 +357,7 @@ try {
   check(exported.account?.email === "owner@webster.test" && Array.isArray(exported.consents), "Data export downloads", `${exported.consents.length} consents`);
 
   // 13. Password reset and sign out / guard
-  await page.click("button:has-text('Sign out')");
+  await page.locator("button:has-text('Sign out'):visible").click();
   await page.waitForURL(APP + "/");
   await page.goto(`${APP}/dashboard`);
   check(page.url().includes("/login"), "Signed-out visitors are sent to sign in");
@@ -365,6 +366,17 @@ try {
   await page.click("button:has-text('Send reset link')");
   await page.waitForURL(/check=reset/);
   ok("Password reset request");
+
+  // 13b. Sidebar navigation
+  await page.goto(`${APP}/login`);
+  await page.fill("input[name=email]", "owner@webster.test");
+  await page.fill("input[name=password]", "correct-horse-9");
+  await page.click("button:has-text('Sign in')");
+  await page.waitForURL(/\/dashboard/);
+  await page.click("aside >> text=AI team");
+  await page.waitForURL(/\/dashboard\/agents/);
+  await shot("19-sidebar");
+  check((await page.locator("aside a[aria-current=page]:visible").first().textContent()).includes("AI team"), "Left sidebar navigates and highlights the current page");
 
   // 14. Mobile view of the home page
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });

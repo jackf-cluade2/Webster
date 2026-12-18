@@ -1,26 +1,26 @@
-import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import { SideNav } from "@/components/SideNav";
 import { signOut } from "@/app/login/actions";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
-    <>
-      <header className="border-b border-white/5">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+    <div className="flex min-h-screen w-full flex-1 flex-col md:flex-row">
+      <aside className="border-b border-white/5 bg-charcoal/40 md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:border-b-0 md:border-r">
+        <div className="flex items-center justify-between px-5 py-4 md:py-6">
           <Logo href="/dashboard" />
-          <nav className="flex flex-wrap items-center justify-end gap-x-5 gap-y-2 text-sm text-slate-400">
-            <Link href="/dashboard" className="hover:text-white">My sites</Link>
-            <Link href="/dashboard/agents" className="hover:text-white">AI team</Link>
-            <Link href="/dashboard/clients" className="hover:text-white">Clients</Link>
-            <Link href="/dashboard/account" className="hover:text-white">Billing and settings</Link>
-            <form action={signOut}>
-              <button className="hover:text-white">Sign out</button>
-            </form>
-          </nav>
+          <form action={signOut} className="md:hidden">
+            <button className="text-sm text-slate-400 hover:text-white">Sign out</button>
+          </form>
         </div>
-      </header>
+        <div className="px-3 pb-3 md:flex-1 md:overflow-y-auto md:pb-6">
+          <SideNav />
+        </div>
+        <form action={signOut} className="hidden border-t border-white/5 px-3 py-4 md:block">
+          <button className="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-400 hover:bg-white/5 hover:text-white">Sign out</button>
+        </form>
+      </aside>
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">{children}</main>
-    </>
+    </div>
   );
 }
 
