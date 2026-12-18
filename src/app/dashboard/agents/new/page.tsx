@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { DashboardShell, Notice, card, input, primaryBtn } from "@/components/DashboardShell";
 import { PromptBox } from "@/components/PromptBox";
 import { SubmitButton } from "@/components/SubmitButton";
-import { enabledAgents, getTeamAgent } from "@/lib/team";
+import { agentDisplayName, enabledAgents, getTeamAgent } from "@/lib/team";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { startThread } from "../actions";
 
@@ -50,7 +50,7 @@ export default async function NewTask({ searchParams }: PageProps<"/dashboard/ag
             aria-current={a.id === agent.id ? "page" : undefined}
             className={`rounded-full px-4 py-1.5 text-sm ${a.id === agent.id ? "bg-white text-obsidian" : "border border-white/15 text-slate-300 hover:bg-white/5"}`}
           >
-            {a.id === "team" ? `${a.name} (${profile.agent_name})` : a.name}
+            {agentDisplayName(a, profile)}
           </Link>
         ))}
       </nav>
@@ -62,7 +62,7 @@ export default async function NewTask({ searchParams }: PageProps<"/dashboard/ag
       <form action={startThread} className={`${card} space-y-5`}>
         <input type="hidden" name="agent" value={agent.id} />
         <div>
-          <h2 className="text-lg font-semibold text-white">{agent.name}</h2>
+          <h2 className="text-lg font-semibold text-white">{agentDisplayName(agent, profile)} <span className="text-sm font-normal text-slate-500">{agent.name}</span></h2>
           <p className="text-sm text-slate-400">{agent.tagline}</p>
         </div>
 
@@ -102,7 +102,7 @@ export default async function NewTask({ searchParams }: PageProps<"/dashboard/ag
           </div>
         )}
 
-        <SubmitButton pendingText={`${agent.name} is working on it… (usually under a minute)`} className={primaryBtn}>
+        <SubmitButton pendingText={`${agentDisplayName(agent, profile)} is working on it… (usually under a minute)`} className={primaryBtn}>
           Get it done
         </SubmitButton>
         <p className="text-xs text-slate-500">Written by AI. Check facts, prices and offers before you publish or send anything.</p>

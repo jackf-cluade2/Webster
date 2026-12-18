@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { TEAM } from "@/lib/team";
 
 // The app's left sidebar. On phones it becomes a scrollable row under the header.
 
@@ -41,6 +43,8 @@ const GROUPS = [
 
 export function SideNav() {
   const path = usePathname();
+  const inTeam = path.startsWith("/dashboard/agents");
+  const [teamOpen, setTeamOpen] = useState(inTeam);
   const isActive = (href: string, exact?: boolean) => {
     const base = href.split("#")[0];
     if (href.includes("#")) return false;
@@ -53,7 +57,7 @@ export function SideNav() {
           <p className="hidden px-3 text-xs font-medium uppercase tracking-widest text-slate-500 md:block">{g.label}</p>
           {g.items.map((it) => {
             const active = isActive(it.href, it.exact) || (it.href === "/dashboard" && path.startsWith("/dashboard/sites"));
-            return (
+            const link = (
               <Link
                 key={it.href}
                 href={it.href}
@@ -67,6 +71,46 @@ export function SideNav() {
                 </svg>
                 {it.label}
               </Link>
+            );
+            if (it.icon !== "team") return link;
+            // AI team slides open to show every agent: All-in-one first, then the specialists.
+            const open = teamOpen || inTeam;
+            return (
+              <div key={it.href} className="flex shrink-0 gap-1 md:block">
+                <div className="flex items-center">
+                  <div className="flex-1">{link}</div>
+                  <button
+                    type="button"
+                    onClick={() => setTeamOpen(!open)}
+                    aria-expanded={open}
+                    aria-controls="team-agents"
+                    aria-label={open ? "Hide agents" : "Show agents"}
+                    className="hidden rounded-md p-2 text-slate-400 hover:bg-white/5 hover:text-white md:block"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-4 w-4 fill-none stroke-current stroke-2 transition-transform ${open ? "rotate-90" : ""}`}>
+                      <path d="M9 6l6 6-6 6" />
+                    </svg>
+                  </button>
+                </div>
+                <div
+                  id="team-agents"
+                  className={`hidden overflow-hidden transition-all duration-300 md:grid ${open ? "md:grid-rows-[1fr] md:opacity-100" : "md:grid-rows-[0fr] md:opacity-0"}`}
+                >
+                  <ul className="ml-5 min-h-0 border-l border-white/10 pl-2">
+                    {TEAM.map((a) => (
+                      <li key={a.id}>
+                        <Link
+                          href={`/dashboard/agents/new?agent=${a.id}`}
+                          tabIndex={open ? undefined : -1}
+                          className="block rounded-md px-3 py-1.5 text-sm text-slate-400 hover:bg-white/5 hover:text-white"
+                        >
+                          {a.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
             );
           })}
         </div>

@@ -6,7 +6,7 @@ import { DashboardShell, Notice, card, primaryBtn } from "@/components/Dashboard
 import { PromptBox } from "@/components/PromptBox";
 import { RichText } from "@/components/RichText";
 import { SubmitButton } from "@/components/SubmitButton";
-import { getTeamAgent } from "@/lib/team";
+import { agentDisplayName, getTeamAgent } from "@/lib/team";
 import { createClient } from "@/lib/supabase/server";
 import { deleteThread, replyThread } from "../actions";
 
@@ -33,11 +33,11 @@ export default async function Thread({ params, searchParams }: PageProps<"/dashb
   if (!user) redirect("/login?next=/dashboard/agents");
   const [{ data: thread }, { data: profile }] = await Promise.all([
     supabase.from("agent_threads").select("*, sites(name)").eq("id", id).maybeSingle(),
-    supabase.from("profiles").select("agent_name").eq("id", user.id).single(),
+    supabase.from("profiles").select("agent_name, agent_names").eq("id", user.id).single(),
   ]);
   if (!thread) notFound();
   const agent = getTeamAgent(thread.agent);
-  const label = agent?.id === "team" ? profile?.agent_name ?? "All-in-one" : agent?.name ?? "Agent";
+  const label = agent ? agentDisplayName(agent, profile ?? {}) : "Agent";
   const messages = thread.messages as { role: "user" | "assistant"; content: string; at: string }[];
   const siteName = (thread.sites as { name: string } | null)?.name;
 

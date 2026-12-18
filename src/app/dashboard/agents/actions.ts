@@ -4,7 +4,8 @@ import { friendlyAgentError, runTeamAgent, type ChatMessage } from "@/lib/agent"
 import { hasActivePlan } from "@/lib/billing";
 import { publicSiteUrl } from "@/lib/domains";
 import { getPlan } from "@/lib/plans";
-import { getTeamAgent, TEAM } from "@/lib/team";
+import { validateAgentName } from "@/lib/agent-name";
+import { agentPromptLabel, getTeamAgent, TEAM } from "@/lib/team";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 async function me() {
@@ -79,7 +80,7 @@ export async function startThread(formData: FormData) {
   const messages: ChatMessage[] = [{ role: "user", content }];
   let answer: string;
   try {
-    answer = await runTeamAgent({ expertise: agent.expertise, agentLabel: agent.id === "team" ? `All-in-one agent (named ${profile.agent_name})` : agent.name, businessContext: business.text, messages });
+    answer = await runTeamAgent({ expertise: agent.expertise, agentLabel: agentPromptLabel(agent, profile), businessContext: business.text, messages });
   } catch (err) {
     console.error("Team agent failed", err);
     redirect(`${back}&error=${encodeURIComponent(friendlyAgentError(err))}`);
@@ -121,7 +122,7 @@ export async function replyThread(formData: FormData) {
   const messages: ChatMessage[] = [...history.map(({ role, content }) => ({ role, content })), { role: "user", content }];
   let answer: string;
   try {
-    answer = await runTeamAgent({ expertise: agent.expertise, agentLabel: agent.id === "team" ? `All-in-one agent (named ${profile.agent_name})` : agent.name, businessContext: business.text, messages });
+    answer = await runTeamAgent({ expertise: agent.expertise, agentLabel: agentPromptLabel(agent, profile), businessContext: business.text, messages });
   } catch (err) {
     console.error("Team agent failed", err);
     redirect(`/dashboard/agents/${id}?error=${encodeURIComponent(friendlyAgentError(err))}`);
@@ -150,4 +151,28 @@ export async function saveTeam(formData: FormData) {
     .update({ agents_enabled: picked.length === TEAM.length ? [] : picked })
     .eq("id", user.id);
   redirect("/dashboard/agents?saved=team");
+}
+
+/** Give any agent on the team its own name. Uses the same filter as the main agent name. */
+export async function renameTeamAgent(formData: FormData) {
+  const { user, profile } = await me();
+  const agent = getTeamAgent(String(formData.get("agent") ?? ""));
+  if (!agent) redirect("/dashboard/agents");
+  const raw = String(formData.get("name") ?? "").trim();
+  const db = createServiceClient();
+  const names = { ...(profile.agent_names ?? {}) } as Record<string, string>;
+  if (!raw) {
+    // Empty = go back to the role name (the All-in-one agent always keeps a name).
+    if (agent.id !== "team") delete names[agent.id];
+  } else {
+    const result = validateAgentName(raw);
+    if (!result.ok) redirect(`/dashboard/agents?error=${encodeURIComponent(result.error)}`);
+    if (agent.id === "team") {
+      await db.from("profiles").update({ agent_name: result.name }).eq("id", user.id);
+      redirect("/dashboard/agents?saved=agent");
+    }
+    names[agent.id] = result.name;
+  }
+  await db.from("profiles").update({ agent_names: names }).eq("id", user.id);
+  redirect("/dashboard/agents?saved=agent");
 }

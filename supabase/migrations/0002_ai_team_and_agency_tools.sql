@@ -4,6 +4,8 @@
 -- ---- AI team ----
 -- Which agents a customer wants to see. Empty array = show all of them.
 alter table public.profiles add column agents_enabled text[] not null default '{}';
+-- Customer's own names for each specialist agent, e.g. {"ads": "Max"}. The All-in-one agent uses agent_name.
+alter table public.profiles add column agent_names jsonb not null default '{}';
 grant update (agents_enabled) on public.profiles to authenticated;
 
 -- One conversation with one agent. Messages are stored as [{role, content, at}].

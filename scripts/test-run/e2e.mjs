@@ -377,6 +377,26 @@ try {
   await page.waitForURL(/\/dashboard\/agents/);
   await shot("19-sidebar");
   check((await page.locator("aside a[aria-current=page]:visible").first().textContent()).includes("AI team"), "Left sidebar navigates and highlights the current page");
+  check((await page.locator("#team-agents a:visible").count()) === 5, "AI team slides open in the sidebar to list every agent");
+  await page.click("#team-agents >> text=SEO and Google");
+  await page.waitForURL(/agent=seo/);
+  ok("Sidebar opens a specific agent");
+  await page.goto(`${APP}/dashboard/agents`);
+  await page.locator("details:has(input[name=agent][value=ads]) summary").click();
+  await page.locator("form:has(input[name=agent][value=ads]) input[name=name]").fill("Max");
+  await page.locator("form:has(input[name=agent][value=ads]) button:has-text('Save')").click();
+  await page.waitForURL(/saved=agent/);
+  check((await page.locator("h2:has-text('Max')").count()) === 1, "Each agent can be given its own name");
+  await page.locator("details:has(input[name=agent][value=scripts]) summary").click();
+  await page.locator("form:has(input[name=agent][value=scripts]) input[name=name]").fill("B1tch");
+  await page.locator("form:has(input[name=agent][value=scripts]) button:has-text('Save')").click();
+  await page.waitForURL(/error=/);
+  ok("Rude agent names blocked for every agent");
+  await page.goto(`${APP}/dashboard`);
+  await shot("20-sidebar-closed");
+  await page.locator("aside button[aria-controls=team-agents]").click();
+  await page.waitForTimeout(400);
+  await shot("21-sidebar-open");
 
   // 14. Mobile view of the home page
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });

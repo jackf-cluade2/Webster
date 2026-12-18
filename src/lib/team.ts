@@ -113,6 +113,22 @@ export const TEAM: TeamAgent[] = [
   },
 ];
 
+/** The name the customer sees for an agent: their own name for it, or the role name. */
+export function agentDisplayName(
+  agent: TeamAgent,
+  profile: { agent_name?: string | null; agent_names?: Record<string, string> | null },
+) {
+  if (agent.id === "team") return profile.agent_name || agent.name;
+  return profile.agent_names?.[agent.id] || agent.name;
+}
+
+/** How the agent introduces itself to the model: its name plus its role. */
+export function agentPromptLabel(agent: TeamAgent, profile: Parameters<typeof agentDisplayName>[1]) {
+  const name = agentDisplayName(agent, profile);
+  const role = agent.id === "team" ? "All-in-one agent" : agent.name;
+  return name === agent.name ? role : `${role} (named ${name})`;
+}
+
 export const getTeamAgent = (id: string) => TEAM.find((a) => a.id === id);
 
 /** Agents this customer has switched on (all of them when they haven't chosen). */
