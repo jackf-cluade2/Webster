@@ -1,5 +1,28 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { Logo } from "@/components/Logo";
+import { createClient } from "@/lib/supabase/server";
+
+const cta = "rounded-full bg-emerald px-4 py-2 font-medium text-obsidian transition hover:bg-emerald-dark";
+
+function SignedOutLinks() {
+  return (
+    <>
+      <Link href="/login" className="hover:text-white">Sign in</Link>
+      <Link href="/pricing" className={cta}>Try it free</Link>
+    </>
+  );
+}
+
+/** Signed-in visitors get a way back to their dashboard instead of "Sign in". */
+async function AccountLinks() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return <SignedOutLinks />;
+  return <Link href="/dashboard" className={cta}>My sites</Link>;
+}
 
 export function SiteHeader() {
   return (
@@ -10,13 +33,9 @@ export function SiteHeader() {
           <Link href="/#how" className="hidden hover:text-white sm:inline">How it works</Link>
           <Link href="/preview" className="hidden hover:text-white sm:inline">Free preview</Link>
           <Link href="/pricing" className="hidden hover:text-white sm:inline">Pricing</Link>
-          <Link href="/login" className="hover:text-white">Sign in</Link>
-          <Link
-            href="/pricing"
-            className="rounded-full bg-emerald px-4 py-2 font-medium text-obsidian transition hover:bg-emerald-dark"
-          >
-            Try it free
-          </Link>
+          <Suspense fallback={<SignedOutLinks />}>
+            <AccountLinks />
+          </Suspense>
         </nav>
       </div>
     </header>

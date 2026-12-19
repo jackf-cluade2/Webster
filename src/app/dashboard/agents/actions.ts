@@ -56,6 +56,14 @@ async function businessContext(userId: string, siteId: string, typed: string) {
   return { siteId: null, text: typed.trim().slice(0, 2000) || "Not given. Ask one quick question about the business if you need it, then do your best with placeholders." };
 }
 
+/** A short title from the first line of the request, cut at a word, never mid-word. */
+function shortTitle(content: string) {
+  const line = content.split("\n")[0].trim();
+  if (line.length <= 70) return line;
+  const cut = line.slice(0, 70);
+  return cut.slice(0, cut.lastIndexOf(" ") > 40 ? cut.lastIndexOf(" ") : 70).replace(/[\s,:;(]+$/, "") + "…";
+}
+
 function composeRequest(form: FormData) {
   const request = String(form.get("request") ?? "").trim().slice(0, 6000);
   const tone = String(form.get("tone") ?? "");
@@ -102,7 +110,7 @@ export async function startThread(formData: FormData) {
       owner_id: user.id,
       agent: "agent",
       site_id: business.siteId,
-      title: content.split("\n")[0].slice(0, 90),
+      title: shortTitle(content),
       messages: [
         { role: "user", content, at: now },
         { role: "assistant", content: answer.body, skills: answer.skills, at: now },

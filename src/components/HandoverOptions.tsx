@@ -3,7 +3,7 @@ export function HandoverOptions({ canPay }: { canPay: boolean }) {
   return (
     <div className="space-y-3 rounded-lg border border-white/10 bg-obsidian/40 p-3 text-sm">
       <label className="flex cursor-pointer gap-3 text-slate-200">
-        <input type="checkbox" name="keep_access" value="1" defaultChecked className="mt-1 accent-emerald" />
+        <input type="checkbox" name="keep_access" value="1" defaultChecked className="mt-1 shrink-0 self-start accent-emerald" />
         <span>
           Keep access so I can keep helping
           <span className="block text-xs text-slate-500">
@@ -14,14 +14,14 @@ export function HandoverOptions({ canPay }: { canPay: boolean }) {
       <fieldset>
         <legend className="text-slate-200">Who pays for the site after the handover?</legend>
         <label className="mt-2 flex cursor-pointer gap-3 text-slate-300">
-          <input type="radio" name="billing" value="client" defaultChecked className="mt-1 accent-emerald" />
+          <input type="radio" name="billing" value="client" defaultChecked className="mt-1 shrink-0 self-start accent-emerald" />
           <span>
             My client
             <span className="block text-xs text-slate-500">The site stays online for free. They pick their own plan to make changes.</span>
           </span>
         </label>
         <label className={`mt-2 flex gap-3 ${canPay ? "cursor-pointer text-slate-300" : "text-slate-600"}`}>
-          <input type="radio" name="billing" value="sender" disabled={!canPay} className="mt-1 accent-emerald" />
+          <input type="radio" name="billing" value="sender" disabled={!canPay} className="mt-1 shrink-0 self-start accent-emerald" />
           <span>
             I keep paying
             <span className="block text-xs text-slate-500">

@@ -79,7 +79,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             </label>
             {mode === "signup" && (
               <label className="flex items-start gap-2 text-sm text-slate-400">
-                <input name="agree" type="checkbox" required className="mt-1 accent-emerald" />
+                <input name="agree" type="checkbox" required className="mt-1 shrink-0 self-start accent-emerald" />
                 <span>
                   I agree to the{" "}
                   <Link href="/terms" target="_blank" className="text-emerald hover:underline">Terms of Service</Link> and{" "}

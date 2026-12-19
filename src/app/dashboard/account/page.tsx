@@ -88,9 +88,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
 
       <div>
         <section id="billing" className={card}>
-          <h2 className="text-xl font-semibold text-white">Billing</h2>
-          <p className="mt-4 text-sm uppercase tracking-widest text-slate-500">Your plan</p>
-          <p className="mt-1 text-lg font-semibold text-white">{plan?.name ?? "No plan"}</p>
+          <p className="text-sm uppercase tracking-widest text-slate-500">Your plan</p>
+          <p className="mt-1 text-2xl font-semibold text-white">{plan?.name ?? "No plan"}</p>
           <p className="mt-1 text-slate-400">{summary}</p>
 
           <div className="mt-6 flex flex-wrap gap-3">
@@ -183,7 +182,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
                 <legend className="mb-2 text-sm text-slate-400">Choose one or several. Agencies can hand over a whole client portfolio at once.</legend>
                 {sites.map((site) => (
                   <label key={site.id} className="flex cursor-pointer gap-3 rounded-lg border border-white/10 bg-obsidian/40 p-3 hover:border-emerald/40">
-                    <input type="checkbox" name="site_ids" value={site.id} className="mt-1 accent-emerald" />
+                    <input type="checkbox" name="site_ids" value={site.id} className="mt-1 shrink-0 self-start accent-emerald" />
                     <span className="flex-1">
                       <span className="font-medium text-white">{site.name}</span>
                       {pendingSiteIds.has(site.id) && <span className="ml-2 text-xs text-amber-300">Handover already waiting; sending again replaces it</span>}

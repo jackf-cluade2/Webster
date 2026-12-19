@@ -122,6 +122,24 @@ export default function Home() {
           </div>
         </section>
 
+        <section id="example" className="mx-auto max-w-6xl scroll-mt-20 px-6 pb-8">
+          <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">Example</p>
+          <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">This is the kind of site your agent builds</h2>
+          <p className="reveal mx-auto mt-3 max-w-2xl text-center text-slate-400">
+            Modern design, smooth scroll animations and a layout that works on every phone. Scroll inside it. Every business gets its own design, words and colors.
+          </p>
+          <div className="reveal mt-10 overflow-hidden rounded-2xl border border-white/10 bg-charcoal shadow-[0_30px_80px_-30px] shadow-emerald/30">
+            <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
+              <span className="h-3 w-3 rounded-full bg-white/15" />
+              <span className="h-3 w-3 rounded-full bg-white/15" />
+              <span className="h-3 w-3 rounded-full bg-white/15" />
+              <span className="ml-3 truncate rounded-md bg-obsidian px-3 py-1 text-xs text-slate-400">rosasbakery.com</span>
+            </div>
+            <iframe title="Example website built by Webster" src="/examples/bakery.html" sandbox="allow-scripts" loading="lazy" className="h-[560px] w-full bg-white" />
+          </div>
+          <p className="mt-3 text-center text-xs text-slate-500">Example for a made-up bakery. Details in [brackets] are filled in by the owner.</p>
+        </section>
+
         <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-20">
           <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">How it works</p>
           <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">From idea to live website in three steps</h2>

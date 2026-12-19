@@ -28,6 +28,12 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
             ${plan.price}
             <span className="text-base font-normal text-slate-400"> {plan.billing === "monthly" ? "per month" : `once, for ${plan.months} months`}</span>
           </p>
+          {plan.spotlight && (
+            <div className="mt-4 rounded-xl border border-emerald/40 bg-emerald/10 p-3">
+              <p className="text-sm font-semibold text-emerald">★ {plan.spotlight.title}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">{plan.spotlight.text}</p>
+            </div>
+          )}
           <ul className="mt-6 space-y-2 text-sm text-slate-300">
             {plan.features.map((f) => (
               <li key={f} className="flex gap-2"><span className="text-emerald">✓</span>{f}</li>
@@ -47,12 +53,12 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
             <input type="hidden" name="plan" value={plan.id} />
             {plan.billing === "monthly" && (
               <label className="flex items-start gap-3 text-sm text-slate-300">
-                <input type="checkbox" name="auto_renewal" required className="mt-1 accent-emerald" />
+                <input type="checkbox" name="auto_renewal" required className="mt-1 shrink-0 self-start accent-emerald" />
                 <span>{autoRenewalWording(plan)}</span>
               </label>
             )}
             <label className="flex items-start gap-3 text-sm text-slate-300">
-              <input type="checkbox" name="start_now" required className="mt-1 accent-emerald" />
+              <input type="checkbox" name="start_now" required className="mt-1 shrink-0 self-start accent-emerald" />
               <span>{START_NOW_WORDING}</span>
             </label>
             <SubmitButton

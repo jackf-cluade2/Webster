@@ -17,6 +17,8 @@ export function hasActivePlan(p: ProfileBilling): boolean {
   return false;
 }
 
+/** Max sites for the customer's plan. null means no limit (Webster Unlimited); no plan means 0. */
 export function siteLimitFor(p: ProfileBilling): number | null {
-  return getPlan(p.plan ?? "")?.siteLimit ?? 0;
+  const plan = getPlan(p.plan ?? "");
+  return plan ? plan.siteLimit : 0;
 }
