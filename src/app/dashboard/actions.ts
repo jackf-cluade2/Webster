@@ -1,0 +1,170 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { validateAgentName } from "@/lib/agent-name";
+import { hasActivePlan, siteLimitFor } from "@/lib/billing";
+import { attachDomain, detachDomain, isValidDomain, slugify } from "@/lib/domains";
+import { getPlan } from "@/lib/plans";
+import { siteRole, sitesCountedFor } from "@/lib/access";
+import { createTransfers, handoverOptions, validEmail } from "@/lib/transfers";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+
+async function requireUser() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single();
+  if (!profile) redirect("/login");
+  return { supabase, user, profile };
+}
+
+/** Owner-only actions: delete, domains, handover. */
+async function ownedSite(siteId: string) {
+  const ctx = await requireUser();
+  const found = await siteRole(ctx.user.id, siteId);
+  if (!found || found.role !== "owner") redirect("/dashboard");
+  return { ...ctx, site: found.site };
+}
+
+/** Actions the owner or a collaborator (e.g. the agency that kept access) may take. */
+async function workableSite(siteId: string) {
+  const ctx = await requireUser();
+  const found = await siteRole(ctx.user.id, siteId);
+  if (!found) redirect("/dashboard");
+  return { ...ctx, site: found.site };
+}
+
+const back = (id: string, q: string) => redirect(`/dashboard/sites/${id}?${q}`);
+
+export async function renameAgent(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const result = validateAgentName(String(formData.get("agent_name") ?? ""));
+  if (!result.ok) redirect(`/dashboard?error=${encodeURIComponent(result.error)}`);
+  await supabase.from("profiles").update({ agent_name: result.name }).eq("id", user.id);
+  revalidatePath("/dashboard");
+  redirect("/dashboard?saved=agent");
+}
+
+export async function createSite(formData: FormData) {
+  const { supabase, user, profile } = await requireUser();
+  if (!hasActivePlan(profile)) redirect("/pricing");
+
+  const limit = siteLimitFor(profile);
+  const count = await sitesCountedFor(user.id);
+  if (limit !== null && count >= limit) {
+    redirect(`/dashboard?error=${encodeURIComponent(`Your plan allows ${limit} sites. Upgrade for more.`)}`);
+  }
+
+  const name = String(formData.get("name") ?? "").trim().slice(0, 80);
+  if (!name) redirect(`/dashboard?error=${encodeURIComponent("Give your site a name.")}`);
+
+  const { data: site, error } = await supabase
+    .from("sites")
+    .insert({
+      owner_id: user.id,
+      name,
+      slug: slugify(name),
+      industry: String(formData.get("industry") ?? "").slice(0, 80),
+      description: String(formData.get("description") ?? "").slice(0, 2000),
+      goals: String(formData.get("goals") ?? "").slice(0, 1000),
+      style: String(formData.get("style") ?? "").slice(0, 500),
+    })
+    .select("id")
+    .single();
+  if (error || !site) redirect(`/dashboard?error=${encodeURIComponent(error?.message ?? "Could not create site")}`);
+  redirect(`/dashboard/sites/${site.id}?new=1`);
+}
+
+export async function deleteSite(formData: FormData) {
+  const { supabase, site } = await ownedSite(String(formData.get("site_id")));
+  if (site.custom_domain) await detachDomain(site.custom_domain);
+  await supabase.from("sites").delete().eq("id", site.id);
+  redirect("/dashboard");
+}
+
+export async function restoreVersion(formData: FormData) {
+  const { site } = await workableSite(String(formData.get("site_id")));
+  const db = createServiceClient();
+  const { data: version } = await db
+    .from("site_versions")
+    .select("html")
+    .eq("id", String(formData.get("version_id")))
+    .eq("site_id", site.id)
+    .single();
+  if (!version) back(site.id, "error=Version+not+found");
+  await db.from("sites").update({ html: version!.html, status: "live", updated_at: new Date().toISOString() }).eq("id", site.id);
+  await db.from("site_versions").insert({ site_id: site.id, html: version!.html, reason: "edit" });
+  back(site.id, "saved=restored");
+}
+
+export async function publishRefresh(formData: FormData) {
+  const { site } = await workableSite(String(formData.get("site_id")));
+  if (!site.pending_html) back(site.id, "");
+  const db = createServiceClient();
+  const now = new Date().toISOString();
+  await db.from("sites").update({ html: site.pending_html, pending_html: null, pending_created_at: null, updated_at: now }).eq("id", site.id);
+  await db.from("site_versions").insert({ site_id: site.id, html: site.pending_html, reason: "refresh" });
+  back(site.id, "saved=published");
+}
+
+export async function discardRefresh(formData: FormData) {
+  const { site } = await workableSite(String(formData.get("site_id")));
+  await createServiceClient().from("sites").update({ pending_html: null, pending_created_at: null }).eq("id", site.id);
+  back(site.id, "saved=discarded");
+}
+
+export async function setCustomDomain(formData: FormData) {
+  const { profile: me, site } = await ownedSite(String(formData.get("site_id")));
+  // The plan that covers this site: the owner's, or the agency's if they pay for it.
+  const { data: payer } = site.billed_to
+    ? await createServiceClient().from("profiles").select("*").eq("id", site.billed_to).single()
+    : { data: me };
+  const profile = payer ?? me;
+  const plan = getPlan(profile.plan ?? "");
+  if (!hasActivePlan(profile) || !plan || plan.id === "standard") {
+    back(site.id, `error=${encodeURIComponent("Custom domains come with Advanced and up.")}`);
+  }
+  const domain = String(formData.get("domain") ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");
+  if (!isValidDomain(domain)) back(site.id, `error=${encodeURIComponent("That doesn't look like a domain, e.g. mybakery.com")}`);
+
+  const result = await attachDomain(domain);
+  if (!result.ok) back(site.id, `error=${encodeURIComponent(result.error)}`);
+  const db = createServiceClient();
+  if (site.custom_domain && site.custom_domain !== domain) await detachDomain(site.custom_domain);
+  const { error } = await db.from("sites").update({ custom_domain: domain }).eq("id", site.id);
+  if (error) back(site.id, `error=${encodeURIComponent("That domain is already used by another site.")}`);
+  back(site.id, "saved=domain");
+}
+
+export async function removeCustomDomain(formData: FormData) {
+  const { site } = await ownedSite(String(formData.get("site_id")));
+  if (site.custom_domain) await detachDomain(site.custom_domain);
+  await createServiceClient().from("sites").update({ custom_domain: null }).eq("id", site.id);
+  back(site.id, "saved=domain");
+}
+
+export async function startTransfer(formData: FormData) {
+  const { user, profile, site } = await ownedSite(String(formData.get("site_id")));
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (!validEmail(email)) back(site.id, `error=${encodeURIComponent("Enter your client's email.")}`);
+  if (email === (profile.email ?? "").toLowerCase()) back(site.id, `error=${encodeURIComponent("That's your own email.")}`);
+  const opts = handoverOptions(formData);
+  if (opts.billing === "sender" && !hasActivePlan(profile)) back(site.id, `error=${encodeURIComponent("You need an active plan to keep paying for client sites.")}`);
+  const { sent, links } = await createTransfers({
+    fromUser: user.id,
+    fromEmail: profile.email ?? "Your web designer",
+    sites: [{ id: site.id, name: site.name }],
+    toEmail: email,
+    message: String(formData.get("message") ?? "").trim().slice(0, 1000),
+    ...opts,
+  });
+  back(site.id, sent ? "saved=transfer" : `saved=transfer&link=${encodeURIComponent(links[0])}`);
+}
+
+export async function cancelTransfer(formData: FormData) {
+  const { site } = await ownedSite(String(formData.get("site_id")));
+  await createServiceClient().from("site_transfers").update({ status: "canceled" }).eq("site_id", site.id).eq("status", "pending");
+  back(site.id, "saved=transfer-canceled");
+}

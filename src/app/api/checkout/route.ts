@@ -1,0 +1,81 @@
+import { NextResponse } from "next/server";
+import { autoRenewalWording, START_NOW_WORDING } from "@/lib/consent";
+import { getPlan } from "@/lib/plans";
+import { getStripe } from "@/lib/stripe";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+
+// POST /api/checkout  (form field: plan)  -> redirects to Stripe Checkout
+export async function POST(request: Request) {
+  const form = await request.formData();
+  const plan = getPlan(String(form.get("plan") ?? ""));
+  if (!plan) return NextResponse.json({ error: "Unknown plan" }, { status: 400 });
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const origin = new URL(request.url).origin;
+  if (!user) {
+    return NextResponse.redirect(`${origin}/login?mode=signup&next=/checkout/${plan.id}`, 303);
+  }
+
+  // Both tick boxes are required. Save exactly what the customer agreed to.
+  const needsRenewal = plan.billing === "monthly";
+  if (
+    (needsRenewal && form.get("auto_renewal") !== "on") ||
+    form.get("start_now") !== "on"
+  ) {
+    const msg = encodeURIComponent("Please tick the boxes to continue.");
+    return NextResponse.redirect(`${origin}/checkout/${plan.id}?error=${msg}`, 303);
+  }
+
+  const price = process.env[plan.stripePriceEnv];
+  if (!price) {
+    return NextResponse.json({ error: `${plan.stripePriceEnv} is not set` }, { status: 500 });
+  }
+
+  const stripe = getStripe();
+  const admin = createServiceClient();
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("stripe_customer_id")
+    .eq("id", user.id)
+    .single();
+
+  const proof = {
+    user_id: user.id,
+    plan: plan.id,
+    ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+    user_agent: request.headers.get("user-agent"),
+  };
+  await admin.from("consents").insert([
+    ...(needsRenewal ? [{ ...proof, kind: "auto_renewal", wording: autoRenewalWording(plan) }] : []),
+    { ...proof, kind: "start_now", wording: START_NOW_WORDING },
+  ]);
+
+  let customer = profile?.stripe_customer_id as string | undefined;
+  if (!customer) {
+    const created = await stripe.customers.create({ email: user.email, metadata: { user_id: user.id } });
+    customer = created.id;
+    await admin.from("profiles").update({ stripe_customer_id: customer }).eq("id", user.id);
+  }
+
+  const session = await stripe.checkout.sessions.create({
+    customer,
+    mode: plan.billing === "monthly" ? "subscription" : "payment",
+    line_items: [{ price, quantity: 1 }],
+    client_reference_id: user.id,
+    metadata: { user_id: user.id, plan: plan.id },
+    // 3-day free trial on Standard only. The card is collected up front and first charged on day 4.
+    ...(plan.billing === "monthly" && plan.trialDays > 0
+      ? { subscription_data: { trial_period_days: plan.trialDays, metadata: { user_id: user.id, plan: plan.id } } }
+      : {}),
+    // Shown right above the pay button so the renewal terms are clear at the moment of purchase.
+    custom_text: { submit: { message: plan.terms } },
+    allow_promotion_codes: true,
+    success_url: `${origin}/dashboard?checkout=success`,
+    cancel_url: `${origin}/checkout/${plan.id}?error=${encodeURIComponent("Checkout was canceled and you weren't charged.")}`,
+  });
+
+  return NextResponse.redirect(session.url!, 303);
+}

@@ -1,3 +1,100 @@
 # Webster
 
-AI-built websites for business owners, refreshed every month.
+Webster builds websites for business owners with an AI agent, then refreshes them every month.
+
+**Stack:** Next.js 16 (App Router) · Supabase (auth + Postgres) · Stripe (billing) · Claude API (the agent) · Vercel (hosting + cron)
+
+## What's here
+
+| Area | Where |
+| --- | --- |
+| Landing page, pricing | `src/app/page.tsx`, `src/app/pricing`, `src/lib/plans.ts` (all prices live here) |
+| Sign up / sign in | `src/app/login`, `src/app/auth/callback`, `src/proxy.ts` |
+| Dashboard: sites, agent name | `src/app/dashboard` |
+| AI agent (build + refresh) | `src/lib/agent.ts`, `src/app/api/sites/[id]/build` |
+| Monthly refresh job | `src/app/api/cron/monthly-refresh`, `vercel.json` |
+| Payments | `src/app/api/checkout`, `src/app/api/stripe/webhook` |
+| Hosting customer sites | `src/app/s/[slug]`, `src/app/hosted/[host]`, `src/lib/domains.ts` |
+| Website ownership (handovers) | `src/lib/transfers.ts`, `src/app/dashboard/account` (Website ownership), `src/app/transfer/[token]` |
+| Legal pages (placeholders) | `src/app/terms`, `src/app/privacy`, `src/app/refunds` |
+| Checkout tick boxes (auto-renewal, start now) | `src/app/checkout/[plan]`, `src/lib/consent.ts` |
+| Billing and settings: cancel plan, refund request, export | `src/app/dashboard/account`, `src/app/api/account/export` |
+| Customer emails and reminders | `src/lib/emails.ts`, `src/app/api/cron/reminders` |
+| Database schema | `supabase/migrations/0001_init.sql` |
+
+## Plans
+
+| Plan | Price | Sites | Billing |
+| --- | --- | --- | --- |
+| Standard | $36 | 1–24 | Monthly subscription, 3-day free trial (card up front, charged day 4) |
+| Advanced | $192 | 1–48 | One payment, 6 months, custom domain + growth report |
+| Professional | $348 | 1–96 | One payment, 12 months, white-label, store/bookings, quarterly redesign |
+| Webster Unlimited | $650 | No limit | One payment, 12 months. Most required for agencies (store and cold-calling agencies): unlimited client sites, 100 previews a day, client tools |
+
+## Run it locally
+
+1. `npm install`
+2. Create a Supabase project, then run `supabase/migrations/0001_init.sql` in its SQL editor.
+3. In Stripe (test mode) create four products: Standard as a **recurring monthly** $36 price, the other three as **one-time** prices. Copy the price IDs.
+4. `cp .env.example .env.local` and fill in the values.
+5. Forward Stripe webhooks while developing: `stripe listen --forward-to localhost:3000/api/stripe/webhook` and put the printed secret in `STRIPE_WEBHOOK_SECRET`.
+6. `npm run dev` and open http://localhost:3000.
+
+## How customer sites are hosted
+
+Every site is stored as one HTML page and served by this app:
+
+- `/s/<slug>` always works.
+- `<slug>.<SITES_ROOT_DOMAIN>` works once a wildcard domain points at the Vercel project.
+- Custom domains (Advanced and up) are added to the Vercel project through its API; the customer then points DNS at Vercel.
+
+Pages are served with a CSP sandbox so a site's scripts can't touch Webster's own cookies.
+
+## Monthly refresh
+
+Vercel Cron calls `/api/cron/monthly-refresh` daily. It prepares a refresh for up to 5 live sites that haven't been refreshed in 30 days and whose owner's plan is still active. The refresh is saved as a draft and the owner gets an email; nothing goes live until they press **Publish refresh**. Every published version is saved, so owners can restore an older one.
+
+## One AI agent with skills
+
+Every customer has one AI agent under the name they give it. Besides building and refreshing websites, it has
+skills it switches to on its own when a request needs them: ads, scripts, marketing and SEO (plus growth packs that
+mix them). The page at `/dashboard/agents` has one ask box with ready-made tasks grouped by skill, a tone picker and
+one-click follow-ups ("Shorter", "More versions"), so nobody has to write a long prompt. Each answer shows which
+skills the agent used. Skills and their prompts live in `src/lib/team.ts`.
+
+Models: Claude (`claude-opus-5-5`) runs at its highest effort (`max`) on every plan. On Webster Unlimited only (`mixedModels` in `plans.ts`), when `OPENAI_API_KEY` is set, OpenAI's
+GPT-6.3 Astra (`gpt-6.3-astra`, reasoning effort `max`) drafts each skill request at the same time, and Claude merges
+the two drafts into one reply, so customers still see one agent. If GPT is off or fails, Claude answers alone. A
+Claude refusal is final; the app never retries a refused request on GPT. Website builds and refreshes use Claude only. Monthly request allowances per plan are in
+`src/lib/plans.ts` (`agentTasks`).
+
+## Agency tools (Webster Unlimited is the plan made for agencies)
+
+- **Free AI preview** (`/preview`, and the Clients page): rebuilds any public website from its address. Only public
+  http(s) addresses are fetched (private networks are blocked, redirects re-checked, size and time capped). Daily
+  limits per plan (`previewsPerDay`), 2 a day without an account. Unclaimed previews are deleted after 30 days.
+- **Keep access after handover**: the sender can keep working on a site after the client accepts. The client owns it
+  and can remove that access any time. Helpers can update and publish refreshes, but can't delete, change the domain
+  or hand the site over.
+- **Who pays**: on handover, the client pays (default) or the sender keeps paying (`sites.billed_to`). The sender can
+  stop paying any time from Clients; the client is emailed.
+- **Monthly check-ins**: `/dashboard/clients` lists client sites with check-in status and notes. The reminders job
+  emails a monthly "time to check in" list, and agencies hear when a client's refresh is ready.
+
+## Legal and compliance features
+
+These match the draft Terms, Privacy and Refund policies:
+
+- Sign-up requires agreeing to the Terms and Privacy Policy; the time and version are stored in `consents`.
+- Checkout asks for an auto-renewal tick box (Standard) and an EU/UK "start now" tick box (all plans). The exact wording, time, IP and browser are stored in `consents`. Keep these records for at least 3 years.
+- Stripe Checkout repeats the price and renewal terms above the pay button.
+- A purchase confirmation email is sent after payment.
+- **Billing > Cancel plan** cancels online in one step. **Billing > Request a refund** logs the request and emails support.
+- `/api/cron/reminders` (hourly) emails a reminder 24 hours before a trial ends and 14 days before a one-time plan ends. Hourly cron needs a Vercel Pro plan.
+- **Website ownership** in Billing and settings: hand one or many sites to a client's email with a personal note. The client sees a live preview, then accepts (creating a free account if needed) or declines. Links last 7 days, the client gets a reminder 2 days before, and the sender can resend or cancel any time. Pages, version history and domain move with no downtime, and both sides get a receipt.
+- **Settings > Export** downloads all of a customer's data as JSON.
+- The agent is labeled as an AI everywhere it appears, and the site editor reminds owners to check AI-written facts.
+- The agent is told never to invent reviews, testimonials, ratings, awards or statistics.
+- Webster only sets essential cookies; a notice says so. If analytics are added later, this must become an opt-in banner.
+
+Still to do by hand: email customers 7–30 days before any price change, and have a lawyer review the policies before launch.
