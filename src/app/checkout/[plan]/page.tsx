@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { SubmitButton } from "@/components/SubmitButton";
 import { autoRenewalWording, START_NOW_WORDING } from "@/lib/consent";
+import { switchSummaryFor } from "@/lib/extra-sites";
 import { getPlan } from "@/lib/plans";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Checkout · Webster" };
 
@@ -15,6 +17,14 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   if (!plan) notFound();
   const { error, claim } = await searchParams;
   const claimToken = typeof claim === "string" && /^[\w-]{8,64}$/.test(claim) ? claim : null;
+
+  // Signed in and switching plans: show what happens to extra sites under the new plan.
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: profile } = user ? await supabase.from("profiles").select("*").eq("id", user.id).single() : { data: null };
+  const switching = profile ? await switchSummaryFor(profile, plan) : null;
 
   return (
     <>
@@ -45,6 +55,13 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
             <p className="font-medium text-white">What you&apos;ll pay</p>
             <p className="mt-1">{plan.terms}</p>
           </div>
+
+          {switching && (
+            <div data-switch className="mt-4 rounded-xl border border-amber-300/30 bg-amber-300/10 p-4 text-sm text-slate-200">
+              <p className="font-medium text-white">Your extra sites</p>
+              <p className="mt-1">{switching}</p>
+            </div>
+          )}
 
           {typeof error === "string" && (
             <p role="alert" className="mt-6 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">{error}</p>

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
+import { sitesCountedFor } from "@/lib/access";
 import { sendPurchaseConfirmation } from "@/lib/emails";
+import { endExtraSites, moveExtraSites } from "@/lib/extra-sites";
 import { getPlan } from "@/lib/plans";
 import { getStripe } from "@/lib/stripe";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -48,6 +50,11 @@ export async function POST(request: Request) {
       const plan = getPlan(s.metadata?.plan ?? "");
       if (!userId || !plan) break;
       const email = s.customer_details?.email ?? s.customer_email;
+      const { data: before } = await db
+        .from("profiles")
+        .select("id, plan, stripe_subscription_id, extra_sites, extra_sites_subscription_id")
+        .eq("id", userId)
+        .single();
 
       if (s.mode === "payment") {
         // One-time plan: active for plan.months from today. Doesn't renew.
@@ -62,6 +69,11 @@ export async function POST(request: Request) {
             expiry_reminder_sent_at: null,
           })
           .eq("id", userId);
+        // Switching from the monthly plan to a one-time plan: stop the old monthly charge (unused time credited).
+        if (before?.stripe_subscription_id) {
+          await getStripe().subscriptions.cancel(before.stripe_subscription_id, { prorate: true }).catch((e) => console.error("Couldn't cancel old plan", e));
+          await db.from("profiles").update({ stripe_subscription_id: null, cancel_at_period_end: false }).eq("id", userId);
+        }
         if (email) await sendPurchaseConfirmation(email, plan, { expires });
       } else {
         const subId = typeof s.subscription === "string" ? s.subscription : s.subscription?.id;
@@ -78,6 +90,10 @@ export async function POST(request: Request) {
           })
           .eq("id", userId);
         if (email) await sendPurchaseConfirmation(email, plan, { trialEnds: toDate(sub?.trial_end) });
+      }
+      // Plan switch: re-price extra sites under the new plan's rules (per site, or per block of 10), prorated.
+      if (before && before.plan && before.plan !== plan.id) {
+        await moveExtraSites(db, before, plan, await sitesCountedFor(userId));
       }
       break;
     }
@@ -104,6 +120,11 @@ export async function POST(request: Request) {
         .from("profiles")
         .update({ plan_status: status, ...subscriptionFields(sub) })
         .eq("stripe_subscription_id", sub.id);
+      // The plan ended: stop billing for extra sites they can no longer use.
+      if (status === "canceled") {
+        const { data: ended } = await db.from("profiles").select("id, extra_sites, extra_sites_subscription_id").eq("stripe_subscription_id", sub.id);
+        for (const p of ended ?? []) if (p.extra_sites_subscription_id) await endExtraSites(db, p);
+      }
       break;
     }
   }

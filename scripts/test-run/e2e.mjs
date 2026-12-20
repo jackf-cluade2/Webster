@@ -266,6 +266,39 @@ try {
   check(sql(`select extra_sites, coalesce(extra_sites_subscription_id,'none') from profiles where id='${userId}'`) === "0|none", "Canceling extra sites removes them");
   check(sql(`select plan_status from profiles where id='${userId}'`) !== "canceled", "Canceling extra sites doesn't touch the main plan");
   sql(`delete from sites where name like 'Filler %' or name='Eleventh Site'`);
+  // Plan switches re-price extra sites under the new plan's rules; ended plans stop extra-site billing.
+  const keep = sql(`select plan, plan_status, coalesce(plan_expires_at::text,''), coalesce(stripe_subscription_id,'') from profiles where id='${userId}'`).split("|");
+  const have = Number(sql(`select count(*) from sites where owner_id='${userId}' and billed_to is null`));
+  sql(`insert into sites (owner_id, name, slug, industry, description) select '${userId}', 'Switch ' || g, 'switch-' || g, 'Test', 'Test' from generate_series(1, ${35 - have}) g`);
+  sql(`update profiles set plan='professional', plan_status='active', plan_expires_at=now() + interval '30 days', stripe_subscription_id=null, extra_sites=2, extra_sites_subscription_id='sub_extra' where id='${userId}'`);
+  await page.goto(`${APP}/checkout/unlimited`);
+  const toUnlimited = (await page.locator("[data-switch]").textContent().catch(() => "")) ?? "";
+  check(toUnlimited.includes("You have 35 active sites") && toUnlimited.includes("change to 3 blocks of 10 extra sites at $75 a month (now 2 extra sites at $10 a month)") && toUnlimited.includes("prorated"), "Switching to Unlimited shows the new extra-site amount (blocks of 10) before paying", toUnlimited);
+  await shot("29b-plan-switch-extra-sites");
+  const planPaid = (id, planId) => ({
+    id: "evt_" + id, object: "event", type: "checkout.session.completed", api_version: "2025-01-01", created: 1, livemode: false, pending_webhooks: 0, request: null,
+    data: { object: { id: "cs_" + id, object: "checkout.session", mode: "payment", client_reference_id: userId, customer_email: null, customer_details: null, metadata: { user_id: userId, plan: planId } } },
+  });
+  await webhook(planPaid("switch_up", "unlimited"));
+  check(sql(`select plan, extra_sites, extra_sites_subscription_id from profiles where id='${userId}'`) === "unlimited|3|sub_extra", "After switching to Unlimited, extra sites are re-priced to 3 blocks of 10 on the same subscription");
+  await page.goto(`${APP}/checkout/professional`);
+  const toPro = (await page.locator("[data-switch]").textContent().catch(() => "")) ?? "";
+  check(toPro.includes("includes 96 active sites") && toPro.includes("removed and you stop paying"), "Switching to a plan that covers every site says the extra sites are removed", toPro);
+  await webhook(planPaid("switch_down", "professional"));
+  check(sql(`select plan, extra_sites, coalesce(extra_sites_subscription_id,'none') from profiles where id='${userId}'`) === "professional|0|none", "After switching down, extra sites nobody needs are canceled");
+  // A one-time plan that has ended cancels its extra sites.
+  sql(`update profiles set plan='advanced', plan_expires_at=now() - interval '1 hour', extra_sites=1, extra_sites_subscription_id='sub_extra' where id='${userId}'`);
+  const ran = await cron("/api/cron/reminders");
+  check(ran.extraSitesEnded >= 1 && sql(`select extra_sites, coalesce(extra_sites_subscription_id,'none') from profiles where id='${userId}'`) === "0|none", "When a one-time plan ends, its extra-sites billing is canceled", JSON.stringify(ran));
+  // A monthly plan that is canceled (at the end of its period) cancels its extra sites too.
+  sql(`update profiles set plan='standard', plan_expires_at=null, stripe_subscription_id='sub_main', extra_sites=1, extra_sites_subscription_id='sub_extra' where id='${userId}'`);
+  await webhook({
+    id: "evt_main_end", object: "event", type: "customer.subscription.deleted", api_version: "2025-01-01", created: 1, livemode: false, pending_webhooks: 0, request: null,
+    data: { object: { id: "sub_main", object: "subscription", status: "canceled", cancel_at_period_end: false, metadata: { user_id: userId }, items: { data: [{ id: "si_main", quantity: 1, current_period_end: 1 }] } } },
+  });
+  check(sql(`select plan_status, extra_sites, coalesce(extra_sites_subscription_id,'none') from profiles where id='${userId}'`) === "canceled|0|none", "When a monthly plan is canceled, its extra-sites billing is canceled");
+  sql(`delete from sites where name like 'Switch %'`);
+  sql(`update profiles set plan='${keep[0]}', plan_status='${keep[1]}', plan_expires_at=${keep[2] ? `'${keep[2]}'` : "null"}, stripe_subscription_id=${keep[3] ? `'${keep[3]}'` : "null"}, extra_sites=0, extra_sites_subscription_id=null where id='${userId}'`);
   await page.goto(`${APP}/pricing`);
   check((await page.locator("text=10 active sites included, then $25 a month for each 10 more").count()) === 1 && (await page.locator("text=then $5 a month per extra site").count()) === 3, "Pricing shows $5 per extra site on Standard to Professional, and $25 per 10 on Unlimited");
   check((await page.locator("text=requests (fair use)").count()) >= 5 && (await page.locator("text=$15").count()) === 0 && (await page.locator("text=/\\d+ requests a month/").count()) === 0, "Pricing shows unlimited AI requests (fair use) on every plan, with no packs or monthly caps");

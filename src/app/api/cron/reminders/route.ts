@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sendPlanEndingReminder, sendTrialReminder } from "@/lib/emails";
+import { endExtraSites } from "@/lib/extra-sites";
 import { getPlan } from "@/lib/plans";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { sendTransferEmail, transferLink } from "@/lib/transfers";
@@ -11,6 +12,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 //  - a reminder to the client 2 days before a website handover link expires
 //  - a monthly "time to check in" email to agencies for client sites they still help with
 //  - deletes free previews that nobody claimed within 30 days
+//  - cancels extra-sites billing once a one-time plan has ended
 export async function GET(request: Request) {
   if (request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -56,6 +58,18 @@ export async function GET(request: Request) {
       await db.from("profiles").update({ expiry_reminder_sent_at: now.toISOString() }).eq("id", p.id);
       ending++;
     }
+  }
+
+  // One-time plans that have ended: cancel their extra-sites subscription so nobody pays for sites they can't use.
+  let extrasEnded = 0;
+  const { data: expired } = await db
+    .from("profiles")
+    .select("id, extra_sites, extra_sites_subscription_id")
+    .not("extra_sites_subscription_id", "is", null)
+    .lte("plan_expires_at", now.toISOString());
+  for (const p of expired ?? []) {
+    await endExtraSites(db, p);
+    extrasEnded++;
   }
 
   let handover = 0;
@@ -119,5 +133,5 @@ export async function GET(request: Request) {
   // Unclaimed previews are deleted after 30 days.
   await db.from("previews").delete().is("claimed_site_id", null).lt("created_at", monthAgo);
 
-  return NextResponse.json({ trialReminders: trial, planEndingReminders: ending, handoverReminders: handover, checkinReminders: checkins });
+  return NextResponse.json({ trialReminders: trial, planEndingReminders: ending, handoverReminders: handover, checkinReminders: checkins, extraSitesEnded: extrasEnded });
 }

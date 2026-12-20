@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { autoRenewalWording, START_NOW_WORDING } from "@/lib/consent";
+import { switchSummaryFor } from "@/lib/extra-sites";
 import { getPlan } from "@/lib/plans";
 import { getStripe } from "@/lib/stripe";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -41,9 +42,11 @@ export async function POST(request: Request) {
   const admin = createServiceClient();
   const { data: profile } = await admin
     .from("profiles")
-    .select("stripe_customer_id")
+    .select("*")
     .eq("id", user.id)
     .single();
+  // Switching plans changes how extra sites are counted and priced. Save what the customer was shown.
+  const switching = profile ? await switchSummaryFor(profile, plan) : null;
 
   const proof = {
     user_id: user.id,
@@ -54,6 +57,7 @@ export async function POST(request: Request) {
   await admin.from("consents").insert([
     ...(needsRenewal ? [{ ...proof, kind: "auto_renewal", wording: autoRenewalWording(plan) }] : []),
     { ...proof, kind: "start_now", wording: START_NOW_WORDING },
+    ...(switching ? [{ ...proof, kind: "extra_sites_switch", wording: switching }] : []),
   ]);
 
   let customer = profile?.stripe_customer_id as string | undefined;
