@@ -138,7 +138,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
         <section className={`${card} lg:col-span-2`}>
           {site.pending_html && (
             <div id="refresh" className="mb-6 scroll-mt-24 rounded-xl border border-emerald/40 bg-emerald/5 p-4">
-              <h2 className="font-semibold text-white">{isRedesign ? "Your new quarterly design is ready" : "This month\u2019s refresh is ready"}</h2>
+              <h2 className="font-semibold text-white">{isRedesign ? "Your new quarterly design is ready" : "This month's refresh is ready"}</h2>
               <p className="mt-1 text-sm text-slate-300">
                 {isRedesign
                   ? `${profile.agent_name} gave your site a brand-new look, keeping your business details. Nothing changes on your live site until you publish it.`
