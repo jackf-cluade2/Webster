@@ -233,6 +233,7 @@ try {
   check((await page.locator("text=used all 350 AI agent requests").count()) === 1 && (await page.locator("text=50 more for $15").count()) === 1, "Unlimited's 350-request limit offers a $15 pack");
   await page.goto(`${APP}/dashboard/account#add-ons`);
   await shot("24-billing-addons");
+  check((await page.inputValue("input[name=quantity]")) === "0", "Extra sites start at the number already paid for (0), so nobody is charged by accident");
   check((await page.locator("text=Extra active sites").count()) === 1 && (await page.locator("text=includes 10 active sites").count()) === 1, "Billing shows the add-ons (AI packs, extra sites)");
   stripeUrl = null;
   await page.locator("#ai-pack input[name=start_now]").check();
@@ -354,6 +355,8 @@ try {
   await page.locator("[data-report]").scrollIntoViewIfNeeded();
   await shot("28-site-report");
   check((await page.locator("[data-report]:has-text('One thing to do next')").count()) === 1 && (await page.locator("[data-report]:has-text('up 33%')").count()) === 1, "Report shows in the app on the site page");
+  check((await page.locator("[data-report]:has-text('1 lead, 1 booking or sale')").count()) === 1, "Report counts read naturally (1 lead, 1 booking or sale)");
+  check(sql(`select note from site_versions where site_id='${siteId}' and note like 'You asked: Mention the free cookie%'`) !== "", "Change history records what the owner asked for");
   await page.fill("#next-refresh textarea[name=wishes]", "Feature the spring menu");
   await page.click("button:has-text('Approve next refresh')");
   await page.waitForURL(/saved=next-refresh/);

@@ -94,13 +94,13 @@ export async function restoreVersion(formData: FormData) {
   const db = createServiceClient();
   const { data: version } = await db
     .from("site_versions")
-    .select("html")
+    .select("html, created_at")
     .eq("id", String(formData.get("version_id")))
     .eq("site_id", site.id)
     .single();
   if (!version) back(site.id, "error=Version+not+found");
   await db.from("sites").update({ html: version!.html, status: "live", updated_at: new Date().toISOString() }).eq("id", site.id);
-  await db.from("site_versions").insert({ site_id: site.id, html: version!.html, reason: "edit" });
+  await db.from("site_versions").insert({ site_id: site.id, html: version!.html, reason: "edit", note: `Restored the version from ${new Date(version!.created_at).toLocaleDateString("en-US", { dateStyle: "medium" })}` });
   back(site.id, "saved=restored");
 }
 

@@ -15,8 +15,14 @@ export const START_NOW_WORDING =
   "Please start my plan right away. I understand that if I cancel within 14 days, I'll be refunded as described in the Refund Policy, which may deduct the days I've already used.";
 
 export function extraSitesWording(quantity: number) {
-  return `I agree that Webster will charge my card $5 per extra active site every month (${quantity} extra ${quantity === 1 ? "site" : "sites"}: $${5 * quantity} a month), on top of Webster Unlimited, until I remove them in Billing.`;
+  return `I agree that Webster will charge my card $5 per extra active site every month (${quantity} extra ${quantity === 1 ? "site" : "sites"}: $${5 * quantity} a month), on top of Webster Unlimited, starting today and until I remove them in Billing.`;
 }
 
 export const AI_PACK_WORDING =
   "I'm buying 50 extra AI agent requests for $15, paid once. They don't expire while I have a plan and are used after my monthly requests run out. Monthly refreshes never use them.";
+
+export const EXTRA_SITES_START_WORDING =
+  "Please add the extra sites right away. Billing for them starts today, and later changes are prorated.";
+
+export const AI_PACK_START_WORDING =
+  "Please add the requests to my account right away. An unused pack can be refunded as described in the Refund Policy; requests I've already used can't be.";

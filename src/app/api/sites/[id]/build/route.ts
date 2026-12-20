@@ -44,7 +44,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
     const html = stripChangesNote(raw);
     const now = new Date().toISOString();
     await db.from("sites").update({ html, status: "live", updated_at: now, last_refreshed_at: now }).eq("id", id);
-    await db.from("site_versions").insert({ site_id: id, html, reason: site.html ? "edit" : "build", note: changes.join(" | ") || (site.html ? "" : "First version of the site") });
+    await db.from("site_versions").insert({ site_id: id, html, reason: site.html ? "edit" : "build", note: site.html ? [notes && `You asked: ${notes.replace(/\s+/g, " ").slice(0, 120)}`, ...changes].filter(Boolean).join(" | ") : changes.join(" | ") || "First version of the site" });
   } catch (err) {
     await db.from("sites").update({ status: site.html ? "live" : "error" }).eq("id", id);
     console.error("Agent build failed", id, err);

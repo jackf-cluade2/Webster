@@ -60,6 +60,9 @@ export function pageLabel(path: string) {
   return path === "/" ? "Home page" : path;
 }
 
+/** "1 lead", "3 leads", "0 leads". */
+export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 /** Percent change, or null when there was nothing before. */
 export function change(now: number, before: number) {
   if (!before) return null;

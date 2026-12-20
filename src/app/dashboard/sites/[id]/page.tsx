@@ -8,7 +8,7 @@ import { publicSiteUrl } from "@/lib/domains";
 import { statusOf } from "@/lib/site-status";
 import { changesFromHtml } from "@/lib/agent";
 import { BRAND_FIELDS, readBrandKit } from "@/lib/brand";
-import { change, monthName, monthOf, pageLabel, siteStats } from "@/lib/reports";
+import { change, count, monthName, monthOf, pageLabel, siteStats } from "@/lib/reports";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { removeAccess } from "../../account/actions";
 import { HandoverOptions } from "@/components/HandoverOptions";
@@ -201,13 +201,13 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
                     )}
                   </div>
                   <p className="mt-2 text-sm text-slate-300">
-                    <strong className="text-white">{report.visits}</strong> visits
+                    {count(report.visits, "visit", "visits")}
                     {change(report.visits, report.visits_before) !== null && (
                       <span className={change(report.visits, report.visits_before)! >= 0 ? "text-emerald" : "text-red-300"}>
                         {" "}({change(report.visits, report.visits_before)! >= 0 ? "up" : "down"} {Math.abs(change(report.visits, report.visits_before)!)}%)
                       </span>
                     )}
-                    , <strong className="text-white">{report.leads}</strong> leads, <strong className="text-white">{report.bookings + report.orders}</strong> bookings and sales. Most viewed: {pageLabel(report.top_page)}.
+                    , {count(report.leads, "lead", "leads")}, {count(report.bookings + report.orders, "booking or sale", "bookings and sales")}. Most viewed: {pageLabel(report.top_page)}.
                   </p>
                   <p className="mt-3 text-sm font-medium text-white">What {profile.agent_name} changed</p>
                   {report.changes.length ? (

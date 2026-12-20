@@ -127,7 +127,7 @@ export async function GET(request: Request) {
       const rows = (reports ?? []).map((r) => ({ siteName: (r.sites as unknown as { name: string }).name, siteId: r.site_id as string, report: r as unknown as ReportRow }));
       if (!rows.length) continue;
       const brand = brandOf(a.person) ?? "Webster";
-      await sendEmail(a.person.email, `Client results for ${monthName(month)}: ${rows.length} sites`, rollupEmailHtml({ brand, month, rows }));
+      await sendEmail(a.person.email, `Client results for ${monthName(month)}: ${rows.length} ${rows.length === 1 ? "site" : "sites"}`, rollupEmailHtml({ brand, month, rows }));
       await db.from("profiles").update({ rollup_sent_month: month }).eq("id", id);
       rollups += 1;
     }

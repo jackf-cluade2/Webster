@@ -6,7 +6,7 @@ import { HandoverOptions } from "@/components/HandoverOptions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { hasActivePlan } from "@/lib/billing";
 import { AI_PACK, EXTRA_SITE_PRICE, REFRESH_NOTE, getPlan } from "@/lib/plans";
-import { AI_PACK_WORDING, START_NOW_WORDING } from "@/lib/consent";
+import { AI_PACK_START_WORDING, AI_PACK_WORDING, EXTRA_SITES_START_WORDING } from "@/lib/consent";
 import { sitesCountedFor } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
 import { handoverChecks, displayStatus, isExpired, transferLink, TRANSFER_DAYS } from "@/lib/transfers";
@@ -163,7 +163,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
                 <p className="font-semibold text-white">{AI_PACK.requests} more AI requests</p>
                 <p className="text-2xl font-bold text-emerald">${AI_PACK.price} <span className="text-sm font-normal text-slate-400">paid once</span></p>
                 <p className="mt-1 text-sm text-slate-400">Used after your monthly requests run out. Kept until you use them.</p>
-                <label className="mt-3 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="start_now" required className={tick} />{AI_PACK_WORDING} {START_NOW_WORDING}</label>
+                <label className="mt-3 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="start_now" required className={tick} />{AI_PACK_WORDING} {AI_PACK_START_WORDING}</label>
                 <button className={`${primaryBtn} mt-4`}>Buy {AI_PACK.requests} requests</button>
               </form>
               {plan.extraSites && (
@@ -177,10 +177,10 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
                   </p>
                   <label className="mt-3 block text-sm text-slate-300">
                     Extra sites
-                    <input type="number" name="quantity" min={0} max={500} defaultValue={Math.max(extraSites, 1)} className={`${input} mt-1 w-28`} />
+                    <input type="number" name="quantity" min={0} max={500} defaultValue={extraSites} className={`${input} mt-1 w-28`} />
                   </label>
                   <label className="mt-3 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="auto_renewal" className={tick} />I agree to be charged ${EXTRA_SITE_PRICE} per extra site every month until I remove them here. Setting 0 stops the charge.</label>
-                  <label className="mt-2 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="start_now" className={tick} />{START_NOW_WORDING}</label>
+                  <label className="mt-2 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="start_now" className={tick} />{EXTRA_SITES_START_WORDING}</label>
                   <button className={`${primaryBtn} mt-4`}>Update extra sites</button>
                 </form>
               )}

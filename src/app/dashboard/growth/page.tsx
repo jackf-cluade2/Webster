@@ -54,9 +54,9 @@ export default async function GrowthPage() {
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
         {[
-          ["Visits", total.visits, last.visits],
-          ["Leads", total.leads, last.leads],
-          ["Bookings and sales", total.sales, last.sales],
+          [total.visits === 1 ? "Visit" : "Visits", total.visits, last.visits],
+          [total.leads === 1 ? "Lead" : "Leads", total.leads, last.leads],
+          [total.sales === 1 ? "Booking or sale" : "Bookings and sales", total.sales, last.sales],
         ].map(([label, n, b]) => (
           <div key={label as string} className={card}>
             <p className="text-sm text-slate-400">{label}</p>

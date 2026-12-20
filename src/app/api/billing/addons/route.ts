@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { AI_PACK_WORDING, START_NOW_WORDING, extraSitesWording } from "@/lib/consent";
+import { AI_PACK_START_WORDING, AI_PACK_WORDING, EXTRA_SITES_START_WORDING, extraSitesWording } from "@/lib/consent";
 import { hasActivePlan } from "@/lib/billing";
 import { AI_PACK, getPlan } from "@/lib/plans";
 import { getStripe } from "@/lib/stripe";
@@ -59,7 +59,10 @@ export async function POST(request: Request) {
       await db.from("profiles").update({ extra_sites: 0, extra_sites_subscription_id: null }).eq("id", user.id);
       return done("sites-removed");
     }
-    await db.from("consents").insert({ ...proof, kind: "auto_renewal", wording });
+    await db.from("consents").insert([
+      { ...proof, kind: "auto_renewal", wording },
+      { ...proof, kind: "start_now", wording: EXTRA_SITES_START_WORDING },
+    ]);
     await stripe.subscriptions.update(sub.id, { items: [{ id: sub.items.data[0].id, quantity }], proration_behavior: "create_prorations" });
     await db.from("profiles").update({ extra_sites: quantity }).eq("id", user.id);
     return done("sites-updated");
@@ -68,7 +71,7 @@ export async function POST(request: Request) {
 
   await db.from("consents").insert([
     { ...proof, kind: kind === "ai_pack" ? "ai_pack" : "auto_renewal", wording },
-    { ...proof, kind: "start_now", wording: START_NOW_WORDING },
+    { ...proof, kind: "start_now", wording: kind === "ai_pack" ? AI_PACK_START_WORDING : EXTRA_SITES_START_WORDING },
   ]);
 
   let customer = profile.stripe_customer_id as string | null;

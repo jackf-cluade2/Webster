@@ -1,6 +1,6 @@
 import "server-only";
 import { escapeHtml } from "@/lib/email";
-import { change, monthName, pageLabel } from "@/lib/reports";
+import { change, count, monthName, pageLabel } from "@/lib/reports";
 
 export type ReportRow = {
   month: string;
@@ -36,8 +36,8 @@ export function reportEmailHtml(opts: { siteName: string; siteId: string; agentN
   return `<div style="font-family:system-ui,sans-serif;max-width:560px;color:#0f172a">
 <p style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#64748b">${escapeHtml(opts.brand)} · Monthly results</p>
 <h1 style="font-size:22px;margin:4px 0 16px">${escapeHtml(opts.siteName)}: ${monthName(r.month)}</h1>
-<table style="width:100%;border-spacing:8px"><tr>${stat("Visits", String(r.visits))}${stat("Leads", String(r.leads))}${stat("Bookings and sales", String(sales))}</tr></table>
-<p>Visits: <strong>${r.visits}</strong>${trend(r.visits, r.visits_before)}. Most viewed: <strong>${escapeHtml(pageLabel(r.top_page))}</strong>.</p>
+<table style="width:100%;border-spacing:8px"><tr>${stat(r.visits === 1 ? "Visit" : "Visits", String(r.visits))}${stat(r.leads === 1 ? "Lead" : "Leads", String(r.leads))}${stat(sales === 1 ? "Booking or sale" : "Bookings and sales", String(sales))}</tr></table>
+<p><strong>${count(r.visits, "visit", "visits")}</strong>${trend(r.visits, r.visits_before)}. Most viewed: <strong>${escapeHtml(pageLabel(r.top_page))}</strong>.</p>
 <h2 style="font-size:16px;margin-top:20px">What ${escapeHtml(opts.agentName)} changed</h2>${changes}
 <h2 style="font-size:16px;margin-top:20px">One thing to do next</h2><p>${escapeHtml(r.suggestion)}</p>
 <p style="margin-top:24px"><a href="${app()}/dashboard/sites/${opts.siteId}?report=${r.month}#next-refresh" style="display:inline-block;padding:12px 20px;border-radius:999px;background:#10B981;color:#04140d;font-weight:600;text-decoration:none">Approve next month's refresh</a></p>
@@ -57,7 +57,7 @@ export function rollupEmailHtml(opts: { brand: string; month: string; rows: { si
   return `<div style="font-family:system-ui,sans-serif;max-width:640px;color:#0f172a">
 <p style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#64748b">${escapeHtml(opts.brand)} · Client results</p>
 <h1 style="font-size:22px;margin:4px 0 16px">All client sites: ${monthName(opts.month)}</h1>
-<p>${opts.rows.length} sites brought in <strong>${total.visits}</strong> visits, <strong>${total.leads}</strong> leads and <strong>${total.sales}</strong> bookings and sales.</p>
+<p>${count(opts.rows.length, "site", "sites")} brought in <strong>${count(total.visits, "visit", "visits")}</strong>, <strong>${count(total.leads, "lead", "leads")}</strong> and <strong>${count(total.sales, "booking or sale", "bookings and sales")}</strong>.</p>
 <table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="color:#64748b;text-align:left"><th style="padding:6px 8px">Site</th><th style="padding:6px 8px;text-align:right">Visits</th><th style="padding:6px 8px;text-align:right">Leads</th><th style="padding:6px 8px;text-align:right">Bookings and sales</th></tr>${rows}</table>
 <p style="margin-top:20px">A good week to call each client, walk them through their report and ask what they want next. <a href="${app()}/dashboard/growth">Open your growth dashboard</a></p>
 </div>`;
