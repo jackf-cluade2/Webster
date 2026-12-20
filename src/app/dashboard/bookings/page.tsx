@@ -1,0 +1,216 @@
+import { connection } from "next/server";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { DashboardShell, Notice, card, ghostBtn, input, primaryBtn } from "@/components/DashboardShell";
+import { PlanGate, SitePicker } from "@/components/SitePicker";
+import { SubmitButton } from "@/components/SubmitButton";
+import { workableSites } from "@/lib/access";
+import { DAYS, DAY_LABELS, formatWhen, readSettings, type Day } from "@/lib/bookings";
+import { planHasStore } from "@/lib/store";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { toggleFeature } from "../store/actions";
+import { cancelBooking, saveBookingSettings } from "./actions";
+
+export const metadata = { title: "Bookings · Webster" };
+export const instant = false;
+
+const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : null);
+/** Bookings that started up to an hour ago still show, so a current appointment doesn't vanish. */
+function anHourAgo() {
+  return new Date(Date.now() - 3600_000).toISOString();
+}
+
+// Monday first, the way most people read a week.
+const WEEK: Day[] = [...DAYS.slice(1), DAYS[0]];
+
+function zones(current: string) {
+  let list: string[] = [];
+  try {
+    list = Intl.supportedValuesOf("timeZone");
+  } catch {
+    list = ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "Australia/Sydney"];
+  }
+  return list.includes(current) ? list : [current, ...list];
+}
+
+export default async function BookingsPage({ searchParams }: PageProps<"/dashboard/bookings">) {
+  await connection();
+  const sp = await searchParams;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login?next=/dashboard/bookings");
+
+  const sites = await workableSites(user.id);
+  const db = createServiceClient();
+  const siteId = sites.find((s) => s.id === str(sp.site))?.id ?? sites[0]?.id;
+  const site = siteId ? (await db.from("sites").select("*").eq("id", siteId).single()).data : null;
+
+  return (
+    <DashboardShell>
+      <h1 className="text-3xl font-bold text-white">Bookings</h1>
+      <p className="mt-2 max-w-2xl text-slate-400">
+        Let customers book appointments on your website. They pick a service and a free time, and you both get an email. Times you&apos;re closed or already booked never show.
+      </p>
+      <div className="mt-6"><Notice error={str(sp.error)} saved={str(sp.saved)} /></div>
+      {!site ? (
+        <p className={`${card} mt-6 text-slate-300`}>Create a site first, then come back to set up bookings. <Link href="/dashboard" className="text-emerald hover:underline">Go to My sites</Link></p>
+      ) : (
+        <BookingsForSite site={site} sites={sites} />
+      )}
+    </DashboardShell>
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows from the untyped Supabase client
+async function BookingsForSite({ site, sites }: { site: Record<string, any>; sites: { id: string; name: string }[] }) {
+  const allowed = await planHasStore(site as { owner_id: string; billed_to: string | null });
+  const settings = readSettings(site.booking_settings);
+  const { data: upcoming } = await createServiceClient()
+    .from("bookings")
+    .select("*")
+    .eq("site_id", site.id)
+    .eq("status", "confirmed")
+    .gte("starts_at", anHourAgo())
+    .order("starts_at")
+    .limit(100);
+  const rows = [...settings.services, { name: "", minutes: 60, price: "" }, { name: "", minutes: 60, price: "" }].slice(0, 12);
+
+  return (
+    <>
+      <SitePicker sites={sites} current={site.id} base="/dashboard/bookings" />
+      {!allowed ? (
+        <PlanGate what="Bookings and the online store" />
+      ) : (
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="min-w-0 space-y-6 lg:col-span-2">
+            <section className={card} id="upcoming">
+              <h2 className="text-xl font-semibold text-white">Upcoming bookings</h2>
+              {upcoming?.length ? (
+                <ul className="mt-4 space-y-3">
+                  {upcoming.map((b) => (
+                    <li key={b.id} className="rounded-xl border border-white/10 bg-obsidian/40 p-4" data-booking-row>
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <p className="font-medium text-white">{formatWhen(b.starts_at, settings.timezone)}</p>
+                          <p className="text-sm text-slate-300">{b.service} · {Math.round((Date.parse(b.ends_at) - Date.parse(b.starts_at)) / 60000)} min</p>
+                          <p className="mt-1 text-sm text-slate-400">
+                            {b.name} · <a href={`mailto:${b.email}`} className="text-emerald hover:underline">{b.email}</a>
+                            {b.phone && <> · <a href={`tel:${b.phone}`} className="text-emerald hover:underline">{b.phone}</a></>}
+                          </p>
+                          {b.note && <p className="mt-1 text-sm text-slate-400">&ldquo;{b.note}&rdquo;</p>}
+                        </div>
+                        <details className="text-sm">
+                          <summary className="cursor-pointer text-slate-400 hover:text-white">Cancel</summary>
+                          <form action={cancelBooking} className="mt-2 w-64 space-y-2">
+                            <input type="hidden" name="site_id" value={site.id} />
+                            <input type="hidden" name="booking_id" value={b.id} />
+                            <label className="flex items-center gap-2 text-slate-300"><input type="checkbox" name="tell" defaultChecked className="accent-emerald" /> Email {b.name.split(" ")[0]} about it</label>
+                            <input name="reason" placeholder="Reason (optional)" className={input} />
+                            <button className="rounded-full border border-red-400/40 px-4 py-1.5 text-red-200 hover:bg-red-400/10">Cancel booking</button>
+                          </form>
+                        </details>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-sm text-slate-400">No bookings yet. New ones show here, in your leads inbox and in your email.</p>
+              )}
+            </section>
+
+            <section className={card} id="settings">
+              <h2 className="text-xl font-semibold text-white">Services and hours</h2>
+              <form action={saveBookingSettings} className="mt-4 space-y-6">
+                <input type="hidden" name="site_id" value={site.id} />
+                <fieldset>
+                  <legend className="text-sm font-medium text-white">What people can book</legend>
+                  <p className="text-xs text-slate-500">Leave a name empty to remove that row.</p>
+                  <div className="mt-2 space-y-2">
+                    {rows.map((s, i) => (
+                      <div key={i} className="grid gap-2 sm:grid-cols-[1fr_7rem_7rem]">
+                        <input name="service_name" defaultValue={s.name} placeholder={i === 0 ? "Haircut" : "Another service"} aria-label="Service name" className={input} />
+                        <label className="sr-only" htmlFor={`m${i}`}>Minutes</label>
+                        <select id={`m${i}`} name="service_minutes" defaultValue={String(s.minutes)} className={input}>
+                          {[15, 20, 30, 45, 60, 75, 90, 120, 180, 240].concat([15, 20, 30, 45, 60, 75, 90, 120, 180, 240].includes(s.minutes) ? [] : [s.minutes]).map((m) => (
+                            <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} hr`}</option>
+                          ))}
+                        </select>
+                        <input name="service_price" defaultValue={s.price} placeholder="Price" aria-label="Price (optional)" className={input} />
+                      </div>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend className="text-sm font-medium text-white">Opening hours</legend>
+                  <div className="mt-2 space-y-2">
+                    {WEEK.map((d) => {
+                      const [from, to] = (settings.hours[d] || "09:00-17:00").split("-");
+                      return (
+                        <div key={d} className="flex flex-wrap items-center gap-3">
+                          <label className="flex w-32 items-center gap-2 text-sm text-slate-300">
+                            <input type="checkbox" name={`open_${d}`} defaultChecked={!!settings.hours[d]} className="accent-emerald" /> {DAY_LABELS[d]}
+                          </label>
+                          <input type="time" name={`from_${d}`} defaultValue={from} aria-label={`${DAY_LABELS[d]} opens`} className={`${input} !mt-0 !w-36`} />
+                          <span className="text-slate-500">to</span>
+                          <input type="time" name={`to_${d}`} defaultValue={to} aria-label={`${DAY_LABELS[d]} closes`} className={`${input} !mt-0 !w-36`} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <label className="block text-sm text-slate-300">Time zone
+                    <select name="timezone" defaultValue={settings.timezone} className={input}>
+                      {zones(settings.timezone).map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}
+                    </select>
+                  </label>
+                  <label className="block text-sm text-slate-300">Notice needed
+                    <select name="notice_hours" defaultValue={String(settings.notice_hours)} className={input}>
+                      {[0, 1, 2, 4, 12, 24, 48].map((h) => <option key={h} value={h}>{h === 0 ? "None" : h < 24 ? `${h} hour${h > 1 ? "s" : ""}` : `${h / 24} day${h > 24 ? "s" : ""}`}</option>)}
+                    </select>
+                  </label>
+                  <label className="block text-sm text-slate-300">Book up to
+                    <select name="days_ahead" defaultValue={String(settings.days_ahead)} className={input}>
+                      {[7, 14, 30, 60, 90, 180].map((d) => <option key={d} value={d}>{d} days ahead</option>)}
+                    </select>
+                  </label>
+                </div>
+                <SubmitButton pendingText="Saving…" className={primaryBtn}>Save services and hours</SubmitButton>
+              </form>
+            </section>
+          </div>
+
+          <div className="space-y-6">
+            <section className={card}>
+              <h2 className="font-semibold text-white">Show bookings on your site</h2>
+              <p className="mt-2 text-sm text-slate-300">
+                {site.bookings_enabled
+                  ? "Bookings are on. Your site has a Book page where customers pick a time."
+                  : "Turn it on and your agent adds a Book page the next time you update the site."}
+              </p>
+              <form action={toggleFeature} className="mt-3">
+                <input type="hidden" name="site_id" value={site.id} />
+                <input type="hidden" name="feature" value="bookings" />
+                <input type="hidden" name="on" value={site.bookings_enabled ? "0" : "1"} />
+                <SubmitButton pendingText="Saving…" className={site.bookings_enabled ? ghostBtn : primaryBtn}>{site.bookings_enabled ? "Turn bookings off" : "Turn bookings on"}</SubmitButton>
+              </form>
+              {site.bookings_enabled && !(site.html ?? "").includes("data-webster-booking") && (
+                <Link href={`/dashboard/sites/${site.id}`} className="mt-3 block text-sm text-emerald hover:underline">Update the site to add the Book page →</Link>
+              )}
+            </section>
+            <section className={card}>
+              <h2 className="font-semibold text-white">How it works</h2>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-300">
+                <li>Customers only see times inside your hours that nobody has booked.</li>
+                <li>You and the customer get an email right away.</li>
+                <li>Cancel here and Webster can email them for you.</li>
+              </ul>
+            </section>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

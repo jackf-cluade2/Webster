@@ -1,0 +1,508 @@
+import { connection } from "next/server";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { DashboardShell, Notice, card, ghostBtn, input, primaryBtn } from "@/components/DashboardShell";
+import { canBuild } from "@/lib/access";
+import { hasActivePlan } from "@/lib/billing";
+import { publicSiteUrl } from "@/lib/domains";
+import { statusOf } from "@/lib/site-status";
+import { changesFromHtml } from "@/lib/agent";
+import { BRAND_FIELDS, readBrandKit } from "@/lib/brand";
+import { change, count, monthName, monthOf, pageLabel, siteStats } from "@/lib/reports";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { removeAccess } from "../../account/actions";
+import { HandoverOptions } from "@/components/HandoverOptions";
+import { PhotoUploader } from "@/components/PhotoUploader";
+import { PAGE_OPTIONS, homeHtml, pageAt, pagePaths } from "@/lib/pages";
+import { loadMedia } from "@/lib/media";
+import { nextRedesignAt, planHasRedesign } from "@/lib/redesign";
+import { planHasStore } from "@/lib/store";
+import { SubmitButton } from "@/components/SubmitButton";
+import {
+  cancelTransfer,
+  deleteSite,
+  discardRefresh,
+  publishRefresh,
+  removeCustomDomain,
+  restoreVersion,
+  approveNextRefresh,
+  deleteMedia,
+  saveBrandKit,
+  saveMediaLabel,
+  savePages,
+  setCustomDomain,
+  startTransfer,
+} from "../../actions";
+
+const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : null);
+
+// Reads the signed-in session or URL on every request, so this page renders on the server each time.
+export const instant = false;
+
+export default async function SitePage({ params, searchParams }: PageProps<"/dashboard/sites/[id]">) {
+  await connection(); // per-request page: wait for the request before reading session data
+  const { id } = await params;
+  const sp = await searchParams;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const [{ data: site }, { data: profile }, { data: versions }, { data: transfer }] = await Promise.all([
+    supabase.from("sites").select("*").eq("id", id).single(),
+    supabase.from("profiles").select("*").eq("id", user.id).single(),
+    supabase.from("site_versions").select("id, reason, note, created_at").eq("site_id", id).order("created_at", { ascending: false }).limit(10),
+    supabase.from("site_transfers").select("to_email, created_at").eq("site_id", id).eq("status", "pending").maybeSingle(),
+  ]);
+  if (!site || !profile) notFound();
+
+  const isOwner = site.owner_id === user.id;
+  const db = createServiceClient();
+  const [{ data: helpers }, { data: people }] = await Promise.all([
+    db.from("site_collaborators").select("user_id, last_checkin_at, profiles!site_collaborators_user_id_fkey(email)").eq("site_id", id),
+    db.from("profiles").select("id, email").in("id", [site.owner_id, site.billed_to].filter(Boolean)),
+  ]);
+  const wanted = str(sp.report);
+  const [{ data: reports }, statsNow, { count: newLeads }] = await Promise.all([
+    db.from("site_reports").select("*").eq("site_id", id).order("month", { ascending: false }).limit(12),
+    siteStats([id], monthOf()),
+    db.from("leads").select("id", { count: "exact", head: true }).eq("site_id", id).eq("status", "new"),
+  ]);
+  const report = reports?.find((r) => r.month === wanted) ?? reports?.[0] ?? null;
+  const live = statsNow.get(id)!;
+  const kit = readBrandKit(site.brand_kit);
+  const pendingChanges = site.pending_html ? changesFromHtml(site.pending_html) : [];
+  const emailOf = (uid: string | null) => people?.find((p) => p.id === uid)?.email ?? "someone";
+  const active = await canBuild(site, profile);
+  const canPay = hasActivePlan(profile);
+  const url = publicSiteUrl(site.slug, site.custom_domain);
+  const link = str(sp.link);
+  const [media, hasRedesign, hasStore] = await Promise.all([loadMedia(id), planHasRedesign(site), planHasStore(site)]);
+  const photos = media.filter((m) => m.kind === "photo");
+  const logo = media.find((m) => m.kind === "logo" && m.url === kit.logo_url) ?? null;
+  const redesignAt = nextRedesignAt(site);
+  const redesignReady = hasRedesign && redesignAt <= new Date();
+  const isRedesign = site.pending_kind === "redesign";
+  // Which page of the site the previews show.
+  const paths = pagePaths(site.html);
+  const pendingPaths = pagePaths(site.pending_html);
+  const view = str(sp.page) ?? "/";
+  const pageName = (p: string) => (p === "/" ? "Home" : PAGE_OPTIONS.find((o) => o.path === p)?.label ?? p.slice(1));
+  const tabs = (list: string[], hash: string) =>
+    list.length > 1 && (
+      <nav aria-label="Pages" className="mb-2 flex flex-wrap gap-1.5">
+        {list.map((p) => (
+          <Link
+            key={p}
+            href={`/dashboard/sites/${site.id}?page=${encodeURIComponent(p)}${hash}`}
+            scroll={false}
+            aria-current={p === view ? "page" : undefined}
+            className={`rounded-full px-3 py-1 text-xs ${p === view ? "bg-emerald text-obsidian" : "bg-white/5 text-slate-300 hover:bg-white/10"}`}
+          >
+            {pageName(p)}
+          </Link>
+        ))}
+      </nav>
+    );
+  const shown = (bundle: string | null) => (view === "/" ? homeHtml(bundle) : (pageAt(bundle, view) ?? homeHtml(bundle)));
+
+  return (
+    <DashboardShell>
+      <Link href="/dashboard" className="text-sm text-slate-400 hover:text-white">← All sites</Link>
+      <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-white">{site.name}</h1>
+          {site.html && (
+            <a href={url} target="_blank" rel="noreferrer" className="text-sm text-emerald hover:underline">{url}</a>
+          )}
+        </div>
+        <span className={`rounded-full px-3 py-1 text-sm ${statusOf(site.status).className}`}>{statusOf(site.status).label}</span>
+      </div>
+
+      <div className="mt-6">
+        <Notice error={str(sp.error)} saved={str(sp.saved)} />
+        {!isOwner && (
+          <p className="mb-6 rounded-lg border border-white/10 bg-white/5 p-3 text-sm text-slate-300">
+            You&apos;re helping with this client site. It&apos;s owned by {emailOf(site.owner_id)}. You can update it and publish refreshes; the owner controls the domain and who has access.
+          </p>
+        )}
+        {link && (
+          <p className="mb-6 rounded-lg bg-white/5 p-3 text-sm text-slate-300">
+            Copy this link and send it to your client. They&apos;ll use it to accept the site: <code className="break-all text-emerald">{link}</code>
+          </p>
+        )}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <section className={`${card} lg:col-span-2`}>
+          {site.pending_html && (
+            <div id="refresh" className="mb-6 scroll-mt-24 rounded-xl border border-emerald/40 bg-emerald/5 p-4">
+              <h2 className="font-semibold text-white">{isRedesign ? "Your new quarterly design is ready" : "This month's refresh is ready"}</h2>
+              <p className="mt-1 text-sm text-slate-300">
+                {isRedesign
+                  ? `${profile.agent_name} gave your site a brand-new look, keeping your business details. Nothing changes on your live site until you publish it.`
+                  : `${profile.agent_name} prepared a fresh version. Nothing changes on your live site until you publish it.`}
+              </p>
+              {pendingChanges.length > 0 && (
+                <ul className="mt-2 list-inside list-disc text-sm text-slate-300">
+                  {pendingChanges.map((c) => <li key={c}>{c}</li>)}
+                </ul>
+              )}
+              <div className="mt-3">{tabs(pendingPaths, "#refresh")}</div>
+              <div className="overflow-hidden rounded-lg border border-white/10 bg-white">
+                <iframe title={isRedesign ? "New design preview" : "Refresh preview"} srcDoc={shown(site.pending_html)} sandbox="allow-scripts" className="h-[420px] w-full" />
+              </div>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <form action={publishRefresh}>
+                  <input type="hidden" name="site_id" value={site.id} />
+                  <SubmitButton pendingText="Publishing…" className={primaryBtn}>{isRedesign ? "Publish new design" : "Publish refresh"}</SubmitButton>
+                </form>
+                <form action={discardRefresh}>
+                  <input type="hidden" name="site_id" value={site.id} />
+                  <SubmitButton pendingText="Discarding…" className={ghostBtn}>Keep my current site</SubmitButton>
+                </form>
+              </div>
+            </div>
+          )}
+          <h2 className="flex flex-wrap items-center gap-2 text-xl font-semibold text-white">
+            {site.html ? `Ask ${profile.agent_name} for changes` : `Build with ${profile.agent_name}`}
+            <span className="rounded-full bg-emerald/15 px-2 py-0.5 text-xs font-medium text-emerald">AI agent</span>
+          </h2>
+          {!site.html && (
+            <p className="mt-1 text-sm text-slate-400">Your agent will design the pages and write the wording from your description.</p>
+          )}
+          <form action={`/api/sites/${site.id}/build`} method="post" className="mt-4 space-y-3">
+            {site.html && (
+              <textarea name="notes" rows={3} className={input}
+                placeholder={`Tell ${profile.agent_name} what to change: new menu items, a holiday sale, a different color…`} />
+            )}
+            <SubmitButton
+              className={primaryBtn}
+              disabled={!active}
+              pendingText={`${profile.agent_name} is working on it… (about 1–2 minutes)`}
+            >
+              {site.html ? "Update my site" : "Build my site"}
+            </SubmitButton>
+            <p className="text-xs text-slate-500">
+              {active ? "Keep this tab open while your agent works." : "Pick a plan to build and update sites."}
+            </p>
+          </form>
+
+          {site.html && hasRedesign && !site.pending_html && (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-obsidian/40 p-4">
+              <div>
+                <p className="font-medium text-white">Quarterly redesign</p>
+                <p className="text-sm text-slate-400">
+                  {redesignReady
+                    ? "A brand-new design is ready to make whenever you are. You'll review it before anything goes live."
+                    : `Your next new design is ready on ${redesignAt.toLocaleDateString("en-US", { dateStyle: "long" })}. We'll make it and email you.`}
+                </p>
+              </div>
+              {redesignReady && (
+                <form action={`/api/sites/${site.id}/build`} method="post">
+                  <input type="hidden" name="mode" value="redesign" />
+                  <SubmitButton className={ghostBtn} disabled={!active} pendingText="Designing… (about 2–3 minutes)">Get my new design</SubmitButton>
+                </form>
+              )}
+            </div>
+          )}
+
+          {site.html && (
+            <p className="mt-6 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-amber-200">
+              Your agent writes this content with AI. Before you share the site, check that names, prices, hours and contact details are correct, and fill in anything shown in [brackets].
+            </p>
+          )}
+          <div id="preview" className="mt-4 scroll-mt-24">{site.html && tabs(paths, "#preview")}</div>
+          <div className="overflow-hidden rounded-xl border border-white/10 bg-white">
+            {site.html ? (
+              // sandbox without allow-same-origin: the preview can't touch Webster's cookies.
+              <iframe title="Site preview" srcDoc={shown(site.html)} sandbox="allow-scripts" className="h-[640px] w-full" />
+            ) : (
+              <div className="flex h-64 items-center justify-center bg-obsidian text-slate-500">No preview yet</div>
+            )}
+          </div>
+
+          {site.html && (
+            <div id="results" className="mt-8 scroll-mt-24 border-t border-white/10 pt-6">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <h2 className="text-xl font-semibold text-white">Results</h2>
+                <Link href={`/dashboard/leads?site=${site.id}`} className="text-sm text-emerald hover:underline">
+                  Leads inbox{newLeads ? ` (${newLeads} new)` : ""}
+                </Link>
+              </div>
+              <p className="mt-1 text-sm text-slate-400">So far in {monthName(monthOf())}</p>
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  ["Visits", live.visits],
+                  ["Leads", live.leads],
+                  ["Bookings", live.bookings],
+                  ["Sales", live.orders],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-xl border border-white/10 bg-obsidian/50 p-3 text-center">
+                    <p className="text-2xl font-bold text-white">{value}</p>
+                    <p className="text-xs text-slate-400">{label}</p>
+                  </div>
+                ))}
+              </div>
+              {report ? (
+                <div className="mt-5 rounded-xl border border-white/10 bg-obsidian/40 p-4" data-report>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-semibold text-white">Monthly report: {monthName(report.month)}</h3>
+                    {reports && reports.length > 1 && (
+                      <div className="flex flex-wrap gap-1 text-xs">
+                        {reports.slice(0, 6).map((r) => (
+                          <Link key={r.month} href={`/dashboard/sites/${site.id}?report=${r.month}#results`} className={`rounded-full px-2 py-0.5 ${r.month === report.month ? "bg-emerald/15 text-emerald" : "text-slate-400 hover:text-white"}`}>
+                            {monthName(r.month).split(" ")[0].slice(0, 3)}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <p className="mt-2 text-sm text-slate-300">
+                    {count(report.visits, "visit", "visits")}
+                    {change(report.visits, report.visits_before) !== null && (
+                      <span className={change(report.visits, report.visits_before)! >= 0 ? "text-emerald" : "text-red-300"}>
+                        {" "}({change(report.visits, report.visits_before)! >= 0 ? "up" : "down"} {Math.abs(change(report.visits, report.visits_before)!)}%)
+                      </span>
+                    )}
+                    , {count(report.leads, "lead", "leads")}, {count(report.bookings + report.orders, "booking or sale", "bookings and sales")}. Most viewed: {pageLabel(report.top_page)}.
+                  </p>
+                  <p className="mt-3 text-sm font-medium text-white">What {profile.agent_name} changed</p>
+                  {report.changes.length ? (
+                    <ul className="mt-1 list-inside list-disc text-sm text-slate-300">{report.changes.map((c: string) => <li key={c}>{c}</li>)}</ul>
+                  ) : (
+                    <p className="text-sm text-slate-400">No changes published that month.</p>
+                  )}
+                  <p className="mt-3 text-sm font-medium text-white">One thing to do next</p>
+                  <p className="text-sm text-slate-300">{report.suggestion}</p>
+                </div>
+              ) : (
+                <p className="mt-4 text-sm text-slate-400">Your first monthly report arrives by email at the start of next month.</p>
+              )}
+
+              <form id="next-refresh" action={approveNextRefresh} className="mt-5 scroll-mt-24 rounded-xl border border-emerald/30 bg-emerald/5 p-4">
+                <input type="hidden" name="site_id" value={site.id} />
+                <h3 className="font-semibold text-white">Next month&apos;s refresh</h3>
+                {site.refresh_approved_at ? (
+                  <p className="mt-1 text-sm text-emerald">Approved on {new Date(site.refresh_approved_at).toLocaleDateString("en-US", { dateStyle: "medium" })}. You can still change your wishes.</p>
+                ) : (
+                  <p className="mt-1 text-sm text-slate-300">Tell {profile.agent_name} anything you want in it, then approve. You&apos;ll still see it before it goes live.</p>
+                )}
+                <textarea name="wishes" rows={2} defaultValue={site.refresh_notes} className={`${input} mt-3`} placeholder="For example: feature the spring menu, add a gift card section" />
+                <SubmitButton pendingText="Saving…" className={`${primaryBtn} mt-3`}>Approve next refresh</SubmitButton>
+              </form>
+            </div>
+          )}
+        </section>
+
+        <div className="space-y-6">
+          <section className={card}>
+            <h2 className="font-semibold text-white">People and billing</h2>
+            <p className="mt-2 text-sm text-slate-300">
+              Paid for by {site.billed_to ? emailOf(site.billed_to) : isOwner ? "you (your plan)" : emailOf(site.owner_id)}
+            </p>
+            {helpers?.length ? (
+              <ul className="mt-3 space-y-2 text-sm">
+                {helpers.map((h) => (
+                  <li key={h.user_id} className="flex items-center justify-between gap-2 text-slate-300">
+                    <span className="truncate">{(h.profiles as unknown as { email: string } | null)?.email} can help with updates</span>
+                    {isOwner && (
+                      <form action={removeAccess}>
+                        <input type="hidden" name="site_id" value={site.id} />
+                        <input type="hidden" name="user_id" value={h.user_id} />
+                        <button className="text-xs text-slate-400 hover:text-red-300">Remove</button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-slate-500">Only you can work on this site.</p>
+            )}
+          </section>
+
+          {isOwner && (
+            <>
+          <section className={card}>
+            <h2 className="font-semibold text-white">Custom domain</h2>
+            {site.custom_domain ? (
+              <>
+                <p className="mt-2 text-sm text-slate-300">{site.custom_domain}</p>
+                <p className="mt-2 text-xs text-slate-500">
+                  At your domain provider, add an A record for @ pointing to 76.76.21.21, or a CNAME for www pointing to cname.vercel-dns.com.
+                </p>
+                <form action={removeCustomDomain} className="mt-3">
+                  <input type="hidden" name="site_id" value={site.id} />
+                  <button className={ghostBtn}>Remove</button>
+                </form>
+              </>
+            ) : (
+              <form action={setCustomDomain} className="mt-3 space-y-3">
+                <input type="hidden" name="site_id" value={site.id} />
+                <input name="domain" placeholder="mybusiness.com" className={input} />
+                <SubmitButton pendingText="Connecting…" className={primaryBtn}>Connect domain</SubmitButton>
+                <p className="text-xs text-slate-500">Advanced plan and up.</p>
+              </form>
+            )}
+          </section>
+
+          <section className={card}>
+            <h2 className="font-semibold text-white">Hand over to a client</h2>
+            <p className="mt-1 text-sm text-slate-400">
+              Built this for a client? Send it to them for free. They get an email, accept, and the site moves to their own account.
+            </p>
+            {transfer ? (
+              <>
+                <p className="mt-3 text-sm text-slate-300">Waiting for {transfer.to_email} to accept.</p>
+                <form action={cancelTransfer} className="mt-3">
+                  <input type="hidden" name="site_id" value={site.id} />
+                  <button className={ghostBtn}>Cancel transfer</button>
+                </form>
+              </>
+            ) : (
+              <form action={startTransfer} className="mt-3 space-y-3">
+                <input type="hidden" name="site_id" value={site.id} />
+                <input name="email" type="email" required placeholder="client@business.com" className={input} />
+                <textarea name="message" rows={2} maxLength={1000} placeholder="Personal note (optional)" className={input} />
+                <HandoverOptions canPay={canPay} />
+                <SubmitButton pendingText="Sending…" className={primaryBtn}>Send handover</SubmitButton>
+                <Link href="/dashboard/account#ownership" className="block text-xs text-slate-400 hover:text-white">
+                  Handing over several sites? Use Website ownership →
+                </Link>
+              </form>
+            )}
+          </section>
+
+            </>
+          )}
+
+          <section id="pages" className={`${card} scroll-mt-24`}>
+            <h2 className="font-semibold text-white">Pages</h2>
+            <p className="mt-1 text-sm text-slate-400">Your home page is always there. Pick any others you want, then update the site.</p>
+            <form action={savePages} className="mt-3 space-y-2">
+              <input type="hidden" name="site_id" value={site.id} />
+              {PAGE_OPTIONS.filter((p) => p.id !== "shop" && p.id !== "book").map((p) => (
+                <label key={p.id} className="flex items-start gap-2 text-sm text-slate-300">
+                  <input type="checkbox" name="pages" value={p.id} defaultChecked={(site.pages ?? []).includes(p.id)} className="mt-1 accent-emerald" />
+                  <span><span className="text-white">{p.label}</span> <span className="text-slate-500">· {p.hint}</span></span>
+                </label>
+              ))}
+              <SubmitButton pendingText="Saving…" className={ghostBtn}>Save pages</SubmitButton>
+            </form>
+            <div className="mt-4 space-y-1 border-t border-white/10 pt-3 text-sm">
+              <Link href={`/dashboard/store?site=${site.id}`} className="flex justify-between text-slate-300 hover:text-white">
+                <span>Shop page</span>
+                <span className={site.store_enabled ? "text-emerald" : "text-slate-500"}>{site.store_enabled ? "On" : hasStore ? "Off · set up" : "Professional and up"}</span>
+              </Link>
+              <Link href={`/dashboard/bookings?site=${site.id}`} className="flex justify-between text-slate-300 hover:text-white">
+                <span>Book page</span>
+                <span className={site.bookings_enabled ? "text-emerald" : "text-slate-500"}>{site.bookings_enabled ? "On" : hasStore ? "Off · set up" : "Professional and up"}</span>
+              </Link>
+            </div>
+          </section>
+
+          <section id="photos" className={`${card} scroll-mt-24`}>
+            <h2 className="font-semibold text-white">Photos and logo</h2>
+            <p className="mt-1 text-sm text-slate-400">Add your own pictures. Say what each one shows and {profile.agent_name} puts it in the right place.</p>
+            <div className="mt-3">
+              <p className="mb-2 text-sm font-medium text-white">Logo</p>
+              {logo || kit.logo_url ? (
+                <div className="mb-2 flex items-center gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- owner's uploaded logo */}
+                  <img src={kit.logo_url} alt="Your logo" className="h-12 max-w-[8rem] rounded bg-white/90 object-contain p-1" />
+                  {logo && (
+                    <form action={deleteMedia}>
+                      <input type="hidden" name="site_id" value={site.id} />
+                      <input type="hidden" name="media_id" value={logo.id} />
+                      <button className="text-xs text-slate-400 hover:text-red-300">Remove</button>
+                    </form>
+                  )}
+                </div>
+              ) : null}
+              <PhotoUploader siteId={site.id} kind="logo" label={kit.logo_url ? "Replace logo" : "Upload your logo"} />
+            </div>
+            <div className="mt-4">
+              <p className="mb-2 text-sm font-medium text-white">Photos <span className="font-normal text-slate-500">({photos.length})</span></p>
+              <PhotoUploader siteId={site.id} label="Add photos" />
+              {photos.length > 0 && (
+                <ul className="mt-3 space-y-3">
+                  {photos.map((m) => (
+                    <li key={m.id} className="flex gap-3" data-photo-row>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- owner's uploaded photo */}
+                      <img src={m.url} alt={m.label || "Uploaded photo"} className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+                      <div className="min-w-0 flex-1">
+                        <form action={saveMediaLabel} className="flex gap-2">
+                          <input type="hidden" name="site_id" value={site.id} />
+                          <input type="hidden" name="media_id" value={m.id} />
+                          <input name="label" defaultValue={m.label} placeholder="What's in it? e.g. our shop front" aria-label="What the photo shows" className={`${input} !mt-0 text-sm`} />
+                          <button className="shrink-0 text-xs text-emerald hover:underline">Save</button>
+                        </form>
+                        <form action={deleteMedia} className="mt-1">
+                          <input type="hidden" name="site_id" value={site.id} />
+                          <input type="hidden" name="media_id" value={m.id} />
+                          <button className="text-xs text-slate-400 hover:text-red-300">Remove</button>
+                        </form>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+
+          <section id="brand-kit" className={`${card} scroll-mt-24`}>
+            <h2 className="font-semibold text-white">Brand kit</h2>
+            <p className="mt-1 text-sm text-slate-400">{profile.agent_name} follows this on every build, refresh and request for this site.</p>
+            <form action={saveBrandKit} className="mt-3 space-y-3">
+              <input type="hidden" name="site_id" value={site.id} />
+              {BRAND_FIELDS.map((f) => (
+                <label key={f.key} className="block text-sm text-slate-300">
+                  {f.label}
+                  {f.long ? (
+                    <textarea name={f.key} rows={2} defaultValue={kit[f.key] ?? ""} placeholder={f.hint} className={`${input} mt-1`} />
+                  ) : (
+                    <input name={f.key} defaultValue={kit[f.key] ?? ""} placeholder={f.hint} className={`${input} mt-1`} />
+                  )}
+                </label>
+              ))}
+              <SubmitButton pendingText="Saving…" className={ghostBtn}>Save brand kit</SubmitButton>
+            </form>
+          </section>
+
+          <section className={card}>
+            <h2 className="font-semibold text-white">History</h2>
+            <ul className="mt-3 space-y-2 text-sm">
+              {versions?.map((v, i) => (
+                <li key={v.id} className="flex items-center justify-between gap-2 text-slate-300">
+                  <span>
+                    {new Date(v.created_at).toLocaleDateString("en-US", { dateStyle: "medium" })} · {{ build: "First build", refresh: "Monthly refresh", redesign: "Quarterly redesign", edit: "Your changes" }[v.reason as string] ?? v.reason}
+                    {v.note && <span className="block text-xs text-slate-500">{v.note.split(" | ").slice(0, 3).join(", ")}</span>}
+                    {i === 0 && <span className="text-emerald"> (current)</span>}
+                  </span>
+                  {i > 0 && (
+                    <form action={restoreVersion}>
+                      <input type="hidden" name="site_id" value={site.id} />
+                      <input type="hidden" name="version_id" value={v.id} />
+                      <button className="text-emerald hover:underline">Restore</button>
+                    </form>
+                  )}
+                </li>
+              ))}
+              {!versions?.length && <li className="text-slate-500">Nothing yet.</li>}
+            </ul>
+          </section>
+
+          {isOwner && <details className="text-sm">
+            <summary className="cursor-pointer text-red-400 hover:underline">Delete this site</summary>
+            <form action={deleteSite} className="mt-3 rounded-lg border border-red-500/20 bg-red-500/5 p-4">
+              <input type="hidden" name="site_id" value={site.id} />
+              <p className="text-slate-300">This removes the site, its history and its domain. It can&apos;t be undone.</p>
+              <button className="mt-3 rounded-full bg-red-500/80 px-4 py-1.5 text-white hover:bg-red-500">Yes, delete it</button>
+            </form>
+          </details>}
+        </div>
+      </div>
+    </DashboardShell>
+  );
+}
