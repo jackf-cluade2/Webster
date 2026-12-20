@@ -14,6 +14,7 @@ http.createServer((req, res) => {
       res.writeHead(200, { "content-type": "application/json" });
       return res.end(JSON.stringify({
         id: "resp_mock", object: "response", created_at: 0, model: j.model, status: "completed",
+        usage: { input_tokens: 120, output_tokens: 300, total_tokens: 420 },
         output: [{ type: "message", id: "msg_gpt", role: "assistant", status: "completed", content: [{ type: "output_text", text: "[skills: ads]\n## Ad 1\n2. GPT draft idea", annotations: [] }] }],
       }));
     }
@@ -32,6 +33,13 @@ http.createServer((req, res) => {
         res.end();
       };
       const system = typeof j.system === "string" ? j.system : "";
+      if (system.includes("one specific, practical suggestion") || system.includes('"do this next" tip')) {
+        const kind = system.includes("do this next") ? "tip" : "report";
+        log("ADVICE kind=" + kind, "effort=" + j.output_config?.effort, "facts=" + JSON.stringify(j.messages[0].content.slice(0, 200)));
+        return sse(kind === "tip"
+          ? "Rosa's Bakery got most of its visits on the menu this month: add a \"Pre-order for the weekend\" button there and mention it on Instagram on Thursday."
+          : "Your menu section is the most viewed part of the site, so put your best seller and a pre-order button at the top of it.");
+      }
       if (system.includes("Two drafts of it were written independently")) {
         const last = j.messages[j.messages.length - 1].content;
         log("MERGE effort=" + j.output_config?.effort, "hasA=" + last.includes("<draft_a>"), "hasB=" + last.includes("GPT draft idea"));
@@ -48,8 +56,10 @@ http.createServer((req, res) => {
       const name = (prompt.match(/Business name: (.*)/) || [])[1] || "Site";
       const refresh = prompt.includes("monthly refresh") || prompt.includes("<current_site>");
       if (prompt.includes("<current_website_text>")) log("PREVIEW facts=" + JSON.stringify((prompt.match(/<current_website_text>\n([\s\S]{0,600})/) || [])[1]));
+      if (prompt.includes("Brand kit")) log("BRAND " + JSON.stringify((prompt.match(/Brand kit[^\n]*\n([\s\S]{0,200})/) || [])[1]));
       log("CLAUDE", req.url, "model=" + j.model, "fallbacks=" + JSON.stringify(j.fallbacks), "effort=" + j.output_config?.effort, refresh ? "refresh" : "build", name);
-      const html = sampleSite(name, { refresh, version: calls });
+      let html = sampleSite(name, { refresh, version: calls });
+      if (refresh) html = html.replace("<!DOCTYPE html>", "<!DOCTYPE html>\n<!-- changes: New seasonal menu section | Bigger pre-order button | Clearer opening hours -->");
       res.writeHead(200, { "content-type": "text/event-stream", "request-id": "req_mock" });
       const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
       ev("message_start", { message: { id: "msg_mock" + calls, type: "message", role: "assistant", model: j.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 100, output_tokens: 0 } } });
@@ -66,7 +76,7 @@ http.createServer((req, res) => {
     }
     if (req.url === "/emails") {
       const j = JSON.parse(body);
-      log("EMAIL to=" + j.to, "subject=" + JSON.stringify(j.subject), "html=" + JSON.stringify(j.html).slice(0, 400));
+      log("EMAIL to=" + j.to, "from=" + JSON.stringify(j.from), "subject=" + JSON.stringify(j.subject), "html=" + JSON.stringify(j.html).slice(0, 4000));
       res.writeHead(200, { "content-type": "application/json" });
       return res.end(JSON.stringify({ id: "email_mock" }));
     }

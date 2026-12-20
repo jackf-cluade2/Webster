@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { refreshSite } from "@/lib/agent";
+import { withMeter } from "@/lib/ai-meter";
+import { siteBrief } from "@/lib/brand";
 import { hasActivePlan } from "@/lib/billing";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -34,13 +36,12 @@ export async function GET(request: Request) {
   const due = (sites ?? []).filter((s) => (s.payer ? hasActivePlan(s.payer) : hasActivePlan(s.owner))).slice(0, BATCH);
   for (const site of due) {
     try {
-      const html = await refreshSite(
-        site.owner.agent_name,
-        { businessName: site.name, industry: site.industry, description: site.description, goals: site.goals, style: site.style },
-        site.html,
+      // Monthly refreshes are part of every plan: they're logged for cost, but never count against AI requests.
+      const html = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: site.id, kind: "refresh" }, () =>
+        refreshSite(site.owner.agent_name, siteBrief(site), site.html, site.refresh_notes || undefined),
       );
       const now = new Date().toISOString();
-      await db.from("sites").update({ pending_html: html, pending_created_at: now, last_refreshed_at: now }).eq("id", site.id);
+      await db.from("sites").update({ pending_html: html, pending_created_at: now, last_refreshed_at: now, refresh_notes: "", refresh_approved_at: null }).eq("id", site.id);
       const email = site.owner.email as string | null;
       if (email) {
         const link = `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/dashboard/sites/${site.id}`;

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PLANS } from "@/lib/plans";
 
-export function PricingCards() {
+export function PricingCards({ claim }: { claim?: string | null } = {}) {
   return (
     <>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -41,7 +41,7 @@ export function PricingCards() {
                 ))}
               </ul>
               <Link
-                href={`/checkout/${plan.id}`}
+                href={`/checkout/${plan.id}${claim ? `?claim=${encodeURIComponent(claim)}` : ""}`}
                 className={`mt-6 block w-full rounded-full px-4 py-2.5 text-center font-medium transition ${
                   highlight ? "bg-emerald text-obsidian hover:bg-emerald-dark" : "bg-white/10 text-white hover:bg-white/20"
                 }`}

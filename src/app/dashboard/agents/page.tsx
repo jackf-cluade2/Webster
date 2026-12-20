@@ -71,6 +71,10 @@ export default async function AgentPage({ searchParams }: PageProps<"/dashboard/
         </div>
         <div className="text-right text-sm text-slate-400">
           <p>{limit === undefined ? "" : limit === null ? `${used} requests this month` : `${used} of ${limit} requests used this month`}</p>
+          {Number(profile.agent_pack_credits ?? 0) > 0 && <p>{profile.agent_pack_credits} extra requests left from packs</p>}
+          <p className="text-xs text-slate-500">
+            Monthly refreshes don&apos;t count. <Link href="/dashboard/account#ai-pack" className="text-emerald hover:underline">Need more? 50 for $15</Link>
+          </p>
         </div>
       </div>
 

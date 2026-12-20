@@ -6,6 +6,9 @@ import { canBuild } from "@/lib/access";
 import { hasActivePlan } from "@/lib/billing";
 import { publicSiteUrl } from "@/lib/domains";
 import { statusOf } from "@/lib/site-status";
+import { changesFromHtml } from "@/lib/agent";
+import { BRAND_FIELDS, readBrandKit } from "@/lib/brand";
+import { change, monthName, monthOf, pageLabel, siteStats } from "@/lib/reports";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { removeAccess } from "../../account/actions";
 import { HandoverOptions } from "@/components/HandoverOptions";
@@ -17,6 +20,8 @@ import {
   publishRefresh,
   removeCustomDomain,
   restoreVersion,
+  approveNextRefresh,
+  saveBrandKit,
   setCustomDomain,
   startTransfer,
 } from "../../actions";
@@ -39,7 +44,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
   const [{ data: site }, { data: profile }, { data: versions }, { data: transfer }] = await Promise.all([
     supabase.from("sites").select("*").eq("id", id).single(),
     supabase.from("profiles").select("*").eq("id", user.id).single(),
-    supabase.from("site_versions").select("id, reason, created_at").eq("site_id", id).order("created_at", { ascending: false }).limit(10),
+    supabase.from("site_versions").select("id, reason, note, created_at").eq("site_id", id).order("created_at", { ascending: false }).limit(10),
     supabase.from("site_transfers").select("to_email, created_at").eq("site_id", id).eq("status", "pending").maybeSingle(),
   ]);
   if (!site || !profile) notFound();
@@ -50,6 +55,16 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
     db.from("site_collaborators").select("user_id, last_checkin_at, profiles!site_collaborators_user_id_fkey(email)").eq("site_id", id),
     db.from("profiles").select("id, email").in("id", [site.owner_id, site.billed_to].filter(Boolean)),
   ]);
+  const wanted = str(sp.report);
+  const [{ data: reports }, statsNow, { count: newLeads }] = await Promise.all([
+    db.from("site_reports").select("*").eq("site_id", id).order("month", { ascending: false }).limit(12),
+    siteStats([id], monthOf()),
+    db.from("leads").select("id", { count: "exact", head: true }).eq("site_id", id).eq("status", "new"),
+  ]);
+  const report = reports?.find((r) => r.month === wanted) ?? reports?.[0] ?? null;
+  const live = statsNow.get(id)!;
+  const kit = readBrandKit(site.brand_kit);
+  const pendingChanges = site.pending_html ? changesFromHtml(site.pending_html) : [];
   const emailOf = (uid: string | null) => people?.find((p) => p.id === uid)?.email ?? "someone";
   const active = await canBuild(site, profile);
   const canPay = hasActivePlan(profile);
@@ -86,11 +101,16 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
       <div className="grid gap-6 lg:grid-cols-3">
         <section className={`${card} lg:col-span-2`}>
           {site.pending_html && (
-            <div className="mb-6 rounded-xl border border-emerald/40 bg-emerald/5 p-4">
+            <div id="refresh" className="mb-6 scroll-mt-24 rounded-xl border border-emerald/40 bg-emerald/5 p-4">
               <h2 className="font-semibold text-white">This month&apos;s refresh is ready</h2>
               <p className="mt-1 text-sm text-slate-300">
                 {profile.agent_name} prepared a fresh version. Nothing changes on your live site until you publish it.
               </p>
+              {pendingChanges.length > 0 && (
+                <ul className="mt-2 list-inside list-disc text-sm text-slate-300">
+                  {pendingChanges.map((c) => <li key={c}>{c}</li>)}
+                </ul>
+              )}
               <div className="mt-3 overflow-hidden rounded-lg border border-white/10 bg-white">
                 <iframe title="Refresh preview" srcDoc={site.pending_html} sandbox="allow-scripts" className="h-[420px] w-full" />
               </div>
@@ -143,6 +163,78 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
               <div className="flex h-64 items-center justify-center bg-obsidian text-slate-500">No preview yet</div>
             )}
           </div>
+
+          {site.html && (
+            <div id="results" className="mt-8 scroll-mt-24 border-t border-white/10 pt-6">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <h2 className="text-xl font-semibold text-white">Results</h2>
+                <Link href={`/dashboard/leads?site=${site.id}`} className="text-sm text-emerald hover:underline">
+                  Leads inbox{newLeads ? ` (${newLeads} new)` : ""}
+                </Link>
+              </div>
+              <p className="mt-1 text-sm text-slate-400">So far in {monthName(monthOf())}</p>
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  ["Visits", live.visits],
+                  ["Leads", live.leads],
+                  ["Bookings", live.bookings],
+                  ["Sales", live.orders],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-xl border border-white/10 bg-obsidian/50 p-3 text-center">
+                    <p className="text-2xl font-bold text-white">{value}</p>
+                    <p className="text-xs text-slate-400">{label}</p>
+                  </div>
+                ))}
+              </div>
+              {report ? (
+                <div className="mt-5 rounded-xl border border-white/10 bg-obsidian/40 p-4" data-report>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-semibold text-white">Monthly report: {monthName(report.month)}</h3>
+                    {reports && reports.length > 1 && (
+                      <div className="flex flex-wrap gap-1 text-xs">
+                        {reports.slice(0, 6).map((r) => (
+                          <Link key={r.month} href={`/dashboard/sites/${site.id}?report=${r.month}#results`} className={`rounded-full px-2 py-0.5 ${r.month === report.month ? "bg-emerald/15 text-emerald" : "text-slate-400 hover:text-white"}`}>
+                            {monthName(r.month).split(" ")[0].slice(0, 3)}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <p className="mt-2 text-sm text-slate-300">
+                    <strong className="text-white">{report.visits}</strong> visits
+                    {change(report.visits, report.visits_before) !== null && (
+                      <span className={change(report.visits, report.visits_before)! >= 0 ? "text-emerald" : "text-red-300"}>
+                        {" "}({change(report.visits, report.visits_before)! >= 0 ? "up" : "down"} {Math.abs(change(report.visits, report.visits_before)!)}%)
+                      </span>
+                    )}
+                    , <strong className="text-white">{report.leads}</strong> leads, <strong className="text-white">{report.bookings + report.orders}</strong> bookings and sales. Most viewed: {pageLabel(report.top_page)}.
+                  </p>
+                  <p className="mt-3 text-sm font-medium text-white">What {profile.agent_name} changed</p>
+                  {report.changes.length ? (
+                    <ul className="mt-1 list-inside list-disc text-sm text-slate-300">{report.changes.map((c: string) => <li key={c}>{c}</li>)}</ul>
+                  ) : (
+                    <p className="text-sm text-slate-400">No changes published that month.</p>
+                  )}
+                  <p className="mt-3 text-sm font-medium text-white">One thing to do next</p>
+                  <p className="text-sm text-slate-300">{report.suggestion}</p>
+                </div>
+              ) : (
+                <p className="mt-4 text-sm text-slate-400">Your first monthly report arrives by email at the start of next month.</p>
+              )}
+
+              <form id="next-refresh" action={approveNextRefresh} className="mt-5 scroll-mt-24 rounded-xl border border-emerald/30 bg-emerald/5 p-4">
+                <input type="hidden" name="site_id" value={site.id} />
+                <h3 className="font-semibold text-white">Next month&apos;s refresh</h3>
+                {site.refresh_approved_at ? (
+                  <p className="mt-1 text-sm text-emerald">Approved on {new Date(site.refresh_approved_at).toLocaleDateString("en-US", { dateStyle: "medium" })}. You can still change your wishes.</p>
+                ) : (
+                  <p className="mt-1 text-sm text-slate-300">Tell {profile.agent_name} anything you want in it, then approve. You&apos;ll still see it before it goes live.</p>
+                )}
+                <textarea name="wishes" rows={2} defaultValue={site.refresh_notes} className={`${input} mt-3`} placeholder="For example: feature the spring menu, add a gift card section" />
+                <SubmitButton pendingText="Saving…" className={`${primaryBtn} mt-3`}>Approve next refresh</SubmitButton>
+              </form>
+            </div>
+          )}
         </section>
 
         <div className="space-y-6">
@@ -226,6 +318,25 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
             </>
           )}
 
+          <section id="brand-kit" className={`${card} scroll-mt-24`}>
+            <h2 className="font-semibold text-white">Brand kit</h2>
+            <p className="mt-1 text-sm text-slate-400">{profile.agent_name} follows this on every build, refresh and request for this site.</p>
+            <form action={saveBrandKit} className="mt-3 space-y-3">
+              <input type="hidden" name="site_id" value={site.id} />
+              {BRAND_FIELDS.map((f) => (
+                <label key={f.key} className="block text-sm text-slate-300">
+                  {f.label}
+                  {f.long ? (
+                    <textarea name={f.key} rows={2} defaultValue={kit[f.key] ?? ""} placeholder={f.hint} className={`${input} mt-1`} />
+                  ) : (
+                    <input name={f.key} defaultValue={kit[f.key] ?? ""} placeholder={f.hint} className={`${input} mt-1`} />
+                  )}
+                </label>
+              ))}
+              <SubmitButton pendingText="Saving…" className={ghostBtn}>Save brand kit</SubmitButton>
+            </form>
+          </section>
+
           <section className={card}>
             <h2 className="font-semibold text-white">History</h2>
             <ul className="mt-3 space-y-2 text-sm">
@@ -233,6 +344,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
                 <li key={v.id} className="flex items-center justify-between gap-2 text-slate-300">
                   <span>
                     {new Date(v.created_at).toLocaleDateString("en-US", { dateStyle: "medium" })} · {{ build: "First build", refresh: "Monthly refresh", edit: "Your changes" }[v.reason as string] ?? v.reason}
+                    {v.note && <span className="block text-xs text-slate-500">{v.note.split(" | ").slice(0, 3).join(", ")}</span>}
                     {i === 0 && <span className="text-emerald"> (current)</span>}
                   </span>
                   {i > 0 && (

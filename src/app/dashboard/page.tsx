@@ -153,8 +153,13 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
             </form>
           ) : (
             <p className="mt-3 text-slate-400">
-              {active ? `You've used all ${limit} sites on your plan. ` : "Pick a plan to start building. "}
-              <Link href="/pricing" className="text-emerald hover:underline">See plans</Link>
+              {!active ? (
+                <>Pick a plan to start building. <Link href="/pricing" className="text-emerald hover:underline">See plans</Link></>
+              ) : plan?.extraSites ? (
+                <>You&apos;re using all {limit} active sites. Add more for $5 a month each. <Link href="/dashboard/account#add-ons" className="text-emerald hover:underline">Add sites</Link></>
+              ) : (
+                <>You&apos;ve used all {limit} sites on your plan. <Link href="/pricing" className="text-emerald hover:underline">See plans</Link></>
+              )}
             </p>
           )}
         </section>

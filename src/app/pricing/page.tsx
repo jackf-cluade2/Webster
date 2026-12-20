@@ -8,7 +8,8 @@ export const metadata = { title: "Pricing · Webster" };
 export const instant = false;
 
 export default async function PricingPage({ searchParams }: PageProps<"/pricing">) {
-  const { checkout } = await searchParams;
+  const { checkout, claim } = await searchParams;
+  const claimToken = typeof claim === "string" && /^[\w-]{8,64}$/.test(claim) ? claim : null;
   return (
     <>
       <SiteHeader />
@@ -23,8 +24,16 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
             Checkout was canceled and you weren&apos;t charged. Pick a plan whenever you&apos;re ready.
           </p>
         )}
+        {claimToken && (
+          <p className="mx-auto mt-6 max-w-xl rounded-lg border border-emerald/30 bg-emerald/10 p-3 text-center text-sm text-emerald">
+            Pick a plan to claim your new website. Right after checkout, we&apos;ll bring you back to it so you can add it to your sites.
+          </p>
+        )}
+        <p className="mx-auto mt-4 max-w-2xl text-center text-sm text-slate-400">
+          Need more from your AI agent? Add 50 requests for $15 on any plan. Monthly refreshes never count against your requests.
+        </p>
         <div className="mt-12">
-          <PricingCards />
+          <PricingCards claim={claimToken} />
         </div>
       </main>
       <SiteFooter />

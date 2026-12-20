@@ -31,7 +31,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         q: "Which plan should I pick?",
         a: [
           "Standard suits one business trying Webster month to month. Advanced and Professional are paid once for 6 or 12 months and allow more sites and AI requests.",
-          "Webster Unlimited is made for agencies: unlimited sites, client tools and the most advanced AI agent. Compare them on the Plans page.",
+          "Webster Unlimited is made for agencies: 10 active sites included (more for $5 a month each), client tools and the most advanced AI agent. Compare them on the Plans page.",
         ],
       },
     ],
@@ -66,8 +66,8 @@ export const HELP_TOPICS: HelpTopic[] = [
         id: "limits",
         q: "How many AI requests do I get?",
         a: [
-          "Standard 10, Advanced 50 and Professional 125 requests a month for ads, scripts, marketing and SEO. Webster Unlimited has no set limit (fair use).",
-          "Requests reset on the 1st of each month. Building and refreshing your websites doesn't count toward them.",
+          "Standard 10, Advanced 50, Professional 125 and Webster Unlimited 350 requests a month (fair use) for ads, scripts, marketing and SEO.",
+          "Requests reset on the 1st of each month. Monthly refreshes never count toward them. Need more? Add 50 requests for $15 on the Billing page; they're used after your monthly ones and don't reset.",
         ],
       },
       {
@@ -88,7 +88,29 @@ export const HELP_TOPICS: HelpTopic[] = [
         a: [
           "Once a month your agent prepares a fresh version of each live site and emails you. Nothing changes until you press Publish refresh.",
           "Every published version is saved, so you can restore an older one any time.",
+          "Monthly refreshes are included in every plan and never use your AI requests.",
         ],
+      },
+      {
+        id: "report",
+        q: "What's in the monthly results report?",
+        a: [
+          "On Advanced and above, each site gets a report at the start of every month, by email and on the site's page: what your agent changed, visits, leads, bookings and sales, the most viewed part of the site, and one suggestion for next month.",
+          "The report has a button to approve next month's refresh, where you can tell your agent what you'd like in it. Agencies also get one email with all their client sites. On Professional and Webster Unlimited, reports show your company name instead of Webster (set it in Settings).",
+        ],
+      },
+      {
+        id: "leads",
+        q: "Where do messages from my website go?",
+        a: [
+          "Every contact, booking and order form on your sites sends to Leads in the sidebar. You get an email straight away, and the person gets an instant thank-you in your business's name. You can write your own thank-you in the site's brand kit.",
+          "From Leads you can mark each one replied or done, and ask a happy customer for a Google review in one click (add your Google review link to the brand kit first).",
+        ],
+      },
+      {
+        id: "brand-kit",
+        q: "What is the brand kit?",
+        a: ["Each site has a brand kit: your logo, colors, fonts, tone of voice and current offers. Your agent follows it every time it builds, refreshes or writes anything for that business. Find it on the site's page."],
       },
       {
         id: "domain",
@@ -141,6 +163,14 @@ export const HELP_TOPICS: HelpTopic[] = [
         id: "renew",
         q: "Do the 6 and 12 month plans renew automatically?",
         a: ["No. Advanced, Professional and Webster Unlimited are paid once and don't renew on their own. We email you before your plan ends."],
+      },
+      {
+        id: "extras",
+        q: "How do extra sites and extra AI requests work?",
+        a: [
+          "Webster Unlimited includes 10 active sites. Each extra active site is $5 a month, billed monthly until you remove it; change the number any time in Billing.",
+          "Any plan can add 50 AI requests for $15, paid once. Monthly refreshes never use AI requests.",
+        ],
       },
       {
         id: "refund",

@@ -36,7 +36,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/dashboar
       .select("site_id, last_checkin_at, checkin_note, sites(id, name, owner_id, billed_to, pending_html, status)")
       .eq("user_id", user.id),
     db.from("sites").select("id, name, owner_id").eq("billed_to", user.id),
-    db.from("previews").select("token, business_name, source_url, status, created_at, claimed_site_id").eq("created_by", user.id).order("created_at", { ascending: false }).limit(15),
+    db.from("previews").select("token, business_name, source_url, status, created_at, claimed_site_id, open_count, last_opened_at").eq("created_by", user.id).order("created_at", { ascending: false }).limit(15),
   ]);
 
   type SiteLite = { id: string; name: string; owner_id: string; billed_to: string | null; pending_html: string | null; status: string };
@@ -76,6 +76,9 @@ export default async function ClientsPage({ searchParams }: PageProps<"/dashboar
                 <span className="min-w-0">
                   <span className="font-medium text-white">{p.business_name || p.source_url}</span>
                   <span className="block truncate text-xs text-slate-500">{p.source_url} · {fmt(p.created_at)}</span>
+                  <span className={`block text-xs ${p.open_count ? "text-emerald" : "text-slate-500"}`}>
+                    {p.open_count ? `Opened ${p.open_count}× · last ${fmt(p.last_opened_at)}` : "Not opened yet"}
+                  </span>
                 </span>
                 {p.claimed_site_id ? (
                   <span className="text-xs text-emerald">Turned into a site</span>

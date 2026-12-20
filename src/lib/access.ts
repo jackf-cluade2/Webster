@@ -42,3 +42,15 @@ export async function sitesCountedFor(userId: string) {
   ]);
   return (own ?? 0) + (paidFor ?? 0);
 }
+
+/** Every site this person can work on: their own and their clients' (where they kept access). */
+export async function workableSites(userId: string) {
+  const db = createServiceClient();
+  const [{ data: own }, { data: collab }] = await Promise.all([
+    db.from("sites").select("id, name, slug, custom_domain, owner_id, billed_to, brand_kit, status").eq("owner_id", userId).order("name"),
+    db.from("site_collaborators").select("sites(id, name, slug, custom_domain, owner_id, billed_to, brand_kit, status)").eq("user_id", userId),
+  ]);
+  type Row = { id: string; name: string; slug: string; custom_domain: string | null; owner_id: string; billed_to: string | null; brand_kit: unknown; status: string };
+  const clients = (collab ?? []).map((c) => c.sites as unknown as Row | null).filter((s): s is Row => !!s);
+  return [...(own ?? []).map((s) => ({ ...(s as Row), role: "owner" as Role })), ...clients.map((s) => ({ ...s, role: "collaborator" as Role }))];
+}

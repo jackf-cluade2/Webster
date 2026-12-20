@@ -8,6 +8,9 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 export async function POST(request: Request) {
   const form = await request.formData();
   const plan = getPlan(String(form.get("plan") ?? ""));
+  // Came from "Claim this site" on a free preview: return there after paying.
+  const claimRaw = String(form.get("claim") ?? "");
+  const claim = /^[\w-]{8,64}$/.test(claimRaw) ? claimRaw : null;
   if (!plan) return NextResponse.json({ error: "Unknown plan" }, { status: 400 });
 
   const supabase = await createClient();
@@ -73,7 +76,7 @@ export async function POST(request: Request) {
     // Shown right above the pay button so the renewal terms are clear at the moment of purchase.
     custom_text: { submit: { message: plan.terms } },
     allow_promotion_codes: true,
-    success_url: `${origin}/dashboard?checkout=success`,
+    success_url: claim ? `${origin}/preview/${claim}?paid=1` : `${origin}/dashboard?checkout=success`,
     cancel_url: `${origin}/checkout/${plan.id}?error=${encodeURIComponent("Checkout was canceled and you weren't charged.")}`,
   });
 

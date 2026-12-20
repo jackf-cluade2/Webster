@@ -98,6 +98,12 @@ const SAVED: Record<string, string> = {
   checkin: "Check-in saved. We'll remind you again next month.",
   "billing-stopped": "You've stopped paying for that site. We've let the owner know.",
   claimed: "The preview is now one of your sites.",
+  brand: "Brand kit saved. Your agent will use it from now on.",
+  "review-sent": "Review request sent.",
+  "review-missing": "Add your Google review link to this site's brand kit first.",
+  "lead-updated": "Lead updated.",
+  company: "Company name saved.",
+  "next-refresh": "Approved. Your agent will use your wishes in next month's refresh, and you'll still review it before it goes live.",
 };
 
 export function Notice({ error, saved }: { error?: string | null; saved?: string | null }) {

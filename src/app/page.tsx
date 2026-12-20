@@ -41,7 +41,8 @@ const audiences = [
     title: "Web developers and agencies",
     body: "Build and run websites for your clients at a fraction of the time. Hand a finished site to a client whenever you're ready.",
     points: [
-      "Webster Unlimited: unlimited client sites",
+      "Webster Unlimited: 10 sites included, $5 a month per extra site",
+      "Monthly results reports for every client, under your agency's name",
       "Most required for agencies, including store and cold-calling agencies",
       "Free AI previews of any website to win clients",
       "Keep access after handover and check in monthly",

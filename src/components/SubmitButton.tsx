@@ -7,15 +7,17 @@ export function SubmitButton({
   pendingText,
   className,
   disabled,
+  title,
 }: {
   children: React.ReactNode;
   pendingText: string;
   className?: string;
   disabled?: boolean;
+  title?: string;
 }) {
   const { pending } = useFormStatus();
   return (
-    <button className={`${className ?? ""} disabled:cursor-not-allowed disabled:opacity-60`} disabled={disabled || pending} aria-busy={pending}>
+    <button className={`${className ?? ""} disabled:cursor-not-allowed disabled:opacity-60`} disabled={disabled || pending} aria-busy={pending} title={title}>
       {pending ? pendingText : children}
     </button>
   );

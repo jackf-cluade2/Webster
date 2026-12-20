@@ -1,4 +1,5 @@
 "use server";
+import { withMeter } from "@/lib/ai-meter";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { buildPreviewFromWebsite, friendlyAgentError } from "@/lib/agent";
@@ -48,12 +49,14 @@ export async function createPreview(formData: FormData) {
 
   const { data: row } = await db
     .from("previews")
-    .insert({ source_url: page!.url, business_name: facts.name, summary: facts.summary, created_by: user?.id ?? null, ip })
+    .insert({ source_url: page!.url, business_name: facts.name, summary: facts.summary, source_html: page!.html.slice(0, 500_000), created_by: user?.id ?? null, ip })
     .select("id, token")
     .single();
 
   try {
-    const html = await buildPreviewFromWebsite({ url: page!.url, title: facts.name, text: facts.summary });
+    const html = await withMeter({ userId: user?.id ?? null, kind: "preview" }, () =>
+      buildPreviewFromWebsite({ url: page!.url, title: facts.name, text: facts.summary }),
+    );
     await db.from("previews").update({ html, status: "ready" }).eq("id", row!.id);
   } catch (err) {
     console.error("Preview failed", err);
@@ -77,7 +80,7 @@ export async function claimPreview(formData: FormData) {
     db.from("profiles").select("*").eq("id", user.id).single(),
   ]);
   if (!p?.html) redirect(`/preview/${token}`);
-  if (!profile || !hasActivePlan(profile)) redirect(`/pricing?from=preview`);
+  if (!profile || !hasActivePlan(profile)) redirect(`/pricing?claim=${encodeURIComponent(token)}`);
   const limit = siteLimitFor(profile);
   if (limit !== null && (await sitesCountedFor(user.id)) >= limit) {
     redirect(`/preview/${token}?error=${encodeURIComponent(`Your plan allows ${limit} sites. Upgrade for more.`)}`);

@@ -33,6 +33,7 @@ section{padding:90px 0}h2{font-size:clamp(28px,4vw,42px);letter-spacing:-.02em;m
 .split{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
 .photo{aspect-ratio:4/3;border-radius:24px;background:linear-gradient(135deg,color-mix(in srgb,var(--a) 35%,#f5e6d3),#f5e6d3);display:grid;place-items:center;font-size:72px}
 .hours{background:var(--ink);color:#fafaf9;border-radius:28px;padding:48px}.hours dl{display:grid;grid-template-columns:auto 1fr;gap:10px 32px;margin-top:20px}.hours dt{color:#a8a29e}
+.order{margin-top:28px;background:#fff;border:1px solid #e7e5e4;border-radius:28px;padding:40px;display:grid;gap:14px}.order label{display:grid;gap:6px;font-weight:600;font-size:.95rem}.order input,.order textarea{font:inherit;padding:12px 14px;border:1px solid #d6d3d1;border-radius:12px}.order .btn{justify-self:start;border:0;cursor:pointer}
 .new{background:var(--a);color:#fff;text-align:center;padding:10px;font-size:14px;font-weight:600}
 footer{border-top:1px solid #0000000f;padding:36px 0;color:var(--muted);font-size:14px}footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
 .reveal{opacity:0;transform:translateY(24px);transition:opacity .8s ease,transform .8s ease}.reveal.in{opacity:1;transform:none}
@@ -50,7 +51,8 @@ ${refresh ? `<div class="new">New this month: seasonal menu (update ${version})<
 <div class="card reveal"><div class="icon">🎂</div><h3>Custom cakes</h3><p>Birthdays, weddings and everything between. Order [X] days ahead.</p></div>
 </div></div></section>
 <section id="about"><div class="wrap split"><div class="reveal"><h2>A neighborhood favorite</h2><p class="lead">[Add a sentence or two about your story: who you are, when you started and what makes you different.]</p></div><div class="photo reveal" aria-hidden="true">🍞</div></div></section>
-<section id="visit"><div class="wrap"><div class="hours reveal"><h2>Come visit</h2><dl><dt>Address</dt><dd>[Your address]</dd><dt>Hours</dt><dd>[Your opening hours]</dd><dt>Phone</dt><dd>[Your phone number]</dd></dl><div class="cta"><a class="btn" href="mailto:[your email]">Email us to order</a></div></div></div></section>
+<section id="visit"><div class="wrap"><div class="hours reveal"><h2>Come visit</h2><dl><dt>Address</dt><dd>[Your address]</dd><dt>Hours</dt><dd>[Your opening hours]</dd><dt>Phone</dt><dd>[Your phone number]</dd></dl><div class="cta"><a class="btn" href="mailto:[your email]">Email us to order</a></div></div>
+<form class="order reveal" data-lead="order"><h2>Pre-order for pickup</h2><label>Your name<input name="name" required></label><label>Email<input name="email" type="email" required></label><label>Phone<input name="phone"></label><label>Pickup day<input name="pickup_day" placeholder="Saturday"></label><label>What would you like?<textarea name="message" rows="3"></textarea></label><button type="submit" class="btn">Send pre-order</button></form></div></section>
 <footer><div class="wrap"><span>© ${name}</span><span>Made with Webster</span></div></footer>
 <script>const io=new IntersectionObserver(e=>e.forEach(x=>{if(x.isIntersecting){x.target.classList.add("in");io.unobserve(x.target)}}),{threshold:.15});document.querySelectorAll(".reveal").forEach(el=>io.observe(el));</script>
 </body></html>`;

@@ -18,6 +18,12 @@ export type Plan = {
   agentTasks: number | null;
   /** The agent's skills also draft with GPT-6.3 Astra and merge with Claude. Otherwise Claude only. */
   mixedModels?: boolean;
+  /** Sites beyond siteLimit can be added for EXTRA_SITE_PRICE a month each (Webster Unlimited). */
+  extraSites?: boolean;
+  /** Monthly results report by email and in the app. */
+  growthReport?: boolean;
+  /** Reports, emails and previews can carry the agency's company name instead of Webster's. */
+  whiteLabel?: boolean;
   /** Free website previews from a web address, per day. */
   previewsPerDay: number;
   badge?: string;
@@ -31,9 +37,15 @@ export type Plan = {
   stripePriceEnv: string;
 };
 
-// NOTE before launch: "Monthly growth report", "White-label", "Online store and bookings" and
-// "Quarterly redesign" are promised below but not built yet. Build them, or remove them from this
-// list, before taking real payments.
+// NOTE before launch: "Online store and bookings" (beyond booking and order forms going to the leads
+// inbox) and "Quarterly redesign" are promised below but not fully built yet. Build them, or remove them
+// from this list, before taking real payments.
+
+/** Extra active sites on Webster Unlimited, per site per month (Stripe price STRIPE_PRICE_EXTRA_SITE). */
+export const EXTRA_SITE_PRICE = 5;
+/** Extra AI agent requests, any plan (Stripe price STRIPE_PRICE_AI_PACK). */
+export const AI_PACK = { requests: 50, price: 15 };
+export const REFRESH_NOTE = "Monthly refreshes never count against your AI requests.";
 
 export const PLANS: Plan[] = [
   {
@@ -69,6 +81,7 @@ export const PLANS: Plan[] = [
     siteLimit: 48,
     trialDays: 0,
     agentTasks: 50,
+    growthReport: true,
     previewsPerDay: 5,
     features: [
       "Everything in Standard",
@@ -90,6 +103,8 @@ export const PLANS: Plan[] = [
     siteLimit: 96,
     trialDays: 0,
     agentTasks: 125,
+    growthReport: true,
+    whiteLabel: true,
     previewsPerDay: 10,
     badge: "Best value",
     features: [
@@ -110,10 +125,13 @@ export const PLANS: Plan[] = [
     billing: "once",
     months: 12,
     priceLabel: "$650 paid once for 12 months",
-    siteLimit: null,
+    siteLimit: 10,
+    extraSites: true,
     trialDays: 0,
-    agentTasks: null,
+    agentTasks: 350,
     mixedModels: true,
+    growthReport: true,
+    whiteLabel: true,
     spotlight: {
       title: "Best advanced AI agents",
       text: "Your agent runs on Claude's top mode and OpenAI's GPT-6.3 Astra together, then gives you the best of both in one answer.",
@@ -122,14 +140,15 @@ export const PLANS: Plan[] = [
     audience: "Most required for agencies, including store agencies and cold-calling website agencies",
     features: [
       "Everything in Professional",
-      "Unlimited sites and client sites",
-      "Unlimited AI agent requests (fair use)",
+      "10 active sites included, then $5 a month for each extra site",
+      "350 AI agent requests a month (fair use)",
+      "Reports and previews branded with your agency's name",
       "100 free website previews a day to win new clients",
       "Keep access to client sites after handover",
       "Choose who pays: you or your client",
       "Monthly client check-ins with reminders",
     ],
-    terms: "One payment of $650 for 12 months. Does not renew automatically.",
+    terms: "One payment of $650 for 12 months. Does not renew automatically. Includes 10 active sites; each extra active site you add is $5 a month, billed monthly until you remove it.",
     stripePriceEnv: "STRIPE_PRICE_UNLIMITED",
   },
 ];

@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
+import { recordUsage } from "@/lib/ai-meter";
 
 // The Webster AI agent: builds a full single-page site from a business brief,
 // and refreshes an existing site each month.
@@ -34,7 +35,13 @@ export type SiteBrief = {
   description: string;
   goals?: string;
   style?: string;
+  /** The owner's brand kit, already written as plain text lines (see brandKitText). */
+  brand?: string;
 };
+
+function brandLines(brief: SiteBrief) {
+  return brief.brand ? `\n\nBrand kit (follow it: use this logo, these colors, fonts and tone, and feature these offers):\n${brief.brand}` : "";
+}
 
 function systemPrompt(agentName: string) {
   return `You are ${agentName}, the website agent inside Webster. You design and code websites for business owners.
@@ -47,7 +54,7 @@ Keep the site honest and safe for the business to publish:
 - Use only facts the owner gave you. Never invent customer reviews, testimonials, ratings, awards, certifications, client logos, years in business, statistics or guarantees.
 - Where a detail is missing (phone, email, address, opening hours, prices), show a clearly marked placeholder such as "[Your phone number]" so the owner can fill it in.
 - Don't make medical, legal or financial promises, and don't claim to be "the best" or "number one" unless the owner said so.
-- Contact forms must not send data anywhere; use a mailto: link or a placeholder the owner can connect later.
+- Forms: give every contact, booking or order form the attribute data-lead="contact", data-lead="booking" or data-lead="order", no action attribute, and named fields (name, email, phone, message, plus any others the form needs). Webster delivers these to the owner's leads inbox and replies to the visitor; don't add your own submit script.
 - Add a simple footer with the business name and a © line.`;
 }
 
@@ -63,6 +70,7 @@ async function runAgent(agentName: string, userPrompt: string): Promise<string> 
     messages: [{ role: "user", content: userPrompt }],
   });
   const message = await stream.finalMessage();
+  await recordUsage({ provider: "anthropic", model: message.model ?? MODEL, input: message.usage.input_tokens, output: message.usage.output_tokens });
 
   if (message.stop_reason === "refusal") {
     throw new Error("The agent declined this request. Try rewording the brief.");
@@ -90,7 +98,7 @@ Business name: ${brief.businessName}
 Industry: ${brief.industry}
 What they do: ${brief.description}
 Goals: ${brief.goals || "Get more customers and make it easy to contact or buy."}
-Style wishes: ${brief.style || "Your call: pick what fits the business."}${extra ? `\n\n${extra}` : ""}`,
+Style wishes: ${brief.style || "Your call: pick what fits the business."}${brandLines(brief)}${extra ? `\n\n${extra}` : ""}`,
   );
 }
 
@@ -100,7 +108,9 @@ export function refreshSite(agentName: string, brief: SiteBrief, currentHtml: st
     `It's time for this business's monthly refresh. Here is their current site. Produce an updated version that keeps their brand recognisable but feels fresh: improve the design, update seasonal or dated copy, tighten the calls to action, and add one new idea that could help them grow. Keep every fact the owner has filled in (contact details, prices, hours) exactly as it is.${notes ? `\n\nOwner's notes for this month: ${notes}` : ""}
 
 Business name: ${brief.businessName}
-Industry: ${brief.industry}
+Industry: ${brief.industry}${brandLines(brief)}
+
+Right after <!DOCTYPE html>, add one HTML comment that lists what you changed, in plain words for the owner, separated by " | ", like: <!-- changes: New winter menu section | Shorter booking form | Bigger call button -->
 
 <current_site>
 ${currentHtml}
@@ -196,7 +206,7 @@ Write the final reply to the customer's last message.`;
   }
 }
 
-async function claudeText(system: string, messages: ChatMessage[], maxTokens: number, effort: "high" | "max") {
+async function claudeText(system: string, messages: ChatMessage[], maxTokens: number, effort: "low" | "medium" | "high" | "max") {
   const stream = getClient().beta.messages.stream({
     model: MODEL,
     max_tokens: maxTokens,
@@ -208,6 +218,7 @@ async function claudeText(system: string, messages: ChatMessage[], maxTokens: nu
     messages,
   });
   const message = await stream.finalMessage();
+  await recordUsage({ provider: "anthropic", model: message.model ?? MODEL, input: message.usage.input_tokens, output: message.usage.output_tokens });
   if (message.stop_reason === "refusal") {
     throw new Error("Your agent can't help with that request. Try asking in a different way.");
   }
@@ -227,9 +238,22 @@ async function gptText(client: OpenAI, instructions: string, messages: ChatMessa
     reasoning: { effort: EFFORT },
     max_output_tokens: 16000,
   });
+  await recordUsage({ provider: "openai", model: OPENAI_MODEL, input: response.usage?.input_tokens ?? 0, output: response.usage?.output_tokens ?? 0 });
   const text = response.output_text?.trim();
   if (response.status !== "completed" || !text) throw new Error(`GPT draft not usable (status ${response.status})`);
   return text;
+}
+
+/** A short plain answer at low effort, for monthly report suggestions and weekly tips. */
+export function quickAdvice(system: string, ask: string) {
+  return claudeText(system, [{ role: "user", content: ask }], 2000, "low");
+}
+
+/** Pulls the agent's "changes" note out of a refreshed site. */
+export function changesFromHtml(html: string): string[] {
+  const m = html.match(/<!--\s*changes:([\s\S]*?)-->/i);
+  if (!m) return [];
+  return m[1].split("|").map((c) => c.trim()).filter(Boolean).slice(0, 8);
 }
 
 /** A message that's safe and useful to show a customer. Technical details stay in the server logs. */

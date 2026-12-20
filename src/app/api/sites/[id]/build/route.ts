@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { buildSite, friendlyAgentError, refreshSite } from "@/lib/agent";
+import { buildSite, changesFromHtml, friendlyAgentError, refreshSite } from "@/lib/agent";
+import { withMeter } from "@/lib/ai-meter";
+import { siteBrief, stripChangesNote } from "@/lib/brand";
 import { canBuild, siteRole } from "@/lib/access";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
@@ -29,24 +31,20 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
 
   const form = await request.formData().catch(() => null);
   const notes = form ? String(form.get("notes") ?? "").slice(0, 2000) : "";
-  const brief = {
-    businessName: site.name,
-    industry: site.industry,
-    description: site.description,
-    goals: site.goals,
-    style: site.style,
-  };
+  const brief = siteBrief(site);
 
   const db = createServiceClient();
   await db.from("sites").update({ status: "building" }).eq("id", id);
 
   try {
-    const html = site.html
-      ? await refreshSite(profile.agent_name, brief, site.html, notes)
-      : await buildSite(profile.agent_name, brief);
+    const raw = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: id, kind: site.html ? "edit" : "build" }, () =>
+      site.html ? refreshSite(profile.agent_name, brief, site.html, notes) : buildSite(profile.agent_name, brief),
+    );
+    const changes = changesFromHtml(raw);
+    const html = stripChangesNote(raw);
     const now = new Date().toISOString();
     await db.from("sites").update({ html, status: "live", updated_at: now, last_refreshed_at: now }).eq("id", id);
-    await db.from("site_versions").insert({ site_id: id, html, reason: site.html ? "edit" : "build" });
+    await db.from("site_versions").insert({ site_id: id, html, reason: site.html ? "edit" : "build", note: changes.join(" | ") || (site.html ? "" : "First version of the site") });
   } catch (err) {
     await db.from("sites").update({ status: site.html ? "live" : "error" }).eq("id", id);
     console.error("Agent build failed", id, err);

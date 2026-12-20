@@ -13,7 +13,8 @@ export const instant = false;
 export default async function CheckoutPage({ params, searchParams }: PageProps<"/checkout/[plan]">) {
   const plan = getPlan((await params).plan);
   if (!plan) notFound();
-  const { error } = await searchParams;
+  const { error, claim } = await searchParams;
+  const claimToken = typeof claim === "string" && /^[\w-]{8,64}$/.test(claim) ? claim : null;
 
   return (
     <>
@@ -51,6 +52,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
 
           <form action="/api/checkout" method="post" className="mt-6 space-y-4">
             <input type="hidden" name="plan" value={plan.id} />
+            {claimToken && <input type="hidden" name="claim" value={claimToken} />}
             {plan.billing === "monthly" && (
               <label className="flex items-start gap-3 text-sm text-slate-300">
                 <input type="checkbox" name="auto_renewal" required className="mt-1 shrink-0 self-start accent-emerald" />

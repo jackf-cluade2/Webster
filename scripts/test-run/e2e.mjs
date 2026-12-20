@@ -210,11 +210,188 @@ try {
   check((await vp.locator("text=used today's free previews").count()) === 1, "Free previews are limited per day");
   await visitor.close();
   await page.goto(previewUrl);
-  await page.click("button:has-text('Make this my website')");
+  check((await page.locator("text=Current site").count()) === 1, "Preview offers a before/after view");
+  await page.click("button:has-text('Claim this site') >> nth=0");
   await page.waitForURL(/saved=claimed/);
   const claimed = sql(`select count(*) from sites where owner_id='${userId}' and name like 'Rosa''s Old%' and html is not null`);
   check(claimed === "1", "Preview becomes a real site in one click");
   sql(`delete from sites where name like 'Rosa''s Old%'`);
+  sql(`update previews set claimed_site_id = null`);
+  await page.goto(`${APP}/dashboard/sites/${siteId}`);
+
+  // 8d. Protect Unlimited's profit: AI cost log, 350 requests, $15 packs, 10 sites + $5 extras, staff cost view
+  const usage = sql(`select count(*), bool_or(kind='build'), bool_or(kind='refresh'), bool_or(kind='agent'), bool_or(provider='openai'), sum(cost_usd) > 0 from ai_usage where user_id='${userId}'`);
+  check(usage.endsWith("|t|t|t|t|t"), "Every AI call is logged with its cost (builds, refreshes, agent; Claude and GPT separately)", usage);
+  check(sql(`select count(*) from ai_usage where kind='preview' and user_id is null`) !== "0", "Free previews' AI cost is logged too");
+  const planBefore2 = sql(`select plan from profiles where id='${userId}'`);
+  sql(`update profiles set plan='unlimited', agent_tasks_month=to_char(now(),'YYYY-MM'), agent_tasks_used=350 where id='${userId}'`);
+  await page.goto(`${APP}/dashboard/agents`);
+  check((await page.locator("text=350 of 350 requests used").count()) === 1 && (await page.locator("text=Monthly refreshes don't count").count()) === 1, "Unlimited shows its 350 fair-use requests and that refreshes don't count");
+  await page.fill("textarea[name=request]", "Three Instagram posts for the weekend");
+  await page.click("button:has-text('Ask Sparky')");
+  await page.waitForURL(/error=/);
+  check((await page.locator("text=used all 350 AI agent requests").count()) === 1 && (await page.locator("text=50 more for $15").count()) === 1, "Unlimited's 350-request limit offers a $15 pack");
+  await page.goto(`${APP}/dashboard/account#add-ons`);
+  await shot("24-billing-addons");
+  check((await page.locator("text=Extra active sites").count()) === 1 && (await page.locator("text=includes 10 active sites").count()) === 1, "Billing shows the add-ons (AI packs, extra sites)");
+  stripeUrl = null;
+  await page.locator("#ai-pack input[name=start_now]").check();
+  await page.click("button:has-text('Buy 50 requests')");
+  await page.waitForTimeout(2500);
+  check(!!stripeUrl && sql(`select count(*) from consents where user_id='${userId}' and kind='ai_pack'`) === "1", "Buying a pack goes to Stripe Checkout with the consent saved");
+  const packEvent = {
+    id: "evt_pack", object: "event", type: "checkout.session.completed", api_version: "2025-01-01", created: 1, livemode: false, pending_webhooks: 0, request: null,
+    data: { object: { id: "cs_pack_1", object: "checkout.session", mode: "payment", client_reference_id: userId, metadata: { user_id: userId, kind: "ai_pack", quantity: "1" }, customer_details: { email: "owner@webster.test" } } },
+  };
+  await webhook(packEvent);
+  await webhook(packEvent);
+  check(sql(`select agent_pack_credits from profiles where id='${userId}'`) === "50", "Paid pack adds 50 requests, once even if Stripe retries");
+  await page.goto(`${APP}/dashboard/agents`);
+  await page.fill("textarea[name=request]", "Three Instagram posts for the weekend");
+  await page.click("button:has-text('Ask Sparky')");
+  await page.waitForURL(/\/dashboard\/agents\/[0-9a-f-]{36}/, { timeout: 60000 });
+  check(sql(`select agent_pack_credits, agent_tasks_used from profiles where id='${userId}'`) === "49|350", "Pack requests are used after the monthly ones run out");
+  // 10 sites included on Unlimited, then $5/month each
+  sql(`insert into sites (owner_id, name, slug, industry, description) select '${userId}', 'Filler ' || g, 'filler-' || g, 'Test', 'Test' from generate_series(1, 9) g`);
+  await page.goto(`${APP}/dashboard`);
+  check((await page.locator("input[name=name]").count()) === 0 && (await page.locator("text=using all 10 active sites. Add more for $5 a month").count()) === 1, "Unlimited stops at 10 sites and offers $5/month extras");
+  const subEvent = (type, quantity, status = "active") => ({
+    id: "evt_x" + Math.random(), object: "event", type, api_version: "2025-01-01", created: 1, livemode: false, pending_webhooks: 0, request: null,
+    data: { object: { id: "sub_extra", object: "subscription", status, cancel_at_period_end: false, metadata: { user_id: userId, kind: "extra_sites" }, items: { data: [{ id: "si_1", quantity, current_period_end: 1 }] } } },
+  });
+  await webhook({
+    id: "evt_sites", object: "event", type: "checkout.session.completed", api_version: "2025-01-01", created: 1, livemode: false, pending_webhooks: 0, request: null,
+    data: { object: { id: "cs_sites_1", object: "checkout.session", mode: "subscription", subscription: "sub_extra", client_reference_id: userId, metadata: { user_id: userId, kind: "extra_sites", quantity: "2" } } },
+  });
+  check(sql(`select extra_sites, extra_sites_subscription_id from profiles where id='${userId}'`) === "2|sub_extra", "Buying 2 extra sites raises the limit to 12");
+  await page.goto(`${APP}/dashboard`);
+  await page.fill("input[name=name]", "Eleventh Site");
+  await page.fill("input[name=industry]", "Cafe");
+  await page.fill("textarea[name=description]", "A cafe.");
+  await page.click("button:has-text('Create site')");
+  await page.waitForURL(/\/dashboard\/sites\//);
+  ok("Extra site slot lets the 11th site in");
+  await webhook(subEvent("customer.subscription.updated", 3));
+  check(sql(`select extra_sites from profiles where id='${userId}'`) === "3", "Changing the quantity in Stripe updates extra sites");
+  await webhook(subEvent("customer.subscription.deleted", 3, "canceled"));
+  check(sql(`select extra_sites, coalesce(extra_sites_subscription_id,'none') from profiles where id='${userId}'`) === "0|none", "Canceling extra sites removes them");
+  check(sql(`select plan_status from profiles where id='${userId}'`) !== "canceled", "Canceling extra sites doesn't touch the main plan");
+  sql(`delete from sites where name like 'Filler %' or name='Eleventh Site'`);
+  await page.goto(`${APP}/pricing`);
+  check((await page.locator("text=10 active sites included, then $5 a month for each extra site").count()) === 1 && (await page.locator("text=350 AI agent requests a month (fair use)").count()) === 1, "Pricing shows Unlimited's 10 sites, $5 extras and 350 requests");
+  check((await page.locator("text=Add 50 requests for $15 on any plan").count()) === 1, "Pricing mentions AI request packs and that refreshes don't count");
+  await page.goto(`${APP}/terms`);
+  check((await page.locator("text=Each extra active site is $5 a month").count()) === 1, "Terms state the extra-site and fair-use rules");
+  await page.goto(`${APP}/dashboard/admin`);
+  await shot("25-admin-ai-costs");
+  check((await page.locator("td:has-text('owner@webster.test')").count()) === 1 && (await page.locator("text=Free previews (no account)").count()) === 1, "Staff AI cost view lists each account's cost and margin");
+
+  // 8e. Brand kit, visits, leads inbox, review requests
+  sql(`update profiles set company_name='Bright Agency' where id='${userId}'`);
+  await page.goto(`${APP}/dashboard/sites/${siteId}#brand-kit`);
+  await page.fill("input[name=colors]", "Deep green #0F5132 and cream #FFF8E7");
+  await page.fill("input[name=tone]", "Warm and a little playful");
+  await page.fill("textarea[name=offers]", "Free cookie with every cake order");
+  await page.fill("input[name=google_review_url]", "https://g.page/r/rosas-bakery/review");
+  await page.fill("textarea[name=auto_reply]", "Thanks for your pre-order! Rosa will confirm your pickup time today.");
+  await page.click("button:has-text('Save brand kit')");
+  await page.waitForURL(/saved=brand/);
+  const brandStart = mockLog().length;
+  await page.fill("textarea[name=notes]", "Mention the free cookie");
+  await page.click("button:has-text('Update my site')");
+  await page.waitForTimeout(3000);
+  check(/BRAND .*Deep green #0F5132/.test(mockLog().slice(brandStart)), "Brand kit is fed to the agent on every build");
+  // A normal browser; visits from headless browsers are skipped as likely bots.
+  const shopper = await browser.newContext({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36" });
+  const sp = await shopper.newPage();
+  await sp.goto(`${APP}/s/${slug}`);
+  await sp.waitForTimeout(1500);
+  check(Number(sql(`select coalesce(sum(count),0) from site_visits where site_id='${siteId}'`)) >= 1, "Visits to a published site are counted");
+  await sp.fill("form[data-lead] input[name=name]", "Maya Lopez");
+  await sp.fill("form[data-lead] input[name=email]", "maya@example.com");
+  await sp.fill("form[data-lead] input[name=pickup_day]", "Saturday");
+  await sp.fill("form[data-lead] textarea[name=message]", "Two sourdough loaves");
+  await sp.click("form[data-lead] button[type=submit]");
+  await sp.locator("text=Thank you! We got your message").waitFor({ timeout: 10000 }).catch(() => {});
+  await sp.screenshot({ path: `${SHOTS}/26-site-form-sent.png` });
+  check((await sp.locator("text=Thank you! We got your message").count()) === 1, "Site form sends and thanks the visitor");
+  check(sql(`select kind, name, fields->>'pickup_day' from leads where site_id='${siteId}'`) === "order|Maya Lopez|Saturday", "Form lands in the leads inbox with every field");
+  const leadLog = mockLog();
+  check(/EMAIL to=owner@webster\.test .*New order from your website: Maya Lopez/.test(leadLog), "Owner is emailed about the new lead");
+  check(/EMAIL to=maya@example\.com from="\\"Rosa's Bakery\\".*Rosa will confirm your pickup time today/.test(leadLog), "Visitor gets an instant reply in the business's name (brand-kit text)");
+  const spam = new FormData();
+  spam.append("name", "Bot"); spam.append("email", "bot@spam.test"); spam.append("company_website", "http://spam");
+  await fetch(`${APP}/api/leads/${siteId}`, { method: "POST", body: spam });
+  check(sql(`select count(*) from leads where site_id='${siteId}'`) === "1", "Spam bots are ignored (hidden field)");
+  await shopper.close();
+  await page.goto(`${APP}/dashboard/leads`);
+  await shot("27-leads-inbox");
+  check((await page.locator("[data-lead-row]:has-text('Maya Lopez')").count()) === 1 && (await page.locator("text=Instant reply sent").count()) === 1, "Leads inbox shows the lead and the instant reply");
+  await page.click("button:has-text('Ask for a Google review')");
+  await page.waitForURL(/saved=review-sent/);
+  check(/EMAIL to=maya@example\.com .*How did we do\? .*g\.page\/r\/rosas-bakery\/review/.test(mockLog()), "Review request emails the Google review link");
+  await page.click("button:has-text('Mark done')");
+  await page.waitForURL(/saved=lead-updated/);
+  check(sql(`select status from leads where site_id='${siteId}'`) === "done", "Leads can be marked done");
+
+  // 8f. Monthly results report, approve the next refresh, growth dashboard
+  sql(`insert into site_visits (site_id, day, path, count) values ('${siteId}', (date_trunc('month', now()) - interval '10 days')::date, '/#menu', 140), ('${siteId}', (date_trunc('month', now()) - interval '10 days')::date, '/', 60), ('${siteId}', (date_trunc('month', now()) - interval '40 days')::date, '/', 150)`);
+  sql(`insert into leads (site_id, kind, name, email, created_at) values ('${siteId}', 'booking', 'Ana', 'ana@example.com', date_trunc('month', now()) - interval '5 days'), ('${siteId}', 'contact', 'Ben', 'ben@example.com', date_trunc('month', now()) - interval '6 days')`);
+  sql(`update site_versions set created_at = date_trunc('month', now()) - interval '3 days' where site_id='${siteId}' and reason='refresh'`);
+  sql(`update sites set created_at = now() - interval '45 days' where id='${siteId}'`);
+  const reportStart = mockLog().length;
+  const rep = await cron("/api/cron/monthly-reports");
+  check(rep.reports?.length === 1 && rep.reports[0].ok, "Monthly report job ran", JSON.stringify(rep).slice(0, 200));
+  const repRow = sql(`select visits, visits_before, leads, bookings, top_page, array_length(changes,1) > 0, length(suggestion) > 20 from site_reports where site_id='${siteId}'`);
+  check(repRow === "200|150|1|1|/#menu|t|t", "Report has visits vs last month, leads, bookings, top page, changes and a suggestion", repRow);
+  const repLog = mockLog().slice(reportStart);
+  check(/ADVICE kind=report effort=low/.test(repLog) && sql(`select count(*) from ai_usage where kind='report'`) === "1", "Suggestion is written at low effort and its cost logged");
+  check(/EMAIL to=owner@webster\.test from="\\"Bright Agency\\".*subject="Rosa's Bakery: your results for/.test(repLog) && repLog.includes("Bright Agency · Monthly results") && repLog.includes("Approve next month"), "Report email is white-labeled with the agency's name and has the approve button");
+  check(sql(`select length(weekly_tip) > 20 from profiles where id='${userId}'`) === "t", "Weekly 'do this next' tip is written");
+  const rep2 = await cron("/api/cron/monthly-reports");
+  check(rep2.reports?.length === 0, "Each site gets one report a month (job is safe to rerun)");
+  await page.goto(`${APP}/dashboard/sites/${siteId}#results`);
+  await page.locator("[data-report]").scrollIntoViewIfNeeded();
+  await shot("28-site-report");
+  check((await page.locator("[data-report]:has-text('One thing to do next')").count()) === 1 && (await page.locator("[data-report]:has-text('up 33%')").count()) === 1, "Report shows in the app on the site page");
+  await page.fill("#next-refresh textarea[name=wishes]", "Feature the spring menu");
+  await page.click("button:has-text('Approve next refresh')");
+  await page.waitForURL(/saved=next-refresh/);
+  check(sql(`select refresh_notes, refresh_approved_at is not null from sites where id='${siteId}'`) === "Feature the spring menu|t", "Owner approves next month's refresh with wishes");
+  sql(`update sites set last_refreshed_at = now() - interval '40 days' where id='${siteId}'`);
+  await cron("/api/cron/monthly-refresh");
+  check(sql(`select refresh_notes = '' and pending_html like '%changes:%' from sites where id='${siteId}'`) === "t", "Approved wishes go into the refresh, then clear");
+  await page.goto(`${APP}/dashboard/sites/${siteId}`);
+  check((await page.locator("#refresh li:has-text('Bigger pre-order button')").count()) === 1, "Refresh review lists what the agent changed");
+  await page.click("button:has-text('Publish refresh')");
+  await page.waitForURL(/saved=published/);
+  check(sql(`select html not like '%changes:%' from sites where id='${siteId}'`) === "t" && sql(`select note from site_versions where site_id='${siteId}' order by created_at desc limit 1`).includes("Bigger pre-order button"), "Published site hides the change notes; history keeps them");
+  await page.goto(`${APP}/dashboard/growth`);
+  await shot("29-growth");
+  check((await page.locator("[data-tip]:has-text('Pre-order for the weekend')").count()) === 1 && (await page.locator("td:has-text(\"Rosa's Bakery\")").count()) === 1, "Growth dashboard shows totals, each site and this week's tip");
+
+  // 8g. Previews that win customers: claim, before/after, agency branding, opens
+  const ptoken = previewUrl.split("/preview/")[1];
+  sql(`insert into previews (token, source_url, business_name, summary, html, source_html, status, created_by) select 'agencytest' || md5(random()::text), source_url, business_name, summary, html, source_html, status, '${userId}' from previews where token='${ptoken}'`);
+  const agencyToken = sql(`select token from previews where created_by='${userId}' order by created_at desc limit 1`);
+  const prospect = await browser.newContext();
+  const pv = await prospect.newPage();
+  await pv.goto(`${APP}/preview/${agencyToken}`);
+  check((await pv.locator("text=A website preview from Bright Agency").count()) === 1 && (await pv.locator("text=Webster AI").count()) === 0, "Previews show the agency's name on Unlimited");
+  await pv.click("text=Side by side");
+  await pv.waitForURL(/view=side/);
+  await pv.waitForTimeout(2000);
+  await pv.screenshot({ path: `${SHOTS}/30-preview-before-after.png` });
+  check((await pv.locator("iframe").count()) === 2 && (await pv.locator("text=Before: their current site").count()) === 1, "Before/after view shows the old and new site side by side");
+  await pv.click("button:has-text('Claim this site') >> nth=0");
+  await pv.waitForURL(/\/login\?mode=signup/);
+  ok("Claim this site leads a new visitor to sign up");
+  await prospect.close();
+  check(sql(`select open_count >= 1 and first_opened_at is not null from previews where token='${agencyToken}'`) === "t", "Preview opens are recorded");
+  await page.goto(`${APP}/dashboard/clients`);
+  check((await page.locator("text=/Opened \\d+×/").count()) >= 1, "Agency sees when a preview was opened");
+  sql(`update profiles set plan='${planBefore2}', company_name='', agent_pack_credits=0, agent_tasks_used=0 where id='${userId}'`);
+  sql(`delete from previews where token='${agencyToken}'`);
   await page.goto(`${APP}/dashboard/sites/${siteId}`);
 
   // 9. Custom domain (no Vercel keys yet)

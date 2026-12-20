@@ -17,7 +17,9 @@ sql(`update profiles set plan='unlimited', plan_status='active', agent_name='Spa
 const site = sql(`select s.id from sites s where s.name='Rosa''s Bakery' limit 1`);
 // After the e2e run Rosa's Bakery belongs to the client; give it back to the owner for the pictures.
 sql(`update sites set owner_id='${ownerId}', billed_to=null where id='${site}'`);
-const refreshHtml = sampleSite("Rosa's Bakery", { refresh: true, version: 1 }).replace(" (update 1)", "");
+const refreshHtml = sampleSite("Rosa's Bakery", { refresh: true, version: 1 })
+  .replace(" (update 1)", "")
+  .replace("<!DOCTYPE html>", "<!DOCTYPE html>\n<!-- changes: New seasonal menu section | Bigger pre-order button | Clearer opening hours -->");
 fs.writeFileSync("/tmp/tour-refresh.sql", "update sites set pending_html = $html$" + refreshHtml + "$html$ where id='" + site + "';");
 execSync("psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -q -f /tmp/tour-refresh.sql");
 const slug = sql(`select slug from sites where id='${site}'`);
@@ -115,15 +117,33 @@ await go("/dashboard/agents?skill=ads");
 await shot("ai-agent-skill-picked");
 await go(`/dashboard/agents/${thread}`);
 await shot("ai-agent-answer");
+await go("/dashboard/growth");
+await shot("growth-dashboard-and-weekly-tip");
+await go(`/dashboard/sites/${site}`);
+await scrollTo("#results");
+await shot("monthly-results-report", { wait: 1200 });
+await scrollTo("#brand-kit");
+await shot("brand-kit");
+await go("/dashboard/leads");
+await shot("leads-inbox-and-review-requests");
+await go(`/s/${slug}`);
+await scrollTo("form[data-lead]");
+await shot("site-form-goes-to-leads-inbox", { wait: 1200 });
 await go("/dashboard/clients");
 await shot("clients-and-check-ins");
 await go(`/preview/${preview}`);
 await shot("free-preview-from-any-website", { wait: 1800 });
+await go(`/preview/${preview}?view=side`);
+await shot("free-preview-before-and-after", { wait: 2500 });
 await go("/dashboard/account");
 await scrollTo("#ownership");
 await shot("website-ownership-handover");
 await go("/dashboard/account");
 await shot("billing");
+await scrollTo("#add-ons");
+await shot("billing-add-ons-ai-packs-and-extra-sites");
+await go("/dashboard/admin");
+await shot("staff-only-ai-cost-per-account");
 await go("/dashboard/settings");
 await shot("settings");
 await go("/help");

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { sendPurchaseConfirmation } from "@/lib/emails";
-import { getPlan } from "@/lib/plans";
+import { AI_PACK, getPlan } from "@/lib/plans";
 import { getStripe } from "@/lib/stripe";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -36,6 +36,19 @@ export async function POST(request: Request) {
     case "checkout.session.completed": {
       const s = event.data.object;
       const userId = s.metadata?.user_id ?? s.client_reference_id;
+      // Add-ons first: they carry a kind and no plan.
+      if (userId && (s.metadata?.kind === "ai_pack" || s.metadata?.kind === "extra_sites")) {
+        const quantity = Math.max(1, Number(s.metadata.quantity ?? 1));
+        const { error: seen } = await db.from("addon_purchases").insert({ session_id: s.id, user_id: userId, kind: s.metadata.kind, quantity });
+        if (seen) break; // Stripe retried an event we already handled.
+        if (s.metadata.kind === "ai_pack") {
+          await db.rpc("add_pack_credits", { p_user: userId, p_amount: AI_PACK.requests * quantity });
+        } else {
+          const subId = typeof s.subscription === "string" ? s.subscription : s.subscription?.id;
+          await db.from("profiles").update({ extra_sites: quantity, extra_sites_subscription_id: subId ?? null }).eq("id", userId);
+        }
+        break;
+      }
       const plan = getPlan(s.metadata?.plan ?? "");
       if (!userId || !plan) break;
       const email = s.customer_details?.email ?? s.customer_email;
@@ -75,6 +88,14 @@ export async function POST(request: Request) {
     case "customer.subscription.updated":
     case "customer.subscription.deleted": {
       const sub = event.data.object;
+      if (sub.metadata?.kind === "extra_sites") {
+        const live = event.type !== "customer.subscription.deleted" && (sub.status === "active" || sub.status === "trialing" || sub.status === "past_due");
+        await db
+          .from("profiles")
+          .update(live ? { extra_sites: sub.items.data[0]?.quantity ?? 0 } : { extra_sites: 0, extra_sites_subscription_id: null })
+          .eq("extra_sites_subscription_id", sub.id);
+        break;
+      }
       const status =
         event.type === "customer.subscription.deleted"
           ? "canceled"

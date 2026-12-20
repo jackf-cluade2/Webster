@@ -5,6 +5,8 @@ import { validateAgentName } from "@/lib/agent-name";
 import { hasActivePlan, siteLimitFor } from "@/lib/billing";
 import { attachDomain, detachDomain, isValidDomain, slugify } from "@/lib/domains";
 import { getPlan } from "@/lib/plans";
+import { changesFromHtml } from "@/lib/agent";
+import { BRAND_FIELDS, stripChangesNote } from "@/lib/brand";
 import { siteRole, sitesCountedFor } from "@/lib/access";
 import { createTransfers, handoverOptions, validEmail } from "@/lib/transfers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -54,7 +56,10 @@ export async function createSite(formData: FormData) {
   const limit = siteLimitFor(profile);
   const count = await sitesCountedFor(user.id);
   if (limit !== null && count >= limit) {
-    redirect(`/dashboard?error=${encodeURIComponent(`Your plan allows ${limit} sites. Upgrade for more.`)}`);
+    const more = getPlan(profile.plan ?? "")?.extraSites
+      ? `Your plan includes ${limit} active sites. Add more for $5 a month each on the Billing page.`
+      : `Your plan allows ${limit} sites. Upgrade for more.`;
+    redirect(`/dashboard?error=${encodeURIComponent(more)}`);
   }
 
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
@@ -104,8 +109,9 @@ export async function publishRefresh(formData: FormData) {
   if (!site.pending_html) back(site.id, "");
   const db = createServiceClient();
   const now = new Date().toISOString();
-  await db.from("sites").update({ html: site.pending_html, pending_html: null, pending_created_at: null, updated_at: now }).eq("id", site.id);
-  await db.from("site_versions").insert({ site_id: site.id, html: site.pending_html, reason: "refresh" });
+  const html = stripChangesNote(site.pending_html);
+  await db.from("sites").update({ html, pending_html: null, pending_created_at: null, updated_at: now }).eq("id", site.id);
+  await db.from("site_versions").insert({ site_id: site.id, html, reason: "refresh", note: changesFromHtml(site.pending_html).join(" | ") || "Monthly refresh" });
   back(site.id, "saved=published");
 }
 
@@ -167,4 +173,28 @@ export async function cancelTransfer(formData: FormData) {
   const { site } = await ownedSite(String(formData.get("site_id")));
   await createServiceClient().from("site_transfers").update({ status: "canceled" }).eq("site_id", site.id).eq("status", "pending");
   back(site.id, "saved=transfer-canceled");
+}
+
+/** Saves the site's brand kit. The agent reads it on every build, refresh and skill request. */
+export async function saveBrandKit(formData: FormData) {
+  const { site } = await workableSite(String(formData.get("site_id")));
+  const kit: Record<string, string> = {};
+  for (const f of BRAND_FIELDS) {
+    const v = String(formData.get(f.key) ?? "").trim().slice(0, 1000);
+    if (!v) continue;
+    if ((f.key === "logo_url" || f.key === "google_review_url") && !/^https:\/\/[^\s"'<>]+$/.test(v)) {
+      back(site.id, `error=${encodeURIComponent(`${f.label} must be a link starting with https://`)}#brand-kit`);
+    }
+    kit[f.key] = v;
+  }
+  await createServiceClient().from("sites").update({ brand_kit: kit }).eq("id", site.id);
+  back(site.id, "saved=brand#brand-kit");
+}
+
+/** From the monthly report: approve next month's refresh, with optional wishes for it. */
+export async function approveNextRefresh(formData: FormData) {
+  const { site } = await workableSite(String(formData.get("site_id")));
+  const notes = String(formData.get("wishes") ?? "").trim().slice(0, 2000);
+  await createServiceClient().from("sites").update({ refresh_notes: notes, refresh_approved_at: new Date().toISOString() }).eq("id", site.id);
+  back(site.id, "saved=next-refresh#next-refresh");
 }

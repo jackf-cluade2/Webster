@@ -4,6 +4,8 @@ import { friendlyAgentError, runSkillAgent, type ChatMessage } from "@/lib/agent
 import { hasActivePlan } from "@/lib/billing";
 import { publicSiteUrl } from "@/lib/domains";
 import { getPlan } from "@/lib/plans";
+import { withMeter } from "@/lib/ai-meter";
+import { brandKitText } from "@/lib/brand";
 import { validateAgentName } from "@/lib/agent-name";
 import { ALL_EXPERTISE, SKILLS, getSkill, splitSkills } from "@/lib/team";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -21,18 +23,23 @@ async function me() {
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
-/** Checks and counts one AI agent request against the plan's monthly allowance. Returns an error message or null. */
+/** Checks and counts one AI agent request: the plan's monthly allowance first, then any extra request packs. Returns an error message or null. */
 async function spendOneRequest(profile: Record<string, unknown> & { id: string; plan: string | null }) {
   if (!hasActivePlan(profile as never)) return "Pick a plan to use your AI agent.";
   const plan = getPlan(profile.plan ?? "");
-  // null means no set limit (Webster Unlimited), so don't fall back to 0 for it.
   const limit = plan ? plan.agentTasks : 0;
   const month = thisMonth();
   const used = profile.agent_tasks_month === month ? Number(profile.agent_tasks_used ?? 0) : 0;
+  const packs = Number(profile.agent_pack_credits ?? 0);
+  const db = createServiceClient();
   if (limit !== null && used >= limit) {
-    return `You've used all ${limit} AI agent requests for this month. They reset on the 1st, or upgrade for more.`;
+    if (packs > 0) {
+      await db.from("profiles").update({ agent_pack_credits: packs - 1 }).eq("id", profile.id);
+      return null;
+    }
+    return `You've used all ${limit} AI agent requests for this month. Add 50 more for $15 on the Billing page, or wait until they reset on the 1st.`;
   }
-  await createServiceClient().from("profiles").update({ agent_tasks_month: month, agent_tasks_used: used + 1 }).eq("id", profile.id);
+  await db.from("profiles").update({ agent_tasks_month: month, agent_tasks_used: used + 1 }).eq("id", profile.id);
   return null;
 }
 
@@ -48,7 +55,7 @@ async function businessContext(userId: string, siteId: string, typed: string) {
       if (allowed) {
         return {
           siteId: site.id as string,
-          text: `Name: ${site.name}\nIndustry: ${site.industry || "not given"}\nAbout: ${site.description || "not given"}\nGoals: ${site.goals || "not given"}\nBrand style: ${site.style || "not given"}\nWebsite: ${publicSiteUrl(site.slug, site.custom_domain)}`,
+          text: `Name: ${site.name}\nIndustry: ${site.industry || "not given"}\nAbout: ${site.description || "not given"}\nGoals: ${site.goals || "not given"}\nBrand style: ${site.style || "not given"}\nWebsite: ${publicSiteUrl(site.slug, site.custom_domain)}${brandKitText(site.brand_kit) ? `\n\nBrand kit (always follow it):\n${brandKitText(site.brand_kit)}` : ""}`,
         };
       }
     }
@@ -73,15 +80,15 @@ function composeRequest(form: FormData) {
 }
 
 /** Ask the agent and split its answer into the skills it used and the work itself. */
-async function ask(profile: { agent_name: string; plan: string | null }, businessText: string, messages: ChatMessage[]) {
-  const raw = await runSkillAgent({
+async function ask(profile: { id: string; agent_name: string; plan: string | null }, businessText: string, messages: ChatMessage[], siteId: string | null = null) {
+  const raw = await withMeter({ userId: profile.id, siteId, kind: "agent" }, () => runSkillAgent({
     agentName: profile.agent_name,
     expertise: ALL_EXPERTISE,
     skillIds: SKILLS.map((s) => s.id),
     businessContext: businessText,
     messages,
     mixModels: getPlan(profile.plan ?? "")?.mixedModels === true,
-  });
+  }));
   return { raw, ...splitSkills(raw) };
 }
 
@@ -97,7 +104,7 @@ export async function startThread(formData: FormData) {
   const business = await businessContext(user.id, String(formData.get("site_id") ?? ""), String(formData.get("business") ?? ""));
   let answer: Awaited<ReturnType<typeof ask>>;
   try {
-    answer = await ask(profile, business.text, [{ role: "user", content }]);
+    answer = await ask(profile, business.text, [{ role: "user", content }], business.siteId);
   } catch (err) {
     console.error("Agent failed", err);
     redirect(`${back}?error=${encodeURIComponent(friendlyAgentError(err))}`);
@@ -145,7 +152,7 @@ export async function replyThread(formData: FormData) {
   ];
   let answer: Awaited<ReturnType<typeof ask>>;
   try {
-    answer = await ask(profile, business.text, messages);
+    answer = await ask(profile, business.text, messages, business.siteId);
   } catch (err) {
     console.error("Agent failed", err);
     redirect(`/dashboard/agents/${id}?error=${encodeURIComponent(friendlyAgentError(err))}`);
