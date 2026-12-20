@@ -10,6 +10,8 @@ import { BRAND_FIELDS, stripChangesNote } from "@/lib/brand";
 import { siteRole, sitesCountedFor } from "@/lib/access";
 import { createTransfers, handoverOptions, validEmail } from "@/lib/transfers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { removeMediaFiles } from "@/lib/media";
+import { PAGE_OPTIONS } from "@/lib/pages";
 
 async function requireUser() {
   const supabase = await createClient();
@@ -86,7 +88,9 @@ export async function createSite(formData: FormData) {
 export async function deleteSite(formData: FormData) {
   const { supabase, site } = await ownedSite(String(formData.get("site_id")));
   if (site.custom_domain) await detachDomain(site.custom_domain);
+  const { data: media } = await createServiceClient().from("site_media").select("path").eq("site_id", site.id);
   await supabase.from("sites").delete().eq("id", site.id);
+  await removeMediaFiles((media ?? []).map((m) => m.path));
   redirect("/dashboard");
 }
 
@@ -111,14 +115,15 @@ export async function publishRefresh(formData: FormData) {
   const db = createServiceClient();
   const now = new Date().toISOString();
   const html = stripChangesNote(site.pending_html);
-  await db.from("sites").update({ html, pending_html: null, pending_created_at: null, updated_at: now }).eq("id", site.id);
-  await db.from("site_versions").insert({ site_id: site.id, html, reason: "refresh", note: changesFromHtml(site.pending_html).join(" | ") || "Monthly refresh" });
+  const redesign = site.pending_kind === "redesign";
+  await db.from("sites").update({ html, pending_html: null, pending_kind: "refresh", pending_created_at: null, updated_at: now }).eq("id", site.id);
+  await db.from("site_versions").insert({ site_id: site.id, html, reason: redesign ? "redesign" : "refresh", note: changesFromHtml(site.pending_html).join(" | ") || (redesign ? "Quarterly redesign" : "Monthly refresh") });
   back(site.id, "saved=published");
 }
 
 export async function discardRefresh(formData: FormData) {
   const { site } = await workableSite(String(formData.get("site_id")));
-  await createServiceClient().from("sites").update({ pending_html: null, pending_created_at: null }).eq("id", site.id);
+  await createServiceClient().from("sites").update({ pending_html: null, pending_kind: "refresh", pending_created_at: null }).eq("id", site.id);
   back(site.id, "saved=discarded");
 }
 
@@ -198,4 +203,37 @@ export async function approveNextRefresh(formData: FormData) {
   const notes = String(formData.get("wishes") ?? "").trim().slice(0, 2000);
   await createServiceClient().from("sites").update({ refresh_notes: notes, refresh_approved_at: new Date().toISOString() }).eq("id", site.id);
   back(site.id, "saved=next-refresh#next-refresh");
+}
+
+/** Which pages the site has besides Home. The agent adds or removes them on the next update. */
+export async function savePages(formData: FormData) {
+  const { site } = await workableSite(String(formData.get("site_id")));
+  const allowed = new Set(PAGE_OPTIONS.filter((p) => p.id !== "shop" && p.id !== "book").map((p) => p.id));
+  const pages = formData.getAll("pages").map(String).filter((p) => allowed.has(p));
+  await createServiceClient().from("sites").update({ pages: [...new Set(pages)] }).eq("id", site.id);
+  back(site.id, "saved=pages#pages");
+}
+
+/** Renames what a photo shows, so the agent puts it in the right place. */
+export async function saveMediaLabel(formData: FormData) {
+  const { site } = await workableSite(String(formData.get("site_id")));
+  const label = String(formData.get("label") ?? "").trim().slice(0, 200);
+  await createServiceClient().from("site_media").update({ label }).eq("id", String(formData.get("media_id"))).eq("site_id", site.id);
+  back(site.id, "saved=photo#photos");
+}
+
+export async function deleteMedia(formData: FormData) {
+  const { site } = await workableSite(String(formData.get("site_id")));
+  const db = createServiceClient();
+  const { data: m } = await db.from("site_media").select("id, path, url, kind").eq("id", String(formData.get("media_id"))).eq("site_id", site.id).maybeSingle();
+  if (m) {
+    await db.from("site_media").delete().eq("id", m.id);
+    await removeMediaFiles([m.path]);
+    const kit = (site.brand_kit ?? {}) as Record<string, string>;
+    if (kit.logo_url === m.url) {
+      delete kit.logo_url;
+      await db.from("sites").update({ brand_kit: kit }).eq("id", site.id);
+    }
+  }
+  back(site.id, "saved=photo-removed#photos");
 }

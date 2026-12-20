@@ -2,13 +2,18 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { recordUsage } from "@/lib/ai-meter";
+import { joinBundle, parseBundle, type Page, type PageDef } from "@/lib/pages";
 
-// The Webster AI agent: builds a full single-page site from a business brief,
-// and refreshes an existing site each month.
+// The Webster AI agent: builds a full site (a home page plus any extra pages) from a business brief,
+// refreshes it each month, and redesigns it each quarter on Professional and Unlimited.
 
 const MODEL = process.env.WEBSTER_AGENT_MODEL ?? "claude-opus-5-5";
-// Claude runs at its highest effort ("max"): the agent's best mode.
-const EFFORT = "max" as const;
+// Claude runs at its highest effort ("max"), the agent's best mode, unless WEBSTER_AGENT_EFFORT says otherwise
+// (for example "high" to lower AI cost per site once real costs are known; see /dashboard/admin).
+const EFFORTS = ["low", "medium", "high", "max"] as const;
+const EFFORT: (typeof EFFORTS)[number] = (EFFORTS as readonly string[]).includes(process.env.WEBSTER_AGENT_EFFORT ?? "")
+  ? (process.env.WEBSTER_AGENT_EFFORT as (typeof EFFORTS)[number])
+  : "max";
 // A second model mixed in for the agent's skills (ads, scripts, marketing, SEO) on Webster Unlimited.
 // Only used when OPENAI_API_KEY is set; every other plan, and any time GPT is off, runs on Claude alone.
 const OPENAI_MODEL = process.env.WEBSTER_OPENAI_MODEL ?? "gpt-6.3-astra";
@@ -37,10 +42,35 @@ export type SiteBrief = {
   style?: string;
   /** The owner's brand kit, already written as plain text lines (see brandKitText). */
   brand?: string;
+  /** The owner's own uploaded photos, one per line: "URL — what it shows". */
+  photos?: string;
+  /** Extra pages beyond the home page. */
+  pages?: PageDef[];
+  /** The site sells products online (Webster's store widget). */
+  store?: boolean;
+  /** The site takes bookings online (Webster's booking widget). */
+  bookings?: boolean;
 };
 
 function brandLines(brief: SiteBrief) {
-  return brief.brand ? `\n\nBrand kit (follow it: use this logo, these colors, fonts and tone, and feature these offers):\n${brief.brand}` : "";
+  const parts: string[] = [];
+  if (brief.brand) parts.push(`Brand kit (follow it: use this logo, these colors, fonts and tone, and feature these offers):\n${brief.brand}`);
+  if (brief.photos) {
+    parts.push(`The owner's own photos. Use these instead of stock photos wherever they fit, with these exact URLs, and write alt text from the description:\n${brief.photos}`);
+  }
+  const pages = brief.pages ?? [];
+  parts.push(
+    pages.length
+      ? `The site has these pages, linked from a navigation bar on every page with these exact paths: Home "/", ${pages.map((p) => `${p.label} "${p.path}"`).join(", ")}. Write each link as a root path like href="${pages[0].path}".`
+      : `The site is one page. Link to sections with #anchors.`,
+  );
+  if (brief.store) {
+    parts.push(`The business sells online with Webster's built-in store. Put exactly one empty <div data-webster-store></div> where the products should appear${pages.some((p) => p.id === "shop") ? ' (on the "/shop" page)' : ""}; Webster fills it with the live products, prices and Buy buttons. Don't write any products, prices or buy buttons yourself.`);
+  }
+  if (brief.bookings) {
+    parts.push(`The business takes bookings online with Webster's built-in booking calendar. Put exactly one empty <div data-webster-booking></div> where customers should book${pages.some((p) => p.id === "book") ? ' (on the "/book" page)' : ""}; Webster fills it with the live calendar. Link "Book now" buttons to it.`);
+  }
+  return parts.length ? `\n\n${parts.join("\n\n")}` : "";
 }
 
 function systemPrompt(agentName: string) {
@@ -55,15 +85,16 @@ Keep the site honest and safe for the business to publish:
 - Where a detail is missing (phone, email, address, opening hours, prices), show a clearly marked placeholder such as "[Your phone number]" so the owner can fill it in.
 - Don't make medical, legal or financial promises, and don't claim to be "the best" or "number one" unless the owner said so.
 - Forms: give every contact, booking or order form the attribute data-lead="contact", data-lead="booking" or data-lead="order", no action attribute, and named fields (name, email, phone, message, plus any others the form needs). Webster delivers these to the owner's leads inbox and replies to the visitor; don't add your own submit script.
-- Add a simple footer with the business name and a © line.`;
+- Add a simple footer with the business name and a © line.
+- In :root, set the CSS variable --webster-accent to the site's main accent color (Webster's store and booking widgets use it).`;
 }
 
-async function runAgent(agentName: string, userPrompt: string): Promise<string> {
+async function runAgent(agentName: string, userPrompt: string, effort: (typeof EFFORTS)[number] = EFFORT): Promise<string> {
   const stream = getClient().beta.messages.stream({
     model: MODEL,
     max_tokens: 64000,
     thinking: { type: "adaptive" },
-    output_config: { effort: EFFORT },
+    output_config: { effort },
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     system: systemPrompt(agentName),
@@ -89,33 +120,89 @@ async function runAgent(agentName: string, userPrompt: string): Promise<string> 
   return text.slice(start, end + "</html>".length);
 }
 
-export function buildSite(agentName: string, brief: SiteBrief, extra?: string) {
-  return runAgent(
-    agentName,
-    `Build a website for this business.
-
-Business name: ${brief.businessName}
+function briefText(brief: SiteBrief) {
+  return `Business name: ${brief.businessName}
 Industry: ${brief.industry}
 What they do: ${brief.description}
 Goals: ${brief.goals || "Get more customers and make it easy to contact or buy."}
-Style wishes: ${brief.style || "Your call: pick what fits the business."}${brandLines(brief)}${extra ? `\n\n${extra}` : ""}`,
+Style wishes: ${brief.style || "Your call: pick what fits the business."}${brandLines(brief)}`;
+}
+
+/** Builds one extra page in the same design as the home page. */
+function buildPage(agentName: string, brief: SiteBrief, page: PageDef, homePage: string, notes?: string) {
+  return runAgent(
+    agentName,
+    `Build the "${page.label}" page (path ${page.path}) of this business's website. It must look like part of the same site as the home page below: copy its <head> styles, fonts, colors, navigation bar and footer exactly, and mark "${page.label}" as the current page in the navigation. What this page is for: ${page.hint}.${notes ? `\n\nThe owner's notes (follow the ones that concern this page): ${notes}` : ""}
+
+${briefText(brief)}
+
+<home_page>
+${homePage}
+</home_page>`,
   );
 }
 
-export function refreshSite(agentName: string, brief: SiteBrief, currentHtml: string, notes?: string) {
-  return runAgent(
-    agentName,
-    `It's time for this business's monthly refresh. Here is their current site. Produce an updated version that keeps their brand recognisable but feels fresh: improve the design, update seasonal or dated copy, tighten the calls to action, and add one new idea that could help them grow. Keep every fact the owner has filled in (contact details, prices, hours) exactly as it is.${notes ? `\n\nOwner's notes for this month: ${notes}` : ""}
+async function withPages(agentName: string, brief: SiteBrief, home: string, existing: Page[], notes: string | undefined, mode: "build" | "update") {
+  const extra = brief.pages ?? [];
+  const built = await Promise.all(
+    extra.map(async (p): Promise<Page> => {
+      const old = existing.find((e) => e.path === p.path);
+      const html =
+        mode === "update" && old
+          ? await runAgent(
+              agentName,
+              `The home page of this website was just updated (below). Update the "${p.label}" page (path ${p.path}) to match it: use the home page's new <head> styles, fonts, colors, navigation bar and footer exactly, and mark "${p.label}" as the current page. Keep this page's own content and every fact on it unless the owner's notes change it.${notes ? `\n\nThe owner's notes (follow the ones that concern this page): ${notes}` : ""}
 
-Business name: ${brief.businessName}
-Industry: ${brief.industry}${brandLines(brief)}
+${briefText(brief)}
+
+<home_page>
+${home}
+</home_page>
+
+<current_page>
+${old.html}
+</current_page>`,
+            )
+          : await buildPage(agentName, brief, p, home, notes);
+      return { path: p.path, html };
+    }),
+  );
+  return joinBundle([{ path: "/", html: home }, ...built]);
+}
+
+/** Builds a new site: the home page first, then every extra page in its design, at the same time. */
+export async function buildSite(agentName: string, brief: SiteBrief, extra?: string) {
+  const home = await runAgent(agentName, `Build ${brief.pages?.length ? "the home page of a website" : "a website"} for this business.\n\n${briefText(brief)}${extra ? `\n\n${extra}` : ""}`);
+  return brief.pages?.length ? withPages(agentName, brief, home, [], undefined, "build") : home;
+}
+
+export type UpdateMode = "edit" | "refresh" | "redesign";
+
+const UPDATE_ASK: Record<UpdateMode, string> = {
+  edit: "The owner asked for changes to their website. Make the changes in their notes and keep everything else as it is.",
+  refresh:
+    "It's time for this business's monthly refresh. Produce an updated version that keeps their brand recognisable but feels fresh: improve the design, update seasonal or dated copy, tighten the calls to action, and add one new idea that could help them grow.",
+  redesign:
+    "It's time for this business's quarterly redesign. Give the site a brand-new look: a new layout, new section designs, new typography pairing and fresh animations, while keeping the business's brand colors and logo recognisable and keeping all of its content.",
+};
+
+/** Updates an existing site: the owner's edits, the monthly refresh or the quarterly redesign. Every page follows the home page. */
+export async function refreshSite(agentName: string, brief: SiteBrief, currentBundle: string, notes?: string, mode: UpdateMode = "refresh") {
+  const pages = parseBundle(currentBundle);
+  const currentHome = pages[0]?.html ?? currentBundle;
+  const home = await runAgent(
+    agentName,
+    `${UPDATE_ASK[mode]} Keep every fact the owner has filled in (contact details, prices, hours) exactly as it is.${notes ? `\n\nOwner's notes: ${notes}` : ""}
+
+${briefText(brief)}
 
 Right after <!DOCTYPE html>, add one HTML comment that lists what you changed, in plain words for the owner, separated by " | ", like: <!-- changes: New winter menu section | Shorter booking form | Bigger call button -->
 
-<current_site>
-${currentHtml}
-</current_site>`,
+<current_site${brief.pages?.length ? "_home_page" : ""}>
+${currentHome}
+</current_site${brief.pages?.length ? "_home_page" : ""}>`,
   );
+  return brief.pages?.length ? withPages(agentName, brief, home, pages, notes, "update") : home;
 }
 
 // ---- Free preview from an existing website ----

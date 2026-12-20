@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { refreshSite } from "@/lib/agent";
 import { withMeter } from "@/lib/ai-meter";
 import { siteBrief } from "@/lib/brand";
+import { loadMedia } from "@/lib/media";
+import { nextRedesignAt } from "@/lib/redesign";
+import { getPlan } from "@/lib/plans";
 import { hasActivePlan } from "@/lib/billing";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -9,7 +12,8 @@ import { createServiceClient } from "@/lib/supabase/server";
 export const maxDuration = 800;
 
 // Runs daily (see vercel.json). Prepares a refresh for every live site that hasn't been
-// refreshed in 30 days and whose owner still has an active plan. The refresh is saved as
+// refreshed in 30 days and whose owner still has an active plan. On Professional and Webster Unlimited,
+// every third month it's a full redesign instead (quarterly redesign). The refresh is saved as
 // a draft and the owner is emailed: nothing goes live until they approve it. A few sites per run keeps it
 // inside the time limit; the rest are picked up the next day.
 const BATCH = 5;
@@ -36,19 +40,25 @@ export async function GET(request: Request) {
   const due = (sites ?? []).filter((s) => (s.payer ? hasActivePlan(s.payer) : hasActivePlan(s.owner))).slice(0, BATCH);
   for (const site of due) {
     try {
+      const payer = site.payer ?? site.owner;
+      const redesign = !!getPlan(payer.plan ?? "")?.quarterlyRedesign && nextRedesignAt(site) <= new Date();
+      const kind = redesign ? "redesign" : "refresh";
       // Monthly refreshes are part of every plan; their AI cost is logged like everything else.
-      const html = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: site.id, kind: "refresh" }, () =>
-        refreshSite(site.owner.agent_name, siteBrief(site), site.html, site.refresh_notes || undefined),
+      const html = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: site.id, kind }, async () =>
+        refreshSite(site.owner.agent_name, siteBrief(site, await loadMedia(site.id)), site.html, site.refresh_notes || undefined, kind),
       );
       const now = new Date().toISOString();
-      await db.from("sites").update({ pending_html: html, pending_created_at: now, last_refreshed_at: now, refresh_notes: "", refresh_approved_at: null }).eq("id", site.id);
+      await db
+        .from("sites")
+        .update({ pending_html: html, pending_kind: kind, pending_created_at: now, last_refreshed_at: now, refresh_notes: "", refresh_approved_at: null, ...(redesign ? { last_redesigned_at: now } : {}) })
+        .eq("id", site.id);
       const email = site.owner.email as string | null;
       if (email) {
         const link = `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/dashboard/sites/${site.id}`;
         await sendEmail(
           email,
-          `${site.name}: your monthly refresh is ready to review`,
-          `<p>${escapeHtml(site.owner.agent_name)}, your Webster AI agent, has prepared this month's refresh of <strong>${escapeHtml(site.name)}</strong>.</p><p>Nothing changes on your live site until you approve it.</p><p><a href="${link}">Review and publish</a></p>`,
+          redesign ? `${site.name}: your quarterly redesign is ready to review` : `${site.name}: your monthly refresh is ready to review`,
+          `<p>${escapeHtml(site.owner.agent_name)}, your Webster AI agent, has prepared ${redesign ? "this quarter's brand-new design" : "this month's refresh"} of <strong>${escapeHtml(site.name)}</strong>.</p><p>Nothing changes on your live site until you approve it.</p><p><a href="${link}">Review and publish</a></p>`,
         );
       }
       // Agencies that kept access hear about it too, so they can call the client and walk them through it.

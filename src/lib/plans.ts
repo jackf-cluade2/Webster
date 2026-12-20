@@ -22,6 +22,10 @@ export type Plan = {
   growthReport?: boolean;
   /** Reports, emails and previews can carry the agency's company name instead of Webster's. */
   whiteLabel?: boolean;
+  /** Online store (payments to the owner's own Stripe account) and online bookings. */
+  storeAndBookings?: boolean;
+  /** A brand-new design drafted every 3 months, published only when the owner approves. */
+  quarterlyRedesign?: boolean;
   /** Free website previews from a web address, per day. */
   previewsPerDay: number;
   badge?: string;
@@ -34,10 +38,6 @@ export type Plan = {
   terms: string;
   stripePriceEnv: string;
 };
-
-// NOTE before launch: "Online store and bookings" (beyond booking and order forms going to the leads
-// inbox) and "Quarterly redesign" are promised below but not fully built yet. Build them, or remove them
-// from this list, before taking real payments.
 
 export type ExtraSites = { price: number; blockSize: number; stripePriceEnv: string };
 /** Standard, Advanced and Professional: $5 a month per extra active site. */
@@ -69,6 +69,7 @@ export const PLANS: Plan[] = [
       "1 to 24 websites, then $5 a month per extra site",
       "Basic AI agent, powered by Claude (name it anything)",
       "Your agent also writes ads, scripts, marketing and SEO: unlimited requests (fair use)",
+      "Multi-page sites with your own photos and logo",
       "Unlimited updates while active",
       "A fresh design every month",
       "Hand sites to clients for free",
@@ -110,6 +111,8 @@ export const PLANS: Plan[] = [
     trialDays: 0,
     growthReport: true,
     whiteLabel: true,
+    storeAndBookings: true,
+    quarterlyRedesign: true,
     previewsPerDay: 10,
     badge: "Best value",
     features: [
@@ -117,8 +120,9 @@ export const PLANS: Plan[] = [
       "1 to 96 websites, then $5 a month per extra site",
       "Basic AI agent: unlimited requests (fair use)",
       "White-label for client work",
-      "Online store and bookings",
-      "Quarterly redesign",
+      "Online store: payments go straight to your bank",
+      "Online bookings with email confirmations",
+      "A brand-new design every 3 months",
     ],
     terms: "One payment of $348 for 12 months. Does not renew automatically.",
     stripePriceEnv: "STRIPE_PRICE_PROFESSIONAL",
@@ -136,6 +140,8 @@ export const PLANS: Plan[] = [
     mixedModels: true,
     growthReport: true,
     whiteLabel: true,
+    storeAndBookings: true,
+    quarterlyRedesign: true,
     spotlight: {
       title: "Best advanced AI agents",
       text: "Your agent runs on Claude's top mode and OpenAI's GPT-6.3 Astra together, then gives you the best of both in one answer.",

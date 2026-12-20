@@ -5,10 +5,13 @@ import { sendPurchaseConfirmation } from "@/lib/emails";
 import { endExtraSites, moveExtraSites } from "@/lib/extra-sites";
 import { getPlan } from "@/lib/plans";
 import { getStripe } from "@/lib/stripe";
+import { recordStoreOrder } from "@/lib/store-orders";
 import { createServiceClient } from "@/lib/supabase/server";
 
 // Stripe sends billing events here. Point a webhook at /api/stripe/webhook with these events:
 // checkout.session.completed, customer.subscription.updated, customer.subscription.deleted
+// For the online store, add a second "Connected accounts" webhook to the same address with account.updated,
+// and put its signing secret in STRIPE_CONNECT_WEBHOOK_SECRET.
 
 const toDate = (s?: number | null) => (s ? new Date(s * 1000) : null);
 
@@ -25,18 +28,28 @@ export async function POST(request: Request) {
   const signature = request.headers.get("stripe-signature");
   if (!secret || !signature) return NextResponse.json({ error: "Not configured" }, { status: 400 });
 
-  let event: Stripe.Event;
-  try {
-    event = getStripe().webhooks.constructEvent(await request.text(), signature, secret);
-  } catch {
-    return NextResponse.json({ error: "Bad signature" }, { status: 400 });
+  const raw = await request.text();
+  let event: Stripe.Event | null = null;
+  for (const key of [secret, process.env.STRIPE_CONNECT_WEBHOOK_SECRET].filter(Boolean) as string[]) {
+    try {
+      event = getStripe().webhooks.constructEvent(raw, signature, key);
+      break;
+    } catch {
+      // try the next signing secret
+    }
   }
+  if (!event) return NextResponse.json({ error: "Bad signature" }, { status: 400 });
 
   const db = createServiceClient();
 
   switch (event.type) {
     case "checkout.session.completed": {
       const s = event.data.object;
+      // A customer bought something from a business's online store (paid to the owner's own Stripe account).
+      if (s.metadata?.kind === "store_order") {
+        await recordStoreOrder(db, s);
+        break;
+      }
       const userId = s.metadata?.user_id ?? s.client_reference_id;
       // Extra sites first: they carry a kind and no plan.
       if (userId && s.metadata?.kind === "extra_sites") {
@@ -95,6 +108,12 @@ export async function POST(request: Request) {
       if (before && before.plan && before.plan !== plan.id) {
         await moveExtraSites(db, before, plan, await sitesCountedFor(userId));
       }
+      break;
+    }
+    case "account.updated": {
+      // A business finished (or lost) its Stripe setup for the online store.
+      const a = event.data.object;
+      await db.from("profiles").update({ stripe_connect_ready: !!(a.charges_enabled && a.details_submitted) }).eq("stripe_connect_id", a.id);
       break;
     }
     case "customer.subscription.updated":
