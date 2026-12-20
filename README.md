@@ -26,12 +26,12 @@ Webster builds websites for business owners with an AI agent, then refreshes the
 
 | Plan | Price | Sites | Billing |
 | --- | --- | --- | --- |
-| Standard | $36 | 1–24 | Monthly subscription, 3-day free trial (card up front, charged day 4) |
-| Advanced | $192 | 1–48 | One payment, 6 months, custom domain + growth report |
-| Professional | $348 | 1–96 | One payment, 12 months, white-label, store/bookings, quarterly redesign |
-| Webster Unlimited | $650 | 10, then $5/month each | One payment, 12 months. Most required for agencies (store and cold-calling agencies): 350 AI requests a month (fair use), Claude + GPT-6.3 Astra, 100 previews a day, client tools, white-label |
+| Standard | $36 | 1–24, then $5/month each | Monthly subscription, 3-day free trial (card up front, charged day 4) |
+| Advanced | $192 | 1–48, then $5/month each | One payment, 6 months, custom domain + growth report |
+| Professional | $348 | 1–96, then $5/month each | One payment, 12 months, white-label, store/bookings, quarterly redesign |
+| Webster Unlimited | $650 | 10, then $25/month per 10 more | One payment, 12 months. Most required for agencies (store and cold-calling agencies): Claude + GPT-6.3 Astra, 100 previews a day, client tools, white-label |
 
-Any plan can add 50 AI requests for $15. Monthly refreshes never count against AI requests. AI cost per account is logged in `ai_usage`; staff listed in `ADMIN_EMAILS` see it at `/dashboard/admin`.
+Every plan has unlimited AI requests under fair use (no packs, no counters shown to customers). AI cost per account is logged in `ai_usage`; bursts of agent requests are slowed down (not blocked), and staff listed in `ADMIN_EMAILS` see it at `/dashboard/admin`.
 
 ## Growth tools
 
@@ -73,8 +73,8 @@ skills the agent used. Skills and their prompts live in `src/lib/team.ts`.
 Models: Claude (`claude-opus-5-5`) runs at its highest effort (`max`) on every plan. On Webster Unlimited only (`mixedModels` in `plans.ts`), when `OPENAI_API_KEY` is set, OpenAI's
 GPT-6.3 Astra (`gpt-6.3-astra`, reasoning effort `max`) drafts each skill request at the same time, and Claude merges
 the two drafts into one reply, so customers still see one agent. If GPT is off or fails, Claude answers alone. A
-Claude refusal is final; the app never retries a refused request on GPT. Website builds and refreshes use Claude only. Monthly request allowances per plan are in
-`src/lib/plans.ts` (`agentTasks`).
+Claude refusal is final; the app never retries a refused request on GPT. Website builds and refreshes use Claude only.
+Every plan has unlimited agent requests under fair use; see `spendOneRequest` in `src/app/dashboard/agents/actions.ts` for the burst slow-down.
 
 ## Agency tools (Webster Unlimited is the plan made for agencies)
 

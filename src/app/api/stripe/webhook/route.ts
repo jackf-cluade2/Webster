@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { sendPurchaseConfirmation } from "@/lib/emails";
-import { AI_PACK, getPlan } from "@/lib/plans";
+import { getPlan } from "@/lib/plans";
 import { getStripe } from "@/lib/stripe";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -36,17 +36,13 @@ export async function POST(request: Request) {
     case "checkout.session.completed": {
       const s = event.data.object;
       const userId = s.metadata?.user_id ?? s.client_reference_id;
-      // Add-ons first: they carry a kind and no plan.
-      if (userId && (s.metadata?.kind === "ai_pack" || s.metadata?.kind === "extra_sites")) {
+      // Extra sites first: they carry a kind and no plan.
+      if (userId && s.metadata?.kind === "extra_sites") {
         const quantity = Math.max(1, Number(s.metadata.quantity ?? 1));
         const { error: seen } = await db.from("addon_purchases").insert({ session_id: s.id, user_id: userId, kind: s.metadata.kind, quantity });
         if (seen) break; // Stripe retried an event we already handled.
-        if (s.metadata.kind === "ai_pack") {
-          await db.rpc("add_pack_credits", { p_user: userId, p_amount: AI_PACK.requests * quantity });
-        } else {
-          const subId = typeof s.subscription === "string" ? s.subscription : s.subscription?.id;
-          await db.from("profiles").update({ extra_sites: quantity, extra_sites_subscription_id: subId ?? null }).eq("id", userId);
-        }
+        const subId = typeof s.subscription === "string" ? s.subscription : s.subscription?.id;
+        await db.from("profiles").update({ extra_sites: quantity, extra_sites_subscription_id: subId ?? null }).eq("id", userId);
         break;
       }
       const plan = getPlan(s.metadata?.plan ?? "");

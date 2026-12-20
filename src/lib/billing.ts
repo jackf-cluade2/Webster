@@ -18,10 +18,10 @@ export function hasActivePlan(p: ProfileBilling): boolean {
   return false;
 }
 
-/** Max active sites: the plan's sites plus any extra sites bought (Webster Unlimited). null means no limit; no plan means 0. */
+/** Max active sites: the plan's sites plus extra ones bought. profiles.extra_sites counts Stripe units (sites, or blocks of 10 on Unlimited). No plan means 0. */
 export function siteLimitFor(p: ProfileBilling): number | null {
   const plan = getPlan(p.plan ?? "");
   if (!plan) return 0;
   if (plan.siteLimit === null) return null;
-  return plan.siteLimit + (plan.extraSites ? Math.max(0, Number(p.extra_sites ?? 0)) : 0);
+  return plan.siteLimit + Math.max(0, Number(p.extra_sites ?? 0)) * plan.extraSites.blockSize;
 }

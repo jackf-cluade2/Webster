@@ -14,12 +14,10 @@ export type Plan = {
   /** Max sites; null means no limit. */
   siteLimit: number | null;
   trialDays: number;
-  /** AI agent requests per month for ads, scripts, marketing and SEO work. null = no set limit. */
-  agentTasks: number | null;
   /** The agent's skills also draft with GPT-6.3 Astra and merge with Claude. Otherwise Claude only. */
   mixedModels?: boolean;
-  /** Sites beyond siteLimit can be added for EXTRA_SITE_PRICE a month each (Webster Unlimited). */
-  extraSites?: boolean;
+  /** Active sites beyond siteLimit, sold monthly in blocks: $price a month per block of blockSize sites (rounded up). */
+  extraSites: ExtraSites;
   /** Monthly results report by email and in the app. */
   growthReport?: boolean;
   /** Reports, emails and previews can carry the agency's company name instead of Webster's. */
@@ -41,11 +39,18 @@ export type Plan = {
 // inbox) and "Quarterly redesign" are promised below but not fully built yet. Build them, or remove them
 // from this list, before taking real payments.
 
-/** Extra active sites on Webster Unlimited, per site per month (Stripe price STRIPE_PRICE_EXTRA_SITE). */
-export const EXTRA_SITE_PRICE = 5;
-/** Extra AI agent requests, any plan (Stripe price STRIPE_PRICE_AI_PACK). */
-export const AI_PACK = { requests: 50, price: 15 };
-export const REFRESH_NOTE = "Monthly refreshes never count against your AI requests.";
+export type ExtraSites = { price: number; blockSize: number; stripePriceEnv: string };
+/** Standard, Advanced and Professional: $5 a month per extra active site. */
+const PER_SITE: ExtraSites = { price: 5, blockSize: 1, stripePriceEnv: "STRIPE_PRICE_EXTRA_SITE" };
+/** Webster Unlimited (agencies): $25 a month per block of 10 extra active sites, rounded up. */
+const PER_TEN: ExtraSites = { price: 25, blockSize: 10, stripePriceEnv: "STRIPE_PRICE_EXTRA_SITE_BLOCK" };
+
+/** Blocks needed for this many extra sites (11 to 20 sites on Unlimited is 1 block of 10). */
+export const blocksFor = (x: ExtraSites, sites: number) => Math.ceil(Math.max(0, sites) / x.blockSize);
+/** Plain words for the extra-site price, e.g. "$5 a month per extra site" or "$25 a month per 10 extra sites". */
+export const extraSitesPrice = (x: ExtraSites) => (x.blockSize === 1 ? `$${x.price} a month per extra site` : `$${x.price} a month per ${x.blockSize} extra sites`);
+/** Every plan: no monthly cap on AI requests, under fair use. Webster watches cost per account (see /dashboard/admin). */
+export const FAIR_USE_NOTE = "Unlimited AI requests on every plan (fair use). Monthly refreshes are included too.";
 
 export const PLANS: Plan[] = [
   {
@@ -56,14 +61,14 @@ export const PLANS: Plan[] = [
     months: 1,
     priceLabel: "$36 billed monthly",
     siteLimit: 24,
+    extraSites: PER_SITE,
     trialDays: 3,
-    agentTasks: 10,
     previewsPerDay: 3,
     badge: "3-day free trial",
     features: [
-      "1 to 24 websites",
+      "1 to 24 websites, then $5 a month per extra site",
       "Basic AI agent, powered by Claude (name it anything)",
-      "Your agent also writes ads, scripts, marketing and SEO (10 requests a month)",
+      "Your agent also writes ads, scripts, marketing and SEO: unlimited requests (fair use)",
       "Unlimited updates while active",
       "A fresh design every month",
       "Hand sites to clients for free",
@@ -79,14 +84,14 @@ export const PLANS: Plan[] = [
     months: 6,
     priceLabel: "$192 paid once for 6 months",
     siteLimit: 48,
+    extraSites: PER_SITE,
     trialDays: 0,
-    agentTasks: 50,
     growthReport: true,
     previewsPerDay: 5,
     features: [
       "Everything in Standard",
-      "1 to 48 websites",
-      "Basic AI agent: 50 requests a month",
+      "1 to 48 websites, then $5 a month per extra site",
+      "Basic AI agent: unlimited requests (fair use)",
       "Use your own domain",
       "Monthly growth report",
     ],
@@ -101,16 +106,16 @@ export const PLANS: Plan[] = [
     months: 12,
     priceLabel: "$348 paid once for 12 months",
     siteLimit: 96,
+    extraSites: PER_SITE,
     trialDays: 0,
-    agentTasks: 125,
     growthReport: true,
     whiteLabel: true,
     previewsPerDay: 10,
     badge: "Best value",
     features: [
       "Everything in Advanced",
-      "1 to 96 websites",
-      "Basic AI agent: 125 requests a month",
+      "1 to 96 websites, then $5 a month per extra site",
+      "Basic AI agent: unlimited requests (fair use)",
       "White-label for client work",
       "Online store and bookings",
       "Quarterly redesign",
@@ -126,9 +131,8 @@ export const PLANS: Plan[] = [
     months: 12,
     priceLabel: "$650 paid once for 12 months",
     siteLimit: 10,
-    extraSites: true,
+    extraSites: PER_TEN,
     trialDays: 0,
-    agentTasks: 350,
     mixedModels: true,
     growthReport: true,
     whiteLabel: true,
@@ -140,15 +144,15 @@ export const PLANS: Plan[] = [
     audience: "Most required for agencies, including store agencies and cold-calling website agencies",
     features: [
       "Everything in Professional",
-      "10 active sites included, then $5 a month for each extra site",
-      "350 AI agent requests a month (fair use)",
+      "10 active sites included, then $25 a month for each 10 more",
+      "Unlimited AI requests (fair use)",
       "Reports and previews branded with your agency's name",
       "100 free website previews a day to win new clients",
       "Keep access to client sites after handover",
       "Choose who pays: you or your client",
       "Monthly client check-ins with reminders",
     ],
-    terms: "One payment of $650 for 12 months. Does not renew automatically. Includes 10 active sites; each extra active site you add is $5 a month, billed monthly until you remove it.",
+    terms: "One payment of $650 for 12 months. Does not renew automatically. Includes 10 active sites; extra sites you add are $25 a month per 10 sites (rounded up), billed monthly until you remove them.",
     stripePriceEnv: "STRIPE_PRICE_UNLIMITED",
   },
 ];

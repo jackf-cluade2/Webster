@@ -5,8 +5,8 @@ import { DashboardShell, Notice, card, ghostBtn, input, primaryBtn } from "@/com
 import { HandoverOptions } from "@/components/HandoverOptions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { hasActivePlan } from "@/lib/billing";
-import { AI_PACK, EXTRA_SITE_PRICE, REFRESH_NOTE, getPlan } from "@/lib/plans";
-import { AI_PACK_START_WORDING, AI_PACK_WORDING, EXTRA_SITES_START_WORDING } from "@/lib/consent";
+import { extraSitesPrice, getPlan } from "@/lib/plans";
+import { EXTRA_SITES_START_WORDING } from "@/lib/consent";
 import { sitesCountedFor } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
 import { handoverChecks, displayStatus, isExpired, transferLink, TRANSFER_DAYS } from "@/lib/transfers";
@@ -27,7 +27,7 @@ const SAVED: Record<string, string> = {
   handover: "Handover sent. We'll email you when your client accepts.",
   resent: "Handover resent. The link is good for another 7 days.",
   "handover-canceled": "Handover canceled. The website stays with you.",
-  "addon-paid": "Payment received. Your add-on is ready (it can take a few seconds to show).",
+  "addon-paid": "Payment received. Your extra sites are ready (it can take a few seconds to show).",
   "sites-updated": "Your extra sites are updated. Stripe adjusts this month's charge for the change.",
   "sites-removed": "Extra sites removed. You won't be charged for them again.",
   "no-change": "Nothing changed.",
@@ -81,10 +81,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
     summary = "Your last payment didn't go through. Update your card to keep your sites updating.";
   }
 
-  const month = new Date().toISOString().slice(0, 7);
-  const used = profile.agent_tasks_month === month ? Number(profile.agent_tasks_used ?? 0) : 0;
   const extraSites = Number(profile.extra_sites ?? 0);
-  const siteCount = plan?.extraSites ? await sitesCountedFor(user.id) : 0;
+  const siteCount = plan ? await sitesCountedFor(user.id) : 0;
   const tick = "mt-0.5 h-4 w-4 shrink-0 accent-emerald";
 
   return (
@@ -152,38 +150,29 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
 
         {plan && active && (
           <section id="add-ons" className={`${card} mt-6 scroll-mt-24`}>
-            <h2 className="text-xl font-semibold text-white">Add-ons</h2>
-            <p className="mt-1 text-sm text-slate-400">
-              AI requests this month: {plan.agentTasks === null ? `${used}` : `${used} of ${plan.agentTasks}`}
-              {Number(profile.agent_pack_credits ?? 0) > 0 && `, plus ${profile.agent_pack_credits} extra from packs`}. {REFRESH_NOTE}
-            </p>
-            <div className="mt-5 grid gap-5 md:grid-cols-2">
-              <form id="ai-pack" action="/api/billing/addons" method="post" className="scroll-mt-24 rounded-xl border border-white/10 bg-obsidian/50 p-5">
-                <input type="hidden" name="kind" value="ai_pack" />
-                <p className="font-semibold text-white">{AI_PACK.requests} more AI requests</p>
-                <p className="text-2xl font-bold text-emerald">${AI_PACK.price} <span className="text-sm font-normal text-slate-400">paid once</span></p>
-                <p className="mt-1 text-sm text-slate-400">Used after your monthly requests run out. Kept until you use them.</p>
-                <label className="mt-3 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="start_now" required className={tick} />{AI_PACK_WORDING} {AI_PACK_START_WORDING}</label>
-                <button className={`${primaryBtn} mt-4`}>Buy {AI_PACK.requests} requests</button>
-              </form>
-              {plan.extraSites && (
+            <h2 className="text-xl font-semibold text-white">Extra sites</h2>
+            <p className="mt-1 text-sm text-slate-400">Add active sites beyond the {plan.siteLimit} included in {plan.name}. Your AI agent has no monthly request limit (fair use).</p>
+            <div className="mt-5 max-w-xl">
                 <form action="/api/billing/addons" method="post" className="rounded-xl border border-white/10 bg-obsidian/50 p-5">
                   <input type="hidden" name="kind" value="extra_sites" />
                   <p className="font-semibold text-white">Extra active sites</p>
-                  <p className="text-2xl font-bold text-emerald">${EXTRA_SITE_PRICE} <span className="text-sm font-normal text-slate-400">per site, per month</span></p>
+                  <p className="text-2xl font-bold text-emerald">
+                    ${plan.extraSites.price}{" "}
+                    <span className="text-sm font-normal text-slate-400">{plan.extraSites.blockSize === 1 ? "per site, per month" : `per ${plan.extraSites.blockSize} sites, per month`}</span>
+                  </p>
                   <p className="mt-1 text-sm text-slate-400">
-                    {plan.name} includes {plan.siteLimit} active sites. You&apos;re using {siteCount} of {(plan.siteLimit ?? 0) + extraSites}
-                    {extraSites > 0 && ` (${extraSites} extra, $${extraSites * EXTRA_SITE_PRICE} a month)`}.
+                    {plan.name} includes {plan.siteLimit} active sites. You&apos;re using {siteCount} of {(plan.siteLimit ?? 0) + extraSites * plan.extraSites.blockSize}
+                    {extraSites > 0 && ` (${extraSites * plan.extraSites.blockSize} extra, $${extraSites * plan.extraSites.price} a month)`}.
+                    {plan.extraSites.blockSize > 1 && ` Extra sites come in blocks of ${plan.extraSites.blockSize}, rounded up: 1 to ${plan.extraSites.blockSize} extra sites is one block.`}
                   </p>
                   <label className="mt-3 block text-sm text-slate-300">
-                    Extra sites
-                    <input type="number" name="quantity" min={0} max={500} defaultValue={extraSites} className={`${input} mt-1 w-28`} />
+                    Extra sites you need
+                    <input type="number" name="sites" min={0} max={1000} defaultValue={extraSites * plan.extraSites.blockSize} className={`${input} mt-1 w-28`} />
                   </label>
-                  <label className="mt-3 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="auto_renewal" className={tick} />I agree to be charged ${EXTRA_SITE_PRICE} per extra site every month until I remove them here. Setting 0 stops the charge.</label>
+                  <label className="mt-3 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="auto_renewal" className={tick} />I agree to be charged {extraSitesPrice(plan.extraSites)}{plan.extraSites.blockSize > 1 ? " (rounded up)" : ""} every month until I remove them here. Setting 0 stops the charge.</label>
                   <label className="mt-2 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="start_now" className={tick} />{EXTRA_SITES_START_WORDING}</label>
                   <button className={`${primaryBtn} mt-4`}>Update extra sites</button>
                 </form>
-              )}
             </div>
           </section>
         )}

@@ -30,8 +30,8 @@ export const HELP_TOPICS: HelpTopic[] = [
         id: "which-plan",
         q: "Which plan should I pick?",
         a: [
-          "Standard suits one business trying Webster month to month. Advanced and Professional are paid once for 6 or 12 months and allow more sites and AI requests.",
-          "Webster Unlimited is made for agencies: 10 active sites included (more for $5 a month each), client tools and the most advanced AI agent. Compare them on the Plans page.",
+          "Standard suits one business trying Webster month to month. Advanced and Professional are paid once for 6 or 12 months and allow more sites. Every plan has unlimited AI requests (fair use).",
+          "Webster Unlimited is made for agencies: 10 active sites included (then $25 a month per 10 more), client tools and the most advanced AI agent. Compare them on the Plans page.",
         ],
       },
     ],
@@ -66,8 +66,8 @@ export const HELP_TOPICS: HelpTopic[] = [
         id: "limits",
         q: "How many AI requests do I get?",
         a: [
-          "Standard 10, Advanced 50, Professional 125 and Webster Unlimited 350 requests a month (fair use) for ads, scripts, marketing and SEO.",
-          "Requests reset on the 1st of each month. Monthly refreshes never count toward them. Need more? Add 50 requests for $15 on the Billing page; they're used after your monthly ones and don't reset.",
+          "There's no monthly limit on any plan. Ask for as much as your business needs: ads, scripts, marketing, SEO and website changes.",
+          "It's under fair use, meaning normal use by people for their own business or their clients. If requests arrive in automated bursts, they may be slowed down. Monthly refreshes are included too.",
         ],
       },
       {
@@ -88,7 +88,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         a: [
           "Once a month your agent prepares a fresh version of each live site and emails you. Nothing changes until you press Publish refresh.",
           "Every published version is saved, so you can restore an older one any time.",
-          "Monthly refreshes are included in every plan and never use your AI requests.",
+          "Monthly refreshes are included in every plan.",
         ],
       },
       {
@@ -166,10 +166,11 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         id: "extras",
-        q: "How do extra sites and extra AI requests work?",
+        q: "How do extra sites work?",
         a: [
-          "Webster Unlimited includes 10 active sites. Each extra active site is $5 a month, billed monthly until you remove it; change the number any time in Billing.",
-          "Any plan can add 50 AI requests for $15, paid once. Monthly refreshes never use AI requests.",
+          "Standard, Advanced and Professional: past your plan's sites, each extra active site is $5 a month.",
+          "Webster Unlimited includes 10 active sites. Past that, extra sites come in blocks of 10 for $25 a month, rounded up (11 to 20 sites is one block).",
+          "Extra sites are billed monthly until you remove them. Change the number any time in Billing.",
         ],
       },
       {

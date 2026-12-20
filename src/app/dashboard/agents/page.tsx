@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { DashboardShell, Notice, card, input, primaryBtn } from "@/components/DashboardShell";
 import { PromptBox } from "@/components/PromptBox";
 import { SubmitButton } from "@/components/SubmitButton";
-import { getPlan } from "@/lib/plans";
 import { getSkill, SKILLS, TONES } from "@/lib/team";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { renameMyAgent, startThread } from "./actions";
@@ -37,9 +36,6 @@ export default async function AgentPage({ searchParams }: PageProps<"/dashboard/
   const clientSites = (collab ?? []).map((c) => c.sites as unknown as { id: string; name: string }).filter(Boolean);
   const preselect = str(sp.site) ?? own?.[0]?.id ?? clientSites[0]?.id ?? "";
 
-  const limit = getPlan(profile.plan ?? "")?.agentTasks;
-  const month = new Date().toISOString().slice(0, 7);
-  const used = profile.agent_tasks_month === month ? profile.agent_tasks_used : 0;
   const name = profile.agent_name;
 
   // A link like ?skill=scripts puts that skill's ready-made tasks first.
@@ -70,11 +66,7 @@ export default async function AgentPage({ searchParams }: PageProps<"/dashboard/
           </p>
         </div>
         <div className="text-right text-sm text-slate-400">
-          <p>{limit === undefined ? "" : limit === null ? `${used} requests this month` : `${used} of ${limit} requests used this month`}</p>
-          {Number(profile.agent_pack_credits ?? 0) > 0 && <p>{profile.agent_pack_credits} extra requests left from packs</p>}
-          <p className="text-xs text-slate-500">
-            Monthly refreshes don&apos;t count. <Link href="/dashboard/account#ai-pack" className="text-emerald hover:underline">Need more? 50 for $15</Link>
-          </p>
+          <p>Unlimited requests (fair use)</p>
         </div>
       </div>
 

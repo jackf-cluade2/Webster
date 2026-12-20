@@ -23,23 +23,34 @@ async function me() {
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
-/** Checks and counts one AI agent request: the plan's monthly allowance first, then any extra request packs. Returns an error message or null. */
+// Fair use: no monthly cap on any plan. Obvious automated bursts are slowed down, never blocked,
+// and flagged for staff on /dashboard/admin.
+const BURST_WINDOW_MIN = 10;
+const BURST_LIMIT = 20; // agent requests in the window before slowing down
+const SLOW_STEP_MS = 5000;
+const SLOW_MAX_MS = 60000;
+
+/** Checks the plan, counts one AI agent request (for staff stats only) and slows down bursts. Returns an error message or null. */
 async function spendOneRequest(profile: Record<string, unknown> & { id: string; plan: string | null }) {
   if (!hasActivePlan(profile as never)) return "Pick a plan to use your AI agent.";
-  const plan = getPlan(profile.plan ?? "");
-  const limit = plan ? plan.agentTasks : 0;
   const month = thisMonth();
   const used = profile.agent_tasks_month === month ? Number(profile.agent_tasks_used ?? 0) : 0;
-  const packs = Number(profile.agent_pack_credits ?? 0);
   const db = createServiceClient();
-  if (limit !== null && used >= limit) {
-    if (packs > 0) {
-      await db.from("profiles").update({ agent_pack_credits: packs - 1 }).eq("id", profile.id);
-      return null;
-    }
-    return `You've used all ${limit} AI agent requests for this month. Add 50 more for $15 on the Billing page, or wait until they reset on the 1st.`;
+  const since = new Date(Date.now() - BURST_WINDOW_MIN * 60_000).toISOString();
+  const { count: recent } = await db
+    .from("agent_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", profile.id)
+    .gte("created_at", since);
+  await Promise.all([
+    db.from("profiles").update({ agent_tasks_month: month, agent_tasks_used: used + 1 }).eq("id", profile.id),
+    db.from("agent_requests").insert({ user_id: profile.id }),
+  ]);
+  const over = (recent ?? 0) + 1 - BURST_LIMIT;
+  if (over > 0) {
+    await db.from("profiles").update({ fair_use_slowed_at: new Date().toISOString() }).eq("id", profile.id);
+    await new Promise((r) => setTimeout(r, Math.min(SLOW_MAX_MS, over * SLOW_STEP_MS)));
   }
-  await db.from("profiles").update({ agent_tasks_month: month, agent_tasks_used: used + 1 }).eq("id", profile.id);
   return null;
 }
 

@@ -49,7 +49,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
   }
   const ids = [...byUser.keys()].filter((k) => k !== "none");
   const { data: profiles } = ids.length
-    ? await db.from("profiles").select("id, email, plan, extra_sites, agent_tasks_used, agent_tasks_month").in("id", ids)
+    ? await db.from("profiles").select("id, email, plan, extra_sites, agent_tasks_used, agent_tasks_month, fair_use_slowed_at").in("id", ids)
     : { data: [] };
   const people = new Map((profiles ?? []).map((p) => [p.id as string, p]));
 
@@ -58,10 +58,14 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
       const p = people.get(id);
       const plan = getPlan(p?.plan ?? "");
       // What the account pays per month: the plan spread over its months, plus extra sites.
-      const monthly = plan ? plan.price / plan.months + (plan.extraSites ? Number(p?.extra_sites ?? 0) * 5 : 0) : 0;
-      return { id, email: p?.email ?? (id === "none" ? "Free previews (no account)" : "Deleted account"), plan: plan?.name ?? "No plan", requests: p?.agent_tasks_month === month ? p.agent_tasks_used : 0, monthly, ...t };
+      const monthly = plan ? plan.price / plan.months + Number(p?.extra_sites ?? 0) * plan.extraSites.price : 0;
+      const slowed = p?.fair_use_slowed_at && String(p.fair_use_slowed_at).slice(0, 7) === month ? (p.fair_use_slowed_at as string) : null;
+      // Fair-use flag: this month's AI cost is above what the account pays for a month, or its requests came in bursts.
+      const flag = id !== "none" && (t.total > monthly || !!slowed);
+      return { id, email: p?.email ?? (id === "none" ? "Free previews (no account)" : "Deleted account"), plan: plan?.name ?? "No plan", requests: p?.agent_tasks_month === month ? p.agent_tasks_used : 0, monthly, slowed, flag, ...t };
     })
-    .sort((a, b) => b.total - a.total);
+    .sort((a, b) => Number(b.flag) - Number(a.flag) || b.total - a.total);
+  const flagged = list.filter((r) => r.flag).length;
   const grand = list.reduce((s, r) => s + r.total, 0);
 
   return (
@@ -69,6 +73,11 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
       <h1 className="text-3xl font-bold text-white">AI costs</h1>
       <p className="mt-2 text-slate-400">
         Staff only. What every account&apos;s AI use cost in {month}, at list prices (Claude Opus 5.5 $4/$20, GPT-6.3 Astra $8/$40 per million tokens). Total {usd(grand)}.
+      </p>
+      <p className={`mt-2 text-sm ${flagged ? "text-amber-300" : "text-emerald"}`} data-fair-use>
+        {flagged
+          ? `${flagged} ${flagged === 1 ? "account needs" : "accounts need"} a fair-use look: AI cost above what they pay this month, or bursts of requests that were slowed down. Customers never see this.`
+          : "No fair-use flags this month. Customers never see this page."}
       </p>
       <form className="mt-4 flex gap-2 text-sm">
         <input name="month" defaultValue={month} className="rounded-lg border border-white/10 bg-obsidian px-3 py-1.5 text-white" aria-label="Month (YYYY-MM)" />
@@ -79,7 +88,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
           <thead className="text-slate-400">
             <tr>
               <th className="py-2 pr-4">Account</th><th className="pr-4">Plan</th><th className="pr-4">Requests</th><th className="pr-4">AI calls</th>
-              <th className="pr-4">Claude</th><th className="pr-4">GPT</th><th className="pr-4">Of which refreshes</th><th className="pr-4">Total cost</th><th className="pr-4">Pays / month</th><th>Margin</th>
+              <th className="pr-4">Claude</th><th className="pr-4">GPT</th><th className="pr-4">Of which refreshes</th><th className="pr-4">Total cost</th><th className="pr-4">Pays / month</th><th className="pr-4">Margin</th><th>Fair use</th>
             </tr>
           </thead>
           <tbody className="text-slate-200">
@@ -90,12 +99,21 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
                   <td className="py-2 pr-4">{r.email}</td><td className="pr-4">{r.plan}</td><td className="pr-4">{r.requests}</td><td className="pr-4">{r.calls}</td>
                   <td className="pr-4">{usd(r.claude)}</td><td className="pr-4">{usd(r.gpt)}</td><td className="pr-4">{usd(r.refresh)}</td>
                   <td className="pr-4 font-semibold">{usd(r.total)}</td><td className="pr-4">{usd(r.monthly)}</td>
-                  <td className={margin < 0 ? "font-semibold text-red-400" : "text-emerald"}>{usd(margin)}</td>
+                  <td className={`pr-4 ${margin < 0 ? "font-semibold text-red-400" : "text-emerald"}`}>{usd(margin)}</td>
+                  <td className="text-xs">
+                    {!r.flag ? (
+                      <span className="text-slate-500">OK</span>
+                    ) : (
+                      <span className="rounded-full bg-amber-400/15 px-2 py-0.5 font-medium text-amber-300" data-flag>
+                        {[r.total > r.monthly && "Cost over plan", r.slowed && "Bursts slowed"].filter(Boolean).join(" · ")}
+                      </span>
+                    )}
+                  </td>
                 </tr>
               );
             })}
             {list.length === 0 && (
-              <tr><td colSpan={10} className="py-6 text-center text-slate-500">No AI use logged for this month yet.</td></tr>
+              <tr><td colSpan={11} className="py-6 text-center text-slate-500">No AI use logged for this month yet.</td></tr>
             )}
           </tbody>
         </table>

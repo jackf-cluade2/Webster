@@ -171,12 +171,13 @@ try {
   sql(`update profiles set plan='${planBefore}' where id='${userId}'`);
   check(mockLog().includes("turns=3") && (await page.locator("text=Copy").count()) >= 2, "Follow-up keeps the conversation");
   check(sql(`select agent_tasks_used from profiles where id='${userId}'`) === "2", "AI agent requests are counted");
-  sql(`update profiles set agent_tasks_used=10 where id='${userId}'`);
+  sql(`update profiles set agent_tasks_used=500 where id='${userId}'`);
   await page.goto(`${APP}/dashboard/agents`);
+  check((await page.locator("text=Unlimited requests (fair use)").count()) === 1 && (await page.locator("text=/\\d+ of \\d+ requests/").count()) === 0, "No request counter or limit is shown to customers");
   await page.fill("textarea[name=request]", "Monthly growth pack please");
   await page.click("button:has-text('Ask Sparky')");
-  await page.waitForURL(/error=/);
-  check((await page.locator("text=used all 10 AI agent requests").count()) === 1, "Monthly AI limit is enforced with a clear message");
+  await page.waitForURL(/\/dashboard\/agents\/[0-9a-f-]{36}/, { timeout: 60000 });
+  ok("Standard plan has no monthly AI request limit (500 used, still answers)");
   sql(`update profiles set agent_tasks_used=0 where id='${userId}'`);
 
   // 8c. Free AI preview from any web address
@@ -219,43 +220,29 @@ try {
   sql(`update previews set claimed_site_id = null`);
   await page.goto(`${APP}/dashboard/sites/${siteId}`);
 
-  // 8d. Protect Unlimited's profit: AI cost log, 350 requests, $15 packs, 10 sites + $5 extras, staff cost view
+  // 8d. Protect profit fairly: AI cost log, fair-use guard, 10 sites + $5 extras on Unlimited, staff cost view
   const usage = sql(`select count(*), bool_or(kind='build'), bool_or(kind='refresh'), bool_or(kind='agent'), bool_or(provider='openai'), sum(cost_usd) > 0 from ai_usage where user_id='${userId}'`);
   check(usage.endsWith("|t|t|t|t|t"), "Every AI call is logged with its cost (builds, refreshes, agent; Claude and GPT separately)", usage);
   check(sql(`select count(*) from ai_usage where kind='preview' and user_id is null`) !== "0", "Free previews' AI cost is logged too");
   const planBefore2 = sql(`select plan from profiles where id='${userId}'`);
-  sql(`update profiles set plan='unlimited', agent_tasks_month=to_char(now(),'YYYY-MM'), agent_tasks_used=350 where id='${userId}'`);
+  sql(`update profiles set plan='unlimited' where id='${userId}'`);
+  // Fair use: a burst of requests is slowed down, not blocked, and flagged for staff only.
+  sql(`insert into agent_requests (user_id) select '${userId}' from generate_series(1, 20)`);
   await page.goto(`${APP}/dashboard/agents`);
-  check((await page.locator("text=350 of 350 requests used").count()) === 1 && (await page.locator("text=Monthly refreshes don't count").count()) === 1, "Unlimited shows its 350 fair-use requests and that refreshes don't count");
   await page.fill("textarea[name=request]", "Three Instagram posts for the weekend");
+  const burstStart = Date.now();
   await page.click("button:has-text('Ask Sparky')");
-  await page.waitForURL(/error=/);
-  check((await page.locator("text=used all 350 AI agent requests").count()) === 1 && (await page.locator("text=50 more for $15").count()) === 1, "Unlimited's 350-request limit offers a $15 pack");
+  await page.waitForURL(/\/dashboard\/agents\/[0-9a-f-]{36}/, { timeout: 90000 });
+  check(Date.now() - burstStart >= 4000 && sql(`select fair_use_slowed_at is not null from profiles where id='${userId}'`) === "t", "Bursts of requests are slowed down (not blocked) and noted for staff");
+  check((await page.locator("text=/slowed|too many requests|fair-use/i").count()) === 0, "Customers aren't shown fair-use warnings");
   await page.goto(`${APP}/dashboard/account#add-ons`);
   await shot("24-billing-addons");
-  check((await page.inputValue("input[name=quantity]")) === "0", "Extra sites start at the number already paid for (0), so nobody is charged by accident");
-  check((await page.locator("text=Extra active sites").count()) === 1 && (await page.locator("text=includes 10 active sites").count()) === 1, "Billing shows the add-ons (AI packs, extra sites)");
-  stripeUrl = null;
-  await page.locator("#ai-pack input[name=start_now]").check();
-  await page.click("button:has-text('Buy 50 requests')");
-  await page.waitForTimeout(2500);
-  check(!!stripeUrl && sql(`select count(*) from consents where user_id='${userId}' and kind='ai_pack'`) === "1", "Buying a pack goes to Stripe Checkout with the consent saved");
-  const packEvent = {
-    id: "evt_pack", object: "event", type: "checkout.session.completed", api_version: "2025-01-01", created: 1, livemode: false, pending_webhooks: 0, request: null,
-    data: { object: { id: "cs_pack_1", object: "checkout.session", mode: "payment", client_reference_id: userId, metadata: { user_id: userId, kind: "ai_pack", quantity: "1" }, customer_details: { email: "owner@webster.test" } } },
-  };
-  await webhook(packEvent);
-  await webhook(packEvent);
-  check(sql(`select agent_pack_credits from profiles where id='${userId}'`) === "50", "Paid pack adds 50 requests, once even if Stripe retries");
-  await page.goto(`${APP}/dashboard/agents`);
-  await page.fill("textarea[name=request]", "Three Instagram posts for the weekend");
-  await page.click("button:has-text('Ask Sparky')");
-  await page.waitForURL(/\/dashboard\/agents\/[0-9a-f-]{36}/, { timeout: 60000 });
-  check(sql(`select agent_pack_credits, agent_tasks_used from profiles where id='${userId}'`) === "49|350", "Pack requests are used after the monthly ones run out");
+  check((await page.inputValue("input[name=sites]")) === "0", "Extra sites start at the number already paid for (0), so nobody is charged by accident");
+  check((await page.locator("text=Extra active sites").count()) === 1 && (await page.locator("text=includes 10 active sites").count()) === 1 && (await page.locator("text=Buy 50 requests").count()) === 0, "Billing offers extra sites, and no AI request packs");
   // 10 sites included on Unlimited, then $5/month each
   sql(`insert into sites (owner_id, name, slug, industry, description) select '${userId}', 'Filler ' || g, 'filler-' || g, 'Test', 'Test' from generate_series(1, 9) g`);
   await page.goto(`${APP}/dashboard`);
-  check((await page.locator("input[name=name]").count()) === 0 && (await page.locator("text=using all 10 active sites. Add more for $5 a month").count()) === 1, "Unlimited stops at 10 sites and offers $5/month extras");
+  check((await page.locator("input[name=name]").count()) === 0 && (await page.locator("text=using all 10 active sites. Add more for $25 a month per 10 extra sites").count()) === 1, "Unlimited stops at 10 sites and offers $25/month blocks of 10");
   const subEvent = (type, quantity, status = "active") => ({
     id: "evt_x" + Math.random(), object: "event", type, api_version: "2025-01-01", created: 1, livemode: false, pending_webhooks: 0, request: null,
     data: { object: { id: "sub_extra", object: "subscription", status, cancel_at_period_end: false, metadata: { user_id: userId, kind: "extra_sites" }, items: { data: [{ id: "si_1", quantity, current_period_end: 1 }] } } },
@@ -264,28 +251,30 @@ try {
     id: "evt_sites", object: "event", type: "checkout.session.completed", api_version: "2025-01-01", created: 1, livemode: false, pending_webhooks: 0, request: null,
     data: { object: { id: "cs_sites_1", object: "checkout.session", mode: "subscription", subscription: "sub_extra", client_reference_id: userId, metadata: { user_id: userId, kind: "extra_sites", quantity: "2" } } },
   });
-  check(sql(`select extra_sites, extra_sites_subscription_id from profiles where id='${userId}'`) === "2|sub_extra", "Buying 2 extra sites raises the limit to 12");
+  check(sql(`select extra_sites, extra_sites_subscription_id from profiles where id='${userId}'`) === "2|sub_extra", "Buying 2 blocks raises the limit to 30");
   await page.goto(`${APP}/dashboard`);
   await page.fill("input[name=name]", "Eleventh Site");
   await page.fill("input[name=industry]", "Cafe");
   await page.fill("textarea[name=description]", "A cafe.");
   await page.click("button:has-text('Create site')");
   await page.waitForURL(/\/dashboard\/sites\//);
-  ok("Extra site slot lets the 11th site in");
+  ok("Extra block lets the 11th site in");
+  check(sql(`select count(*) from sites where owner_id='${userId}'`) === "11" && (await page.goto(`${APP}/dashboard/account#add-ons`), (await page.locator("text=using 11 of 30").count()) === 1), "Billing shows 11 of 30 sites with 2 blocks of 10");
   await webhook(subEvent("customer.subscription.updated", 3));
-  check(sql(`select extra_sites from profiles where id='${userId}'`) === "3", "Changing the quantity in Stripe updates extra sites");
+  check(sql(`select extra_sites from profiles where id='${userId}'`) === "3", "Changing the quantity in Stripe updates the extra blocks");
   await webhook(subEvent("customer.subscription.deleted", 3, "canceled"));
   check(sql(`select extra_sites, coalesce(extra_sites_subscription_id,'none') from profiles where id='${userId}'`) === "0|none", "Canceling extra sites removes them");
   check(sql(`select plan_status from profiles where id='${userId}'`) !== "canceled", "Canceling extra sites doesn't touch the main plan");
   sql(`delete from sites where name like 'Filler %' or name='Eleventh Site'`);
   await page.goto(`${APP}/pricing`);
-  check((await page.locator("text=10 active sites included, then $5 a month for each extra site").count()) === 1 && (await page.locator("text=350 AI agent requests a month (fair use)").count()) === 1, "Pricing shows Unlimited's 10 sites, $5 extras and 350 requests");
-  check((await page.locator("text=Add 50 requests for $15 on any plan").count()) === 1, "Pricing mentions AI request packs and that refreshes don't count");
+  check((await page.locator("text=10 active sites included, then $25 a month for each 10 more").count()) === 1 && (await page.locator("text=then $5 a month per extra site").count()) === 3, "Pricing shows $5 per extra site on Standard to Professional, and $25 per 10 on Unlimited");
+  check((await page.locator("text=requests (fair use)").count()) >= 5 && (await page.locator("text=$15").count()) === 0 && (await page.locator("text=/\\d+ requests a month/").count()) === 0, "Pricing shows unlimited AI requests (fair use) on every plan, with no packs or monthly caps");
   await page.goto(`${APP}/terms`);
-  check((await page.locator("text=Each extra active site is $5 a month").count()) === 1, "Terms state the extra-site and fair-use rules");
+  check((await page.locator("text=blocks of 10 for $25 a month per block").count()) === 1, "Terms state the extra-site and fair-use rules");
   await page.goto(`${APP}/dashboard/admin`);
   await shot("25-admin-ai-costs");
   check((await page.locator("td:has-text('owner@webster.test')").count()) === 1 && (await page.locator("text=Free previews (no account)").count()) === 1, "Staff AI cost view lists each account's cost and margin");
+  check((await page.locator("tr:has-text('owner@webster.test') [data-flag]:has-text('Bursts slowed')").count()) === 1 && (await page.locator("[data-fair-use]:has-text('1 account needs a fair-use look')").count()) === 1, "Staff view flags accounts for fair use (bursts, or AI cost above what they pay)");
 
   // 8e. Brand kit, visits, leads inbox, review requests
   sql(`update profiles set company_name='Bright Agency' where id='${userId}'`);
@@ -393,7 +382,7 @@ try {
   check(sql(`select open_count >= 1 and first_opened_at is not null from previews where token='${agencyToken}'`) === "t", "Preview opens are recorded");
   await page.goto(`${APP}/dashboard/clients`);
   check((await page.locator("text=/Opened \\d+×/").count()) >= 1, "Agency sees when a preview was opened");
-  sql(`update profiles set plan='${planBefore2}', company_name='', agent_pack_credits=0, agent_tasks_used=0 where id='${userId}'`);
+  sql(`update profiles set plan='${planBefore2}', company_name='', fair_use_slowed_at=null, agent_tasks_used=0 where id='${userId}'`);
   sql(`delete from previews where token='${agencyToken}'`);
   await page.goto(`${APP}/dashboard/sites/${siteId}`);
 

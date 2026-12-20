@@ -56,8 +56,9 @@ export async function createSite(formData: FormData) {
   const limit = siteLimitFor(profile);
   const count = await sitesCountedFor(user.id);
   if (limit !== null && count >= limit) {
-    const more = getPlan(profile.plan ?? "")?.extraSites
-      ? `Your plan includes ${limit} active sites. Add more for $5 a month each on the Billing page.`
+    const x = getPlan(profile.plan ?? "")?.extraSites;
+    const more = x
+      ? `Your plan includes ${limit} active sites. Add more on the Billing page: ${x.blockSize === 1 ? `$${x.price} a month per extra site` : `$${x.price} a month per ${x.blockSize} extra sites`}.`
       : `Your plan allows ${limit} sites. Upgrade for more.`;
     redirect(`/dashboard?error=${encodeURIComponent(more)}`);
   }

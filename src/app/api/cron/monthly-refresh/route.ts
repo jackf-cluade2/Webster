@@ -36,7 +36,7 @@ export async function GET(request: Request) {
   const due = (sites ?? []).filter((s) => (s.payer ? hasActivePlan(s.payer) : hasActivePlan(s.owner))).slice(0, BATCH);
   for (const site of due) {
     try {
-      // Monthly refreshes are part of every plan: they're logged for cost, but never count against AI requests.
+      // Monthly refreshes are part of every plan; their AI cost is logged like everything else.
       const html = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: site.id, kind: "refresh" }, () =>
         refreshSite(site.owner.agent_name, siteBrief(site), site.html, site.refresh_notes || undefined),
       );

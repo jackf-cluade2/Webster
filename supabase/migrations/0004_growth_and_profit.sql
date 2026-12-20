@@ -1,5 +1,5 @@
 -- Growth tools and protecting Webster Unlimited's profit:
--- AI cost per request, AI request packs, extra site slots, visits, leads, monthly reports,
+-- AI cost per request, a fair-use guard, extra site slots, visits, leads, monthly reports,
 -- brand kits and preview tracking.
 
 -- ---- AI cost per request (admin only; no customer policies) ----
@@ -21,7 +21,7 @@ alter table public.ai_usage enable row level security;
 -- ---- Plan add-ons ----
 alter table public.profiles
   add column company_name text not null default '',        -- agency name for white-label reports and previews
-  add column agent_pack_credits integer not null default 0, -- extra AI requests bought in packs; kept until used
+  add column fair_use_slowed_at timestamptz,                -- last time bursts of agent requests were slowed down (staff only)
   add column extra_sites integer not null default 0,        -- paid extra site slots on Webster Unlimited
   add column extra_sites_subscription_id text,
   add column weekly_tip text,
@@ -105,22 +105,25 @@ alter table public.previews
   add column last_opened_at timestamptz,
   add column source_html text;     -- the business's current page, shown as "Before" (rendered with scripts off)
 
--- ---- Add-on purchases (AI request packs, extra sites). Keyed by Stripe Checkout session, so a retried webhook never adds twice. ----
+-- ---- Add-on purchases (extra sites). Keyed by Stripe Checkout session, so a retried webhook never adds twice. ----
 create table public.addon_purchases (
   session_id text primary key,
   user_id uuid not null references public.profiles on delete cascade,
-  kind text not null check (kind in ('ai_pack', 'extra_sites')),
+  kind text not null check (kind in ('extra_sites')),
   quantity integer not null default 1,
   created_at timestamptz not null default now()
 );
 alter table public.addon_purchases enable row level security;
 create policy "own addon purchases" on public.addon_purchases for select using (user_id = auth.uid());
 
-create function public.add_pack_credits(p_user uuid, p_amount integer) returns void
-language sql security definer set search_path = public as $$
-  update public.profiles set agent_pack_credits = agent_pack_credits + p_amount where id = p_user;
-$$;
-revoke execute on function public.add_pack_credits(uuid, integer) from public, anon, authenticated;
+-- One row per AI agent request, so bursts can be slowed down (fair use). Staff only.
+create table public.agent_requests (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles on delete cascade,
+  created_at timestamptz not null default now()
+);
+create index agent_requests_user_time on public.agent_requests (user_id, created_at);
+alter table public.agent_requests enable row level security;
 
 -- The owner's wishes for the next monthly refresh, approved from the results report. Used once, then cleared.
 alter table public.sites add column refresh_notes text not null default '', add column refresh_approved_at timestamptz;

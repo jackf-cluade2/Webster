@@ -30,7 +30,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
           </p>
         )}
         <p className="mx-auto mt-4 max-w-2xl text-center text-sm text-slate-400">
-          Need more from your AI agent? Add 50 requests for $15 on any plan. Monthly refreshes never count against your requests.
+          Every plan includes unlimited AI requests (fair use). No request packs, no surprise charges.
         </p>
         <div className="mt-12">
           <PricingCards claim={claimToken} />

@@ -5,7 +5,7 @@ import { DashboardShell, Notice, card, input, primaryBtn } from "@/components/Da
 import { sitesCountedFor } from "@/lib/access";
 import { hasActivePlan, siteLimitFor } from "@/lib/billing";
 import { publicSiteUrl } from "@/lib/domains";
-import { getPlan } from "@/lib/plans";
+import { extraSitesPrice, getPlan } from "@/lib/plans";
 import { statusOf } from "@/lib/site-status";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -156,7 +156,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               {!active ? (
                 <>Pick a plan to start building. <Link href="/pricing" className="text-emerald hover:underline">See plans</Link></>
               ) : plan?.extraSites ? (
-                <>You&apos;re using all {limit} active sites. Add more for $5 a month each. <Link href="/dashboard/account#add-ons" className="text-emerald hover:underline">Add sites</Link></>
+                <>You&apos;re using all {limit} active sites. Add more for {extraSitesPrice(plan.extraSites)}. <Link href="/dashboard/account#add-ons" className="text-emerald hover:underline">Add sites</Link></>
               ) : (
                 <>You&apos;ve used all {limit} sites on your plan. <Link href="/pricing" className="text-emerald hover:underline">See plans</Link></>
               )}
