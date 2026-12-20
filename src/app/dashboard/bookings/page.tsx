@@ -83,8 +83,8 @@ async function BookingsForSite({ site, sites }: { site: Record<string, any>; sit
       {!allowed ? (
         <PlanGate what="Bookings and the online store" />
       ) : (
-        <div className="mt-6 grid gap-6 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="min-w-0 space-y-6 lg:col-span-2">
             <section className={card} id="upcoming">
               <h2 className="text-xl font-semibold text-white">Upcoming bookings</h2>
               {upcoming?.length ? (
@@ -137,7 +137,7 @@ async function BookingsForSite({ site, sites }: { site: Record<string, any>; sit
                             <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} hr`}</option>
                           ))}
                         </select>
-                        <input name="service_price" defaultValue={s.price} placeholder="Price (optional)" aria-label="Price" className={input} />
+                        <input name="service_price" defaultValue={s.price} placeholder="Price" aria-label="Price (optional)" className={input} />
                       </div>
                     ))}
                   </div>
@@ -152,9 +152,9 @@ async function BookingsForSite({ site, sites }: { site: Record<string, any>; sit
                           <label className="flex w-32 items-center gap-2 text-sm text-slate-300">
                             <input type="checkbox" name={`open_${d}`} defaultChecked={!!settings.hours[d]} className="accent-emerald" /> {DAY_LABELS[d]}
                           </label>
-                          <input type="time" name={`from_${d}`} defaultValue={from} aria-label={`${DAY_LABELS[d]} opens`} className={`${input} !mt-0 w-32`} />
+                          <input type="time" name={`from_${d}`} defaultValue={from} aria-label={`${DAY_LABELS[d]} opens`} className={`${input} !mt-0 !w-36`} />
                           <span className="text-slate-500">to</span>
-                          <input type="time" name={`to_${d}`} defaultValue={to} aria-label={`${DAY_LABELS[d]} closes`} className={`${input} !mt-0 w-32`} />
+                          <input type="time" name={`to_${d}`} defaultValue={to} aria-label={`${DAY_LABELS[d]} closes`} className={`${input} !mt-0 !w-36`} />
                         </div>
                       );
                     })}

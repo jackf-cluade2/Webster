@@ -113,8 +113,8 @@ async function StoreForSite({ site, sites, owner, me }: { site: Record<string, a
       {!allowed ? (
         <PlanGate what="The online store and bookings" />
       ) : (
-        <div className="mt-6 grid gap-6 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="min-w-0 space-y-6 lg:col-span-2">
             <section className={card} id="products">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-xl font-semibold text-white">Products on {site.name}</h2>

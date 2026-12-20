@@ -2,9 +2,12 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 
 /** Supabase client acting as the signed-in user (respects row level security). */
 export async function createClient() {
+  // Signing in reads the clock, so wait for the request first (keeps Next from trying to prerender it).
+  await connection();
   const cookieStore = await cookies();
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

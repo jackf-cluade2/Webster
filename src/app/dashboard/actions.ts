@@ -78,6 +78,7 @@ export async function createSite(formData: FormData) {
       description: String(formData.get("description") ?? "").slice(0, 2000),
       goals: String(formData.get("goals") ?? "").slice(0, 1000),
       style: String(formData.get("style") ?? "").slice(0, 500),
+      pages: [...new Set(formData.getAll("pages").map(String))].filter((p) => PAGE_OPTIONS.some((o) => o.id === p && o.id !== "shop" && o.id !== "book")),
     })
     .select("id")
     .single();

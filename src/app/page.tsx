@@ -29,6 +29,9 @@ const features = [
   { title: "Changes in plain words", body: "Type \"add our new holiday hours\" or \"make it feel warmer\" and your agent does the rest." },
   { title: "Use your own domain", body: "Connect a name like yourbusiness.com on Advanced plans and up." },
   { title: "Nothing is ever lost", body: "Every version is saved. Restore an earlier one with a single click." },
+  { title: "Your photos, as many pages as you need", body: "Upload your own pictures and logo, and add About, Services, Gallery, Contact and FAQ pages in one click." },
+  { title: "Sell and take bookings", body: "An online store with payments straight to your bank, and appointment booking with email confirmations. Professional and up." },
+  { title: "A brand-new look every quarter", body: "On Professional and Webster Unlimited your agent redesigns your site every 3 months. You approve it first." },
 ];
 
 const audiences = [

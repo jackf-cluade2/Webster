@@ -85,7 +85,7 @@ export function LegalDoc({ title, text }: { title: string; text: string }) {
         </p>
         <nav aria-label="On this page" className="mt-8 rounded-2xl border border-white/10 bg-charcoal/40 p-5">
           <p className="text-sm font-semibold text-white">On this page</p>
-          <ol className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+          <ol className="mt-2 gap-6 space-y-1 text-sm sm:columns-2">
             {sections.map((s) => <li key={s}><a href={`#${slug(s)}`} className="text-slate-400 hover:text-emerald">{s}</a></li>)}
           </ol>
         </nav>
