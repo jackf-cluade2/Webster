@@ -29,7 +29,15 @@ Webster builds websites for business owners with an AI agent, then refreshes the
 | Standard | $36 | 1–24 | Monthly subscription, 3-day free trial (card up front, charged day 4) |
 | Advanced | $192 | 1–48 | One payment, 6 months, custom domain + growth report |
 | Professional | $348 | 1–96 | One payment, 12 months, white-label, store/bookings, quarterly redesign |
-| Webster Unlimited | $650 | No limit | One payment, 12 months. Most required for agencies (store and cold-calling agencies): unlimited client sites, 100 previews a day, client tools |
+| Webster Unlimited | $650 | 10, then $5/month each | One payment, 12 months. Most required for agencies (store and cold-calling agencies): 350 AI requests a month (fair use), Claude + GPT-6.3 Astra, 100 previews a day, client tools, white-label |
+
+Any plan can add 50 AI requests for $15. Monthly refreshes never count against AI requests. AI cost per account is logged in `ai_usage`; staff listed in `ADMIN_EMAILS` see it at `/dashboard/admin`.
+
+## Growth tools
+
+- **Monthly results report** (`/api/cron/monthly-reports`, daily, idempotent): per site, emailed and shown on the site page; white-label on Professional/Unlimited; agency roll-up; weekly "do this next" tip on `/dashboard/growth`.
+- **Visits and leads:** published sites get a small script (see `src/lib/serve-site.ts`) that counts visits (`/api/t`) and sends forms with `data-lead` to `/api/leads/<site>`, which saves the lead, emails the owner and replies to the visitor. Leads inbox at `/dashboard/leads` with Google review requests.
+- **Brand kit** per site, fed to the agent on every build, refresh and skill request.
 
 ## Run it locally
 
