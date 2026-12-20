@@ -18,6 +18,8 @@ const ICONS: Record<string, React.ReactNode> = {
   plans: <path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" />,
   growth: <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />,
   leads: <path d="M4 4h16v12H5.2L4 17.2zM8 9h8M8 12h5" />,
+  store: <path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2" />,
+  bookings: <path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h3" />,
 };
 
 const GROUPS = [
@@ -26,6 +28,8 @@ const GROUPS = [
     items: [
       { href: "/dashboard", label: "My sites", icon: "sites", exact: true },
       { href: "/dashboard/agents", label: "AI agent", icon: "team" },
+      { href: "/dashboard/store", label: "Online store", icon: "store" },
+      { href: "/dashboard/bookings", label: "Bookings", icon: "bookings" },
     ],
   },
   {

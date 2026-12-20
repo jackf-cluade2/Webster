@@ -3,7 +3,7 @@ import { buildSite, changesFromHtml, friendlyAgentError, refreshSite } from "@/l
 import { withMeter } from "@/lib/ai-meter";
 import { siteBrief, stripChangesNote } from "@/lib/brand";
 import { loadMedia } from "@/lib/media";
-import { redesignDue } from "@/lib/redesign";
+import { redesignDue, type SiteLike } from "@/lib/redesign";
 import { canBuild, siteRole } from "@/lib/access";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
@@ -40,7 +40,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
   if (form?.get("mode") === "redesign") {
     const back = (q: string) => NextResponse.redirect(new URL(`/dashboard/sites/${id}?${q}#refresh`, request.url), 303);
     if (!site.html) return back("error=" + encodeURIComponent("Build the site first."));
-    if (!(await redesignDue(site))) return back("error=" + encodeURIComponent("This quarter's redesign isn't available for this site yet."));
+    if (!(await redesignDue(site as SiteLike))) return back("error=" + encodeURIComponent("This quarter's redesign isn't available for this site yet."));
     try {
       const html = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: id, kind: "redesign" }, () =>
         refreshSite(profile.agent_name, brief, site.html, notes || site.refresh_notes || undefined, "redesign"),

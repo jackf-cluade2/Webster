@@ -12,6 +12,11 @@ import { change, count, monthName, monthOf, pageLabel, siteStats } from "@/lib/r
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { removeAccess } from "../../account/actions";
 import { HandoverOptions } from "@/components/HandoverOptions";
+import { PhotoUploader } from "@/components/PhotoUploader";
+import { PAGE_OPTIONS, homeHtml, pageAt, pagePaths } from "@/lib/pages";
+import { loadMedia } from "@/lib/media";
+import { nextRedesignAt, planHasRedesign } from "@/lib/redesign";
+import { planHasStore } from "@/lib/store";
 import { SubmitButton } from "@/components/SubmitButton";
 import {
   cancelTransfer,
@@ -21,7 +26,10 @@ import {
   removeCustomDomain,
   restoreVersion,
   approveNextRefresh,
+  deleteMedia,
   saveBrandKit,
+  saveMediaLabel,
+  savePages,
   setCustomDomain,
   startTransfer,
 } from "../../actions";
@@ -70,6 +78,34 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
   const canPay = hasActivePlan(profile);
   const url = publicSiteUrl(site.slug, site.custom_domain);
   const link = str(sp.link);
+  const [media, hasRedesign, hasStore] = await Promise.all([loadMedia(id), planHasRedesign(site), planHasStore(site)]);
+  const photos = media.filter((m) => m.kind === "photo");
+  const logo = media.find((m) => m.kind === "logo" && m.url === kit.logo_url) ?? null;
+  const redesignAt = nextRedesignAt(site);
+  const redesignReady = hasRedesign && redesignAt <= new Date();
+  const isRedesign = site.pending_kind === "redesign";
+  // Which page of the site the previews show.
+  const paths = pagePaths(site.html);
+  const pendingPaths = pagePaths(site.pending_html);
+  const view = str(sp.page) ?? "/";
+  const pageName = (p: string) => (p === "/" ? "Home" : PAGE_OPTIONS.find((o) => o.path === p)?.label ?? p.slice(1));
+  const tabs = (list: string[], hash: string) =>
+    list.length > 1 && (
+      <nav aria-label="Pages" className="mb-2 flex flex-wrap gap-1.5">
+        {list.map((p) => (
+          <Link
+            key={p}
+            href={`/dashboard/sites/${site.id}?page=${encodeURIComponent(p)}${hash}`}
+            scroll={false}
+            aria-current={p === view ? "page" : undefined}
+            className={`rounded-full px-3 py-1 text-xs ${p === view ? "bg-emerald text-obsidian" : "bg-white/5 text-slate-300 hover:bg-white/10"}`}
+          >
+            {pageName(p)}
+          </Link>
+        ))}
+      </nav>
+    );
+  const shown = (bundle: string | null) => (view === "/" ? homeHtml(bundle) : (pageAt(bundle, view) ?? homeHtml(bundle)));
 
   return (
     <DashboardShell>
@@ -102,22 +138,25 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
         <section className={`${card} lg:col-span-2`}>
           {site.pending_html && (
             <div id="refresh" className="mb-6 scroll-mt-24 rounded-xl border border-emerald/40 bg-emerald/5 p-4">
-              <h2 className="font-semibold text-white">This month&apos;s refresh is ready</h2>
+              <h2 className="font-semibold text-white">{isRedesign ? "Your new quarterly design is ready" : "This month\u2019s refresh is ready"}</h2>
               <p className="mt-1 text-sm text-slate-300">
-                {profile.agent_name} prepared a fresh version. Nothing changes on your live site until you publish it.
+                {isRedesign
+                  ? `${profile.agent_name} gave your site a brand-new look, keeping your business details. Nothing changes on your live site until you publish it.`
+                  : `${profile.agent_name} prepared a fresh version. Nothing changes on your live site until you publish it.`}
               </p>
               {pendingChanges.length > 0 && (
                 <ul className="mt-2 list-inside list-disc text-sm text-slate-300">
                   {pendingChanges.map((c) => <li key={c}>{c}</li>)}
                 </ul>
               )}
-              <div className="mt-3 overflow-hidden rounded-lg border border-white/10 bg-white">
-                <iframe title="Refresh preview" srcDoc={site.pending_html} sandbox="allow-scripts" className="h-[420px] w-full" />
+              <div className="mt-3">{tabs(pendingPaths, "#refresh")}</div>
+              <div className="overflow-hidden rounded-lg border border-white/10 bg-white">
+                <iframe title={isRedesign ? "New design preview" : "Refresh preview"} srcDoc={shown(site.pending_html)} sandbox="allow-scripts" className="h-[420px] w-full" />
               </div>
               <div className="mt-3 flex flex-wrap gap-3">
                 <form action={publishRefresh}>
                   <input type="hidden" name="site_id" value={site.id} />
-                  <SubmitButton pendingText="Publishing…" className={primaryBtn}>Publish refresh</SubmitButton>
+                  <SubmitButton pendingText="Publishing…" className={primaryBtn}>{isRedesign ? "Publish new design" : "Publish refresh"}</SubmitButton>
                 </form>
                 <form action={discardRefresh}>
                   <input type="hidden" name="site_id" value={site.id} />
@@ -150,15 +189,35 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
             </p>
           </form>
 
+          {site.html && hasRedesign && !site.pending_html && (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-obsidian/40 p-4">
+              <div>
+                <p className="font-medium text-white">Quarterly redesign</p>
+                <p className="text-sm text-slate-400">
+                  {redesignReady
+                    ? "A brand-new design is ready to make whenever you are. You'll review it before anything goes live."
+                    : `Your next new design is ready on ${redesignAt.toLocaleDateString("en-US", { dateStyle: "long" })}. We'll make it and email you.`}
+                </p>
+              </div>
+              {redesignReady && (
+                <form action={`/api/sites/${site.id}/build`} method="post">
+                  <input type="hidden" name="mode" value="redesign" />
+                  <SubmitButton className={ghostBtn} disabled={!active} pendingText="Designing… (about 2–3 minutes)">Get my new design</SubmitButton>
+                </form>
+              )}
+            </div>
+          )}
+
           {site.html && (
             <p className="mt-6 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-amber-200">
               Your agent writes this content with AI. Before you share the site, check that names, prices, hours and contact details are correct, and fill in anything shown in [brackets].
             </p>
           )}
-          <div className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-white">
+          <div id="preview" className="mt-4 scroll-mt-24">{site.html && tabs(paths, "#preview")}</div>
+          <div className="overflow-hidden rounded-xl border border-white/10 bg-white">
             {site.html ? (
               // sandbox without allow-same-origin: the preview can't touch Webster's cookies.
-              <iframe title="Site preview" srcDoc={site.html} sandbox="allow-scripts" className="h-[640px] w-full" />
+              <iframe title="Site preview" srcDoc={shown(site.html)} sandbox="allow-scripts" className="h-[640px] w-full" />
             ) : (
               <div className="flex h-64 items-center justify-center bg-obsidian text-slate-500">No preview yet</div>
             )}
@@ -318,6 +377,80 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
             </>
           )}
 
+          <section id="pages" className={`${card} scroll-mt-24`}>
+            <h2 className="font-semibold text-white">Pages</h2>
+            <p className="mt-1 text-sm text-slate-400">Your home page is always there. Pick any others you want, then update the site.</p>
+            <form action={savePages} className="mt-3 space-y-2">
+              <input type="hidden" name="site_id" value={site.id} />
+              {PAGE_OPTIONS.filter((p) => p.id !== "shop" && p.id !== "book").map((p) => (
+                <label key={p.id} className="flex items-start gap-2 text-sm text-slate-300">
+                  <input type="checkbox" name="pages" value={p.id} defaultChecked={(site.pages ?? []).includes(p.id)} className="mt-1 accent-emerald" />
+                  <span><span className="text-white">{p.label}</span> <span className="text-slate-500">· {p.hint}</span></span>
+                </label>
+              ))}
+              <SubmitButton pendingText="Saving…" className={ghostBtn}>Save pages</SubmitButton>
+            </form>
+            <div className="mt-4 space-y-1 border-t border-white/10 pt-3 text-sm">
+              <Link href={`/dashboard/store?site=${site.id}`} className="flex justify-between text-slate-300 hover:text-white">
+                <span>Shop page</span>
+                <span className={site.store_enabled ? "text-emerald" : "text-slate-500"}>{site.store_enabled ? "On" : hasStore ? "Off · set up" : "Professional and up"}</span>
+              </Link>
+              <Link href={`/dashboard/bookings?site=${site.id}`} className="flex justify-between text-slate-300 hover:text-white">
+                <span>Book page</span>
+                <span className={site.bookings_enabled ? "text-emerald" : "text-slate-500"}>{site.bookings_enabled ? "On" : hasStore ? "Off · set up" : "Professional and up"}</span>
+              </Link>
+            </div>
+          </section>
+
+          <section id="photos" className={`${card} scroll-mt-24`}>
+            <h2 className="font-semibold text-white">Photos and logo</h2>
+            <p className="mt-1 text-sm text-slate-400">Add your own pictures. Say what each one shows and {profile.agent_name} puts it in the right place.</p>
+            <div className="mt-3">
+              <p className="mb-2 text-sm font-medium text-white">Logo</p>
+              {logo || kit.logo_url ? (
+                <div className="mb-2 flex items-center gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- owner's uploaded logo */}
+                  <img src={kit.logo_url} alt="Your logo" className="h-12 max-w-[8rem] rounded bg-white/90 object-contain p-1" />
+                  {logo && (
+                    <form action={deleteMedia}>
+                      <input type="hidden" name="site_id" value={site.id} />
+                      <input type="hidden" name="media_id" value={logo.id} />
+                      <button className="text-xs text-slate-400 hover:text-red-300">Remove</button>
+                    </form>
+                  )}
+                </div>
+              ) : null}
+              <PhotoUploader siteId={site.id} kind="logo" label={kit.logo_url ? "Replace logo" : "Upload your logo"} />
+            </div>
+            <div className="mt-4">
+              <p className="mb-2 text-sm font-medium text-white">Photos <span className="font-normal text-slate-500">({photos.length})</span></p>
+              <PhotoUploader siteId={site.id} label="Add photos" />
+              {photos.length > 0 && (
+                <ul className="mt-3 space-y-3">
+                  {photos.map((m) => (
+                    <li key={m.id} className="flex gap-3" data-photo-row>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- owner's uploaded photo */}
+                      <img src={m.url} alt={m.label || "Uploaded photo"} className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+                      <div className="min-w-0 flex-1">
+                        <form action={saveMediaLabel} className="flex gap-2">
+                          <input type="hidden" name="site_id" value={site.id} />
+                          <input type="hidden" name="media_id" value={m.id} />
+                          <input name="label" defaultValue={m.label} placeholder="What's in it? e.g. our shop front" aria-label="What the photo shows" className={`${input} !mt-0 text-sm`} />
+                          <button className="shrink-0 text-xs text-emerald hover:underline">Save</button>
+                        </form>
+                        <form action={deleteMedia} className="mt-1">
+                          <input type="hidden" name="site_id" value={site.id} />
+                          <input type="hidden" name="media_id" value={m.id} />
+                          <button className="text-xs text-slate-400 hover:text-red-300">Remove</button>
+                        </form>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+
           <section id="brand-kit" className={`${card} scroll-mt-24`}>
             <h2 className="font-semibold text-white">Brand kit</h2>
             <p className="mt-1 text-sm text-slate-400">{profile.agent_name} follows this on every build, refresh and request for this site.</p>
@@ -343,7 +476,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
               {versions?.map((v, i) => (
                 <li key={v.id} className="flex items-center justify-between gap-2 text-slate-300">
                   <span>
-                    {new Date(v.created_at).toLocaleDateString("en-US", { dateStyle: "medium" })} · {{ build: "First build", refresh: "Monthly refresh", edit: "Your changes" }[v.reason as string] ?? v.reason}
+                    {new Date(v.created_at).toLocaleDateString("en-US", { dateStyle: "medium" })} · {{ build: "First build", refresh: "Monthly refresh", redesign: "Quarterly redesign", edit: "Your changes" }[v.reason as string] ?? v.reason}
                     {v.note && <span className="block text-xs text-slate-500">{v.note.split(" | ").slice(0, 3).join(", ")}</span>}
                     {i === 0 && <span className="text-emerald"> (current)</span>}
                   </span>

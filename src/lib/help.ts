@@ -113,6 +113,46 @@ export const HELP_TOPICS: HelpTopic[] = [
         a: ["Each site has a brand kit: your logo, colors, fonts, tone of voice and current offers. Your agent follows it every time it builds, refreshes or writes anything for that business. Find it on the site's page."],
       },
       {
+        id: "pages",
+        q: "Can my site have more than one page?",
+        a: [
+          "Yes. Open the site and tick the pages you want under Pages: About, Services, Gallery, Contact and FAQ. Then press Update my site and your agent builds them in the same style as your home page, with links between them.",
+          "Use the page buttons above the preview to look at each page before you share it.",
+        ],
+      },
+      {
+        id: "photos",
+        q: "How do I add my own photos and logo?",
+        a: [
+          "Open the site and use Photos and logo. Drag in your pictures (JPG, PNG, WebP or GIF, up to 8 MB each) and say what each one shows, like \"our shop front\". Your agent puts them in the right places the next time you update the site.",
+          "Upload your logo in the same place. It's saved to the brand kit, so every page and refresh uses it.",
+        ],
+      },
+      {
+        id: "store",
+        q: "How does the online store work?",
+        a: [
+          "On Professional and Webster Unlimited, open Online store in the sidebar. First press Set up payouts and connect a free Stripe account (about 5 minutes), so customers' card payments go to your bank. Then add your products and turn the store on.",
+          "Update your site and your agent adds a Shop page with your products and Buy buttons. You get an email for every order, and you can mark orders as sent. Webster takes no cut of your sales; Stripe's normal card fees apply.",
+        ],
+      },
+      {
+        id: "bookings",
+        q: "How do online bookings work?",
+        a: [
+          "On Professional and Webster Unlimited, open Bookings in the sidebar. Add the services people can book, your opening hours and your time zone, then turn bookings on and update your site. Your agent adds a Book page.",
+          "Customers only see free times inside your hours. You both get an email when they book, and you can cancel a booking from the same page, with an email to the customer.",
+        ],
+      },
+      {
+        id: "redesign",
+        q: "What is the quarterly redesign?",
+        a: [
+          "On Professional and Webster Unlimited, every 3 months your agent gives each site a brand-new look while keeping your business details, photos and pages. We email you when it's ready.",
+          "Like a monthly refresh, nothing changes until you press Publish new design, and you can keep your current site instead. The site's page shows when your next one is due.",
+        ],
+      },
+      {
         id: "domain",
         q: "Can I use my own domain?",
         a: ["Yes, on Advanced and above. Open the site, add your domain, and follow the DNS steps shown. It connects automatically once the records are in place."],

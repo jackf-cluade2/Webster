@@ -118,7 +118,7 @@ export async function publishRefresh(formData: FormData) {
   const redesign = site.pending_kind === "redesign";
   await db.from("sites").update({ html, pending_html: null, pending_kind: "refresh", pending_created_at: null, updated_at: now }).eq("id", site.id);
   await db.from("site_versions").insert({ site_id: site.id, html, reason: redesign ? "redesign" : "refresh", note: changesFromHtml(site.pending_html).join(" | ") || (redesign ? "Quarterly redesign" : "Monthly refresh") });
-  back(site.id, "saved=published");
+  back(site.id, redesign ? "saved=redesign-published" : "saved=published");
 }
 
 export async function discardRefresh(formData: FormData) {

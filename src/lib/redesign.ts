@@ -7,7 +7,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 // design of the site. Like the monthly refresh, nothing goes live until the owner publishes it.
 export const REDESIGN_EVERY_DAYS = 90;
 
-type SiteLike = { owner_id: string; billed_to: string | null; created_at: string; last_redesigned_at: string | null; html?: string | null };
+export type SiteLike = { owner_id: string; billed_to: string | null; created_at: string; last_redesigned_at: string | null; html?: string | null };
 
 /** The date the next redesign is ready to be made. */
 export function nextRedesignAt(site: Pick<SiteLike, "created_at" | "last_redesigned_at">) {

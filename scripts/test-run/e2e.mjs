@@ -303,7 +303,7 @@ try {
   check((await page.locator("text=10 active sites included, then $25 a month for each 10 more").count()) === 1 && (await page.locator("text=then $5 a month per extra site").count()) === 3, "Pricing shows $5 per extra site on Standard to Professional, and $25 per 10 on Unlimited");
   check((await page.locator("text=requests (fair use)").count()) >= 5 && (await page.locator("text=$15").count()) === 0 && (await page.locator("text=/\\d+ requests a month/").count()) === 0, "Pricing shows unlimited AI requests (fair use) on every plan, with no packs or monthly caps");
   await page.goto(`${APP}/terms`);
-  check((await page.locator("text=blocks of 10 for $25 a month per block").count()) === 1, "Terms state the extra-site and fair-use rules");
+  check((await page.locator("text=/blocks of 10 at \\$25 per month per block/").count()) === 1 && (await page.locator("text=unlimited AI agent requests under fair use").count()) >= 1, "Terms state the extra-site and fair-use rules");
   await page.goto(`${APP}/dashboard/admin`);
   await shot("25-admin-ai-costs");
   check((await page.locator("td:has-text('owner@webster.test')").count()) === 1 && (await page.locator("text=Free previews (no account)").count()) === 1, "Staff AI cost view lists each account's cost and margin");
@@ -613,6 +613,165 @@ try {
   await page.click("button:has-text('Send message')");
   await page.waitForURL(/sent=1/);
   check(/Help request \(Websites\) from owner@webster\.test/.test(mockLog()), "Help center contact form emails support");
+
+  // 15. Launch features: pages, photos, store, bookings, quarterly redesign, legal pages, health check
+  sql("update profiles set plan='professional', plan_status='active', plan_expires_at=now()+interval '300 days' where email='owner@webster.test'");
+  // The owner handed their earlier sites to clients, so start a fresh one built from the same design.
+  sql("insert into sites (owner_id, name, slug, industry, description, html, status) select (select id from profiles where email='owner@webster.test'), 'Rosa''s Cakes', 'rosas-cakes', industry, description, html, 'live' from sites where name='Rosa''s Bakery'");
+  const [lfId, lfSlug] = sql("select id, slug from sites where slug='rosas-cakes'").split("|");
+  check(!!lfId, "Found a live site for the launch-feature checks", lfSlug);
+  check((await page.locator("aside >> text=Online store").count()) > 0 && (await page.locator("aside >> text=Bookings").count()) > 0, "Sidebar has Online store and Bookings");
+
+  // Pages
+  await page.goto(`${APP}/dashboard/sites/${lfId}`);
+  await page.check("#pages input[value=about]");
+  await page.check("#pages input[value=contact]");
+  await page.click("#pages button:has-text('Save pages')");
+  await page.waitForURL(/saved=pages/);
+  check(sql(`select array_to_string(pages, ',') from sites where id='${lfId}'`) === "about,contact", "Owner picks extra pages for a site");
+
+  // Photos and logo, uploaded straight to storage
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.locator("#photos input[type=file]").nth(1).setInputFiles({ name: "shop-front.png", mimeType: "image/png", buffer: png });
+  await page.locator("[data-photo-row]").first().waitFor({ timeout: 20000 }).catch(() => {});
+  check(sql(`select count(*) from site_media where site_id='${lfId}' and kind='photo'`) === "1", "Owner uploads a photo");
+  await page.fill("[data-photo-row] input[name=label]", "Our shop front on Main Street");
+  await page.click("[data-photo-row] button:has-text('Save')");
+  await page.waitForURL(/saved=photo/);
+  check(sql(`select label from site_media where site_id='${lfId}' and kind='photo'`) === "Our shop front on Main Street", "Owner says what a photo shows");
+  await page.locator("#photos input[type=file]").first().setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
+  await page.locator("#photos img[alt='Your logo']").waitFor({ timeout: 20000 }).catch(() => {});
+  check(/site-media/.test(sql(`select brand_kit->>'logo_url' from sites where id='${lfId}'`)), "Uploaded logo goes into the brand kit");
+  const photoUrl = sql(`select url from site_media where site_id='${lfId}' and kind='photo'`);
+  check((await fetch(photoUrl)).status === 200, "Uploaded photo is reachable at its public address");
+  await shot("40-pages-photos");
+
+  // Update builds the extra pages in the same design, using the photos
+  await page.fill("textarea[name=notes]", "Add the new pages");
+  await page.click("button:has-text('Update my site')");
+  await page.waitForURL(new RegExp(`/dashboard/sites/${lfId}`), { timeout: 60000 });
+  await page.waitForLoadState("networkidle");
+  const bundle = sql(`select html from sites where id='${lfId}'`);
+  check(bundle.includes("<!-- webster:page /about -->") && bundle.includes("<!-- webster:page /contact -->"), "Update builds About and Contact pages");
+  check(/PAGE \/about (update|build)/.test(mockLog()) && /PHOTOS .*shop front/i.test(mockLog()), "Agent builds each page and gets the owner's photos");
+  await page.click("#preview >> text=About");
+  await page.waitForURL(/page=%2Fabout/);
+  check((await page.frameLocator("iframe[title='Site preview']").locator("[data-page-title]").textContent()).includes("About"), "Preview tabs show each page");
+  await shot("41-page-tabs");
+  const home = await (await fetch(`${APP}/s/${lfSlug}`)).text();
+  const about = await fetch(`${APP}/s/${lfSlug}/about`);
+  check(home.includes(`href="/s/${lfSlug}/about"`), "Live home page links to the other pages");
+  check(about.status === 200 && (await about.text()).includes("About page"), "Live site serves the About page");
+  check((await fetch(`${APP}/s/${lfSlug}/no-such-page`)).status === 404, "Unknown pages show a not-found page");
+
+  // Online store with Stripe payouts
+  await page.goto(`${APP}/dashboard/store?site=${lfId}`);
+  check((await page.locator("text=Set up payouts").count()) === 1, "Store page asks the owner to set up payouts first");
+  const setup = await page.request.post(`${APP}/api/store/connect`, { form: { action: "setup" }, maxRedirects: 0 });
+  const connectId = sql("select stripe_connect_id from profiles where email='owner@webster.test'");
+  check(setup.status() === 303 && /^acct_/.test(connectId), "Set up payouts creates a Stripe account and opens Stripe's setup", setup.headers().location);
+  await webhook({ id: "evt_acct", type: "account.updated", data: { object: { id: connectId, object: "account", charges_enabled: true, details_submitted: true } } });
+  check(sql("select stripe_connect_ready from profiles where email='owner@webster.test'") === "t", "Stripe tells Webster when payouts are ready");
+  await page.goto(`${APP}/dashboard/store?site=${lfId}`);
+  await page.fill("#products form:last-of-type input[name=name]", "Sourdough loaf");
+  await page.fill("#products form:last-of-type input[name=price]", "8.50");
+  await page.selectOption("#products form:last-of-type select[name=image_url]", photoUrl);
+  await page.click("button:has-text('Add product')");
+  await page.waitForURL(/saved=product/);
+  check(sql(`select name||'/'||price_cents from products where site_id='${lfId}'`) === "Sourdough loaf/850", "Owner adds a product with a price and photo");
+  await page.click("button:has-text('Turn the store on')");
+  await page.waitForURL(/saved=store-on/);
+  await shot("42-store");
+
+  // Bookings
+  await page.goto(`${APP}/dashboard/bookings?site=${lfId}`);
+  await page.fill("input[name=service_name] >> nth=0", "Cake tasting");
+  await page.check("input[name=open_sat]");
+  await page.check("input[name=open_sun]");
+  await page.click("button:has-text('Save services and hours')");
+  await page.waitForURL(/saved=booking-settings/);
+  check(sql(`select booking_settings->'services'->0->>'name' from sites where id='${lfId}'`) === "Cake tasting", "Owner sets services and opening hours");
+  await page.click("button:has-text('Turn bookings on')");
+  await page.waitForURL(/saved=bookings-on/);
+  await shot("43-bookings");
+
+  // The next update adds Shop and Book pages
+  await page.goto(`${APP}/dashboard/sites/${lfId}`);
+  await page.fill("textarea[name=notes]", "Add the shop and booking pages");
+  await page.click("button:has-text('Update my site')");
+  await page.waitForURL(new RegExp(`/dashboard/sites/${lfId}`), { timeout: 60000 });
+  await page.waitForLoadState("networkidle");
+  const bundle2 = sql(`select html from sites where id='${lfId}'`);
+  check(bundle2.includes("<!-- webster:page /shop -->") && bundle2.includes("data-webster-store") && bundle2.includes("data-webster-booking"), "Turning on the store and bookings adds Shop and Book pages");
+  const shopPage = await (await fetch(`${APP}/s/${lfSlug}/shop`)).text();
+  check(shopPage.includes(".wbs-grid") && shopPage.includes(`"s":"${lfId}"`) && shopPage.includes(`"/api/store/"`), "Shop page loads the live product list");
+
+  const products = await (await fetch(`${APP}/api/store/${lfId}`)).json();
+  check(products.products?.length === 1 && products.products[0].price === 850, "Store lists the product with its price", JSON.stringify(products).slice(0, 160));
+  const buy = await fetch(`${APP}/api/store/${lfId}`, { method: "POST", body: new URLSearchParams({ product: products.products[0].id, quantity: "2" }) });
+  const buyJson = await buy.json();
+  check(buy.status === 200 && !!buyJson.url, "Buy now opens a Stripe checkout", JSON.stringify(buyJson).slice(0, 160));
+  await webhook({ id: "evt_order", type: "checkout.session.completed", data: { object: { id: "cs_store_1", object: "checkout.session", mode: "payment", amount_total: 1700, currency: "usd", customer_details: { email: "buyer@example.com", name: "Bea Buyer" }, metadata: { kind: "store_order", site_id: lfId, product_id: products.products[0].id, quantity: "2" } } } });
+  await webhook({ id: "evt_order_again", type: "checkout.session.completed", data: { object: { id: "cs_store_1", object: "checkout.session", mode: "payment", amount_total: 1700, currency: "usd", customer_details: { email: "buyer@example.com", name: "Bea Buyer" }, metadata: { kind: "store_order", site_id: lfId, product_id: products.products[0].id, quantity: "2" } } } });
+  check(sql(`select count(*) from orders where site_id='${lfId}'`) === "1" && sql(`select count(*) from leads where site_id='${lfId}' and kind='order'`) === "1", "Paid order is saved once and lands in Leads");
+  check(/to=buyer@example.com/.test(mockLog()), "Buyer gets a receipt email from the business");
+  await page.goto(`${APP}/dashboard/store?site=${lfId}`);
+  await page.click("[data-order-row] button:has-text('Mark sent')");
+  await page.waitForURL(/saved=order/);
+  check(sql(`select status from orders where site_id='${lfId}'`) === "fulfilled", "Owner marks an order as sent");
+
+  const info = await (await fetch(`${APP}/api/bookings/${lfId}`)).json();
+  check(info.services?.[0]?.name === "Cake tasting", "Booking page lists the services");
+  let slot = null;
+  let day = info.firstDate;
+  for (let i = 0; i < 7 && !slot; i++) {
+    const r = await (await fetch(`${APP}/api/bookings/${lfId}?service=0&date=${day}`)).json();
+    slot = r.slots?.[0]?.start ?? null;
+    const d = new Date(day + "T12:00:00Z");
+    d.setUTCDate(d.getUTCDate() + 1);
+    day = d.toISOString().slice(0, 10);
+  }
+  check(!!slot, "Customers see free times inside the opening hours");
+  const book = (email) => fetch(`${APP}/api/bookings/${lfId}`, { method: "POST", body: new URLSearchParams({ service: "0", start: slot, name: "Cara Customer", email }) });
+  const b1 = await book("cara@example.com");
+  const b2 = await book("dan@example.com");
+  check(b1.status === 200 && b2.status === 409, "A time can only be booked once", `${b1.status}/${b2.status}`);
+  check(sql(`select count(*) from leads where site_id='${lfId}' and kind='booking'`) === "1" && /to=cara@example.com/.test(mockLog()), "Booking lands in Leads and the customer gets a confirmation email");
+  await page.goto(`${APP}/dashboard/bookings?site=${lfId}`);
+  check((await page.locator("[data-booking-row]").count()) === 1, "Owner sees upcoming bookings");
+  await page.click("[data-booking-row] summary:has-text('Cancel')");
+  await page.click("[data-booking-row] button:has-text('Cancel booking')");
+  await page.waitForURL(/saved=booking-canceled/);
+  check(sql(`select status from bookings where site_id='${lfId}'`) === "canceled", "Owner cancels a booking and the customer is told");
+
+  // Quarterly redesign (Professional and Unlimited)
+  sql(`update sites set last_redesigned_at=now()-interval '100 days' where id='${lfId}'`);
+  await page.goto(`${APP}/dashboard/sites/${lfId}`);
+  await page.click("button:has-text('Get my new design')");
+  await page.waitForURL(/saved=redesign/, { timeout: 60000 });
+  check((await page.locator("h2:has-text('Your new quarterly design is ready')").count()) === 1 && /REDESIGN/.test(mockLog()), "Owner gets the quarterly redesign to review");
+  await shot("44-redesign");
+  await page.click("button:has-text('Publish new design')");
+  await page.waitForURL(/saved=redesign-published/);
+  check(sql(`select reason from site_versions where site_id='${lfId}' order by created_at desc limit 1`) === "redesign", "Publishing the redesign saves it in history");
+  sql("update profiles set plan='standard' where email='owner@webster.test'");
+  await page.goto(`${APP}/dashboard/store?site=${lfId}`);
+  check((await page.locator("text=come with Professional and Webster Unlimited").count()) === 1, "Store and bookings show a plan upgrade note on smaller plans");
+  check((await (await fetch(`${APP}/api/store/${lfId}`)).json()).products.length === 0, "Store closes when the plan no longer includes it");
+  sql("update profiles set plan='professional' where email='owner@webster.test'");
+
+  // Legal pages, health check, staff cost per job
+  await page.goto(`${APP}/privacy`);
+  check((await page.locator("h2:has-text('The data we collect')").count()) === 1 && (await page.locator("[data-legal-draft]").count()) === 1, "Privacy policy is in the app");
+  await page.goto(`${APP}/refunds`);
+  check((await page.locator("h2:has-text('Refunds at a glance')").count()) === 1, "Refund policy is in the app");
+  await page.goto(`${APP}/terms`);
+  check((await page.locator("h2:has-text('Online store, bookings and redesigns')").count()) === 1, "Terms cover the store, bookings and redesigns");
+  await shot("45-terms");
+  const health = await fetch(`${APP}/api/health`);
+  check(health.status === 200 && (await health.json()).ok === true, "Health check reports the app is up");
+  await page.goto(`${APP}/dashboard/admin`);
+  check((await page.locator("[data-cost-by-kind]").count()) === 1, "Staff page shows average AI cost per job");
 
   // 14. Mobile view of the home page
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
