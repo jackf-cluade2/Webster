@@ -2,14 +2,17 @@ import { NextResponse } from "next/server";
 import { buildSite, changesFromHtml, friendlyAgentError, refreshSite } from "@/lib/agent";
 import { withMeter } from "@/lib/ai-meter";
 import { siteBrief, stripChangesNote } from "@/lib/brand";
+import { loadMedia } from "@/lib/media";
+import { redesignDue, type SiteLike } from "@/lib/redesign";
 import { canBuild, siteRole } from "@/lib/access";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 // Building a site can take a few minutes.
 export const maxDuration = 800;
 
-// POST /api/sites/:id/build  (optional form field: notes)
-// First build if the site has no HTML yet, otherwise a refresh with the owner's notes.
+// POST /api/sites/:id/build  (optional form fields: notes, mode=redesign)
+// First build if the site has no HTML yet, otherwise the owner's changes go live at once.
+// mode=redesign prepares this quarter's redesign as a draft the owner reviews before it goes live.
 export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/build">) {
   const { id } = await ctx.params;
   const supabase = await createClient();
@@ -31,14 +34,31 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
 
   const form = await request.formData().catch(() => null);
   const notes = form ? String(form.get("notes") ?? "").slice(0, 2000) : "";
-  const brief = siteBrief(site);
-
+  const brief = siteBrief(site, await loadMedia(id));
   const db = createServiceClient();
+
+  if (form?.get("mode") === "redesign") {
+    const back = (q: string) => NextResponse.redirect(new URL(`/dashboard/sites/${id}?${q}#refresh`, request.url), 303);
+    if (!site.html) return back("error=" + encodeURIComponent("Build the site first."));
+    if (!(await redesignDue(site as SiteLike))) return back("error=" + encodeURIComponent("This quarter's redesign isn't available for this site yet."));
+    try {
+      const html = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: id, kind: "redesign" }, () =>
+        refreshSite(profile.agent_name, brief, site.html, notes || site.refresh_notes || undefined, "redesign"),
+      );
+      const now = new Date().toISOString();
+      await db.from("sites").update({ pending_html: html, pending_kind: "redesign", pending_created_at: now, last_redesigned_at: now }).eq("id", id);
+      return back("saved=redesign");
+    } catch (err) {
+      console.error("Redesign failed", id, err);
+      return back("error=" + encodeURIComponent(friendlyAgentError(err)));
+    }
+  }
+
   await db.from("sites").update({ status: "building" }).eq("id", id);
 
   try {
     const raw = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: id, kind: site.html ? "edit" : "build" }, () =>
-      site.html ? refreshSite(profile.agent_name, brief, site.html, notes) : buildSite(profile.agent_name, brief),
+      site.html ? refreshSite(profile.agent_name, brief, site.html, notes, "edit") : buildSite(profile.agent_name, brief),
     );
     const changes = changesFromHtml(raw);
     const html = stripChangesNote(raw);

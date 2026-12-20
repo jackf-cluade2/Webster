@@ -54,11 +54,21 @@ http.createServer((req, res) => {
       }
       const prompt = j.messages[0].content;
       const name = (prompt.match(/Business name: (.*)/) || [])[1] || "Site";
-      const refresh = prompt.includes("monthly refresh") || prompt.includes("<current_site>");
+      const refresh = /monthly refresh|quarterly redesign|<current_site|<current_page>/.test(prompt);
+      const pageAsk = prompt.match(/(?:Build|Update) the "([^"]+)" page \(path (\/[a-z-]+)\)/);
       if (prompt.includes("<current_website_text>")) log("PREVIEW facts=" + JSON.stringify((prompt.match(/<current_website_text>\n([\s\S]{0,600})/) || [])[1]));
       if (prompt.includes("Brand kit")) log("BRAND " + JSON.stringify((prompt.match(/Brand kit[^\n]*\n([\s\S]{0,200})/) || [])[1]));
       log("CLAUDE", req.url, "model=" + j.model, "fallbacks=" + JSON.stringify(j.fallbacks), "effort=" + j.output_config?.effort, refresh ? "refresh" : "build", name);
+      if (pageAsk) log("PAGE " + pageAsk[2] + (prompt.includes("<current_page>") ? " update" : " build"));
+      if (prompt.includes("quarterly redesign")) log("REDESIGN " + name);
+      if (prompt.includes("own photos")) log("PHOTOS " + JSON.stringify((prompt.match(/own photos[^\n]*\n([^\n]{0,300})/) || [])[1]));
       let html = sampleSite(name, { refresh, version: calls });
+      // Extra pages link to each other with plain paths, the way the real agent writes them.
+      html = html.replace('<li><a href="#about">About</a></li>', '<li><a href="/about">About</a></li><li><a href="/shop">Shop</a></li><li><a href="/book">Book</a></li>');
+      if (pageAsk) {
+        const widget = pageAsk[2] === "/shop" ? '<div data-webster-store></div>' : pageAsk[2] === "/book" ? '<div data-webster-booking></div>' : "";
+        html = html.replace(/<header[\s\S]*?<\/header>/, `<header><div class="wrap"><h1 data-page-title>${pageAsk[1]} page</h1>${widget}</div></header>`);
+      }
       if (refresh) html = html.replace("<!DOCTYPE html>", "<!DOCTYPE html>\n<!-- changes: New seasonal menu section | Bigger pre-order button | Clearer opening hours -->");
       res.writeHead(200, { "content-type": "text/event-stream", "request-id": "req_mock" });
       const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);

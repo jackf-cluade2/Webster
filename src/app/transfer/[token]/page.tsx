@@ -1,3 +1,4 @@
+import { homeHtml } from "@/lib/pages";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
@@ -110,7 +111,7 @@ export default async function TransferPage({ params, searchParams }: PageProps<"
           <div className="lg:col-span-3">
             <div className="overflow-hidden rounded-xl border border-white/10 bg-white">
               {site?.html ? (
-                <iframe title={`${t.site_name} preview`} srcDoc={site.html} sandbox="allow-scripts" className="h-[560px] w-full" />
+                <iframe title={`${t.site_name} preview`} srcDoc={homeHtml(site.html)} sandbox="allow-scripts" className="h-[560px] w-full" />
               ) : (
                 <div className="flex h-64 items-center justify-center bg-obsidian text-slate-500">This website hasn&apos;t been built yet</div>
               )}

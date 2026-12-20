@@ -50,13 +50,32 @@ Every plan has unlimited AI requests under fair use (no packs, no counters shown
 
 ## How customer sites are hosted
 
-Every site is stored as one HTML page and served by this app:
+Every site is stored as one HTML bundle: the home page first, then each extra page after a `<!-- webster:page /about -->` marker (`src/lib/pages.ts`). It is served by this app:
 
-- `/s/<slug>` always works.
+- `/s/<slug>` and `/s/<slug>/<page>` always work.
 - `<slug>.<SITES_ROOT_DOMAIN>` works once a wildcard domain points at the Vercel project.
 - Custom domains (Advanced and up) are added to the Vercel project through its API; the customer then points DNS at Vercel.
 
 Pages are served with a CSP sandbox so a site's scripts can't touch Webster's own cookies.
+
+## Photos, pages, store and bookings
+
+- **Photos and logo**: owners upload straight to the public Supabase Storage bucket `site-media` (8 MB, JPG/PNG/WebP/GIF, 60 per site). The agent gets each photo's URL and the owner's description.
+- **Pages**: About, Services, Gallery, Contact and FAQ, picked per site. Shop and Book pages are added when the store or bookings are on.
+- **Online store** (Professional and Unlimited): products in `products`, payments through Stripe Connect Express destination charges, so the money goes to the owner's own Stripe account and Webster takes no fee. Orders arrive by the `checkout.session.completed` webhook. Enable Connect in the Stripe dashboard and add a Connected-accounts webhook for `account.updated` (secret in `STRIPE_CONNECT_WEBHOOK_SECRET`).
+- **Bookings** (Professional and Unlimited): services, weekly hours and time zone per site; customers only see free times; double bookings are blocked by a unique index.
+- Customer sites mark where these go with `<div data-webster-store>` and `<div data-webster-booking>`; the served page fills them in.
+
+## Quarterly redesign
+
+On Professional and Unlimited, the monthly cron makes a brand-new design instead of a refresh once 90 days have passed (`src/lib/redesign.ts`), and owners can ask for it early from the site page when it is due. Like a refresh, it waits for the owner to publish it.
+
+## Monitoring
+
+- `SENTRY_DSN` sends every server error to Sentry (`src/instrumentation.ts`, no SDK, no cookies or form data sent).
+- `/api/health` returns 200 when the app can reach its database, for an uptime monitor.
+- `.github/workflows/ci.yml` runs lint, type check, an audit, the build and the full end-to-end test run on every pull request.
+- `/dashboard/admin` shows each account's AI cost and the average cost per kind of job. `WEBSTER_AGENT_EFFORT` (low to max) trades quality for cost.
 
 ## Monthly refresh
 

@@ -10,6 +10,7 @@ import { statusOf } from "@/lib/site-status";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { SubmitButton } from "@/components/SubmitButton";
 import { createSite, renameAgent } from "./actions";
+import { PAGE_OPTIONS } from "@/lib/pages";
 
 export const metadata = { title: "Dashboard · Webster" };
 
@@ -29,13 +30,13 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
   const [{ data: profile }, { data: sites }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single(),
-    supabase.from("sites").select("id, name, slug, status, custom_domain, updated_at, pending_html").eq("owner_id", user.id).order("created_at", { ascending: false }),
+    supabase.from("sites").select("id, name, slug, status, custom_domain, updated_at, pending_html, pending_kind").eq("owner_id", user.id).order("created_at", { ascending: false }),
   ]);
   const [{ data: helping }, counted] = await Promise.all([
-    createServiceClient().from("site_collaborators").select("sites(id, name, pending_html)").eq("user_id", user.id),
+    createServiceClient().from("site_collaborators").select("sites(id, name, pending_html, pending_kind)").eq("user_id", user.id),
     sitesCountedFor(user.id),
   ]);
-  const clientSites = (helping ?? []).map((h) => h.sites as unknown as { id: string; name: string; pending_html: string | null } | null).filter(Boolean);
+  const clientSites = (helping ?? []).map((h) => h.sites as unknown as { id: string; name: string; pending_html: string | null; pending_kind: string } | null).filter(Boolean);
   if (!profile) redirect("/login");
 
   const active = hasActivePlan(profile);
@@ -80,7 +81,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${statusOf(s.status).className}`}>{statusOf(s.status).label}</span>
             </div>
             <p className="mt-2 truncate text-sm text-slate-500">{publicSiteUrl(s.slug, s.custom_domain)}</p>
-            {s.pending_html && <p className="mt-2 text-sm text-emerald">New monthly refresh ready to review</p>}
+            {s.pending_html && <p className="mt-2 text-sm text-emerald">{s.pending_kind === "redesign" ? "New quarterly design ready to review" : "New monthly refresh ready to review"}</p>}
           </Link>
         ))}
         {!sites?.length && (
@@ -105,7 +106,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
             {clientSites.map((s) => (
               <Link key={s!.id} href={`/dashboard/sites/${s!.id}`} className={`${card} transition hover:border-emerald/50`}>
                 <h3 className="font-semibold text-white">{s!.name}</h3>
-                <p className="mt-1 text-sm text-slate-500">{s!.pending_html ? "Monthly refresh ready" : "Owned by your client"}</p>
+                <p className="mt-1 text-sm text-slate-500">{s!.pending_html ? (s!.pending_kind === "redesign" ? "New design ready" : "Monthly refresh ready") : "Owned by your client"}</p>
               </Link>
             ))}
           </div>
@@ -147,6 +148,16 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                 Look and feel
                 <input name="style" className={input} placeholder="Warm, cozy, modern" />
               </label>
+              <fieldset className="sm:col-span-2">
+                <legend className="text-sm text-slate-300">Pages besides the home page <span className="text-slate-500">(optional, you can change this later)</span></legend>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {PAGE_OPTIONS.filter((p) => p.id !== "shop" && p.id !== "book").map((p) => (
+                    <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-sm text-slate-300 has-[:checked]:border-emerald has-[:checked]:bg-emerald/10 has-[:checked]:text-emerald">
+                      <input type="checkbox" name="pages" value={p.id} className="accent-emerald" /> {p.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <div className="sm:col-span-2">
                 <SubmitButton pendingText="Creating…" className={primaryBtn}>Create site</SubmitButton>
               </div>

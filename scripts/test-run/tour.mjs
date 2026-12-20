@@ -64,7 +64,7 @@ const shot = async (name, opts = {}) => {
 };
 const go = async (path) => {
   await page.goto(APP + path, { waitUntil: "networkidle" });
-  const ok = page.locator("button:has-text('OK'):visible");
+  const ok = page.locator("[aria-label='Cookie notice'] button:visible");
   if (await ok.count()) await ok.first().click();
 };
 const scrollTo = async (sel) => {
@@ -141,7 +141,37 @@ await shot("website-ownership-handover");
 await go("/dashboard/account");
 await shot("billing");
 await scrollTo("#add-ons");
-await shot("billing-add-ons-ai-packs-and-extra-sites");
+await shot("billing-add-ons-extra-sites");
+// Launch features, on the site the e2e run set up (Rosa's Cakes)
+const cakes = sql(`select id from sites where slug='rosas-cakes'`);
+if (cakes) {
+  sql(`update sites set owner_id='${ownerId}' where id='${cakes}'`);
+  await go(`/dashboard/sites/${cakes}?page=%2Fabout`);
+  await scrollTo("#preview");
+  await shot("multi-page-site-with-page-tabs");
+  await scrollTo("#pages");
+  await shot("pick-pages-and-upload-photos");
+  await go(`/dashboard/store?site=${cakes}`);
+  await shot("online-store-products-and-payouts");
+  await scrollTo("#orders");
+  await shot("online-store-orders");
+  sql(`insert into bookings (site_id, service, starts_at, ends_at, name, email, phone, note) values ('${cakes}', 'Cake tasting', date_trunc('day', now()) + interval '1 day 15 hours', date_trunc('day', now()) + interval '1 day 16 hours', 'Maya Lopez', 'maya@example.com', '555-0142', 'Wedding cake for 80 guests') on conflict do nothing`);
+  await go(`/dashboard/bookings?site=${cakes}`);
+  await shot("bookings-services-and-hours");
+  await go(`/s/rosas-cakes/shop`);
+  await shot("customer-site-shop-page", { wait: 1800 });
+  await go(`/s/rosas-cakes/book`);
+  await shot("customer-site-booking-page", { wait: 1800 });
+  const redesign = sampleSite("Rosa's Cakes", { refresh: true, version: 2 }).replace(/ \(update \d+\)/, "").replace("<!DOCTYPE html>", "<!DOCTYPE html>\n<!-- changes: New split hero with your shop photo | Bolder type | Menu as cards -->");
+  fs.writeFileSync("/tmp/tour-redesign.sql", "update sites set pending_kind='redesign', pending_html = $html$" + redesign + "$html$ where id='" + cakes + "';");
+  execSync("psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -q -f /tmp/tour-redesign.sql");
+  await go(`/dashboard/sites/${cakes}`);
+  await scrollTo("#refresh");
+  await shot("quarterly-redesign-ready-to-review");
+  sql(`update sites set pending_html=null, pending_kind='refresh' where id='${cakes}'`);
+}
+await go("/terms");
+await shot("terms-of-service-in-the-app");
 await go("/dashboard/admin");
 await shot("staff-only-ai-cost-per-account");
 await go("/dashboard/settings");

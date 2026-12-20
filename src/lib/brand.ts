@@ -1,4 +1,5 @@
 import type { SiteBrief } from "@/lib/agent";
+import { wantedPages } from "@/lib/pages";
 
 /** The owner's brand kit for one site. The agent reads it on every build, refresh and skill request. */
 export type BrandKit = {
@@ -48,7 +49,15 @@ export function brandKitText(value: unknown): string {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows from the untyped Supabase client
 type SiteRow = Record<string, any>;
 
-export function siteBrief(site: SiteRow): SiteBrief {
+export type MediaRow = { url: string; label: string; kind: string };
+
+/** Everything the agent needs about a site. Pass the site's uploaded photos (see loadSiteBrief in media.ts). */
+export function siteBrief(site: SiteRow, media: MediaRow[] = []): SiteBrief {
+  const photos = media
+    .filter((m) => m.kind === "photo")
+    .slice(0, 40)
+    .map((m) => `${m.url} — ${m.label.replace(/\s+/g, " ").slice(0, 160) || "a photo of the business"}`)
+    .join("\n");
   return {
     businessName: site.name,
     industry: site.industry,
@@ -56,6 +65,10 @@ export function siteBrief(site: SiteRow): SiteBrief {
     goals: site.goals ?? undefined,
     style: site.style ?? undefined,
     brand: brandKitText(site.brand_kit) || undefined,
+    photos: photos || undefined,
+    pages: wantedPages(site),
+    store: !!site.store_enabled,
+    bookings: !!site.bookings_enabled,
   };
 }
 

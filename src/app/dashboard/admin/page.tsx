@@ -65,6 +65,16 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
       return { id, email: p?.email ?? (id === "none" ? "Free previews (no account)" : "Deleted account"), plan: plan?.name ?? "No plan", requests: p?.agent_tasks_month === month ? p.agent_tasks_used : 0, monthly, slowed, flag, ...t };
     })
     .sort((a, b) => Number(b.flag) - Number(a.flag) || b.total - a.total);
+  // What each kind of job costs on average, to tune prices and the agent's effort setting.
+  const KIND_LABELS: Record<string, string> = { build: "First builds", edit: "Owner changes", refresh: "Monthly refreshes", redesign: "Quarterly redesigns", agent: "Agent chats", preview: "Free previews" };
+  const byKind = new Map<string, { calls: number; total: number }>();
+  for (const r of rows ?? []) {
+    const k = byKind.get(r.kind) ?? { calls: 0, total: 0 };
+    k.calls += 1;
+    k.total += Number(r.cost_usd);
+    byKind.set(r.kind, k);
+  }
+  const kinds = [...byKind.entries()].sort((a, b) => b[1].total - a[1].total);
   const flagged = list.filter((r) => r.flag).length;
   const grand = list.reduce((s, r) => s + r.total, 0);
 
@@ -83,6 +93,21 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
         <input name="month" defaultValue={month} className="rounded-lg border border-white/10 bg-obsidian px-3 py-1.5 text-white" aria-label="Month (YYYY-MM)" />
         <button className="rounded-full border border-white/15 px-4 py-1.5 text-white">Show</button>
       </form>
+      {kinds.length > 0 && (
+        <div className={`${card} mt-6`} data-cost-by-kind>
+          <h2 className="font-semibold text-white">Average cost per job</h2>
+          <p className="mt-1 text-xs text-slate-500">A site with extra pages makes one AI call per page. Agent effort is set by WEBSTER_AGENT_EFFORT (now {process.env.WEBSTER_AGENT_EFFORT || "max"}).</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {kinds.map(([k, v]) => (
+              <div key={k} className="rounded-xl bg-obsidian/50 p-3">
+                <p className="text-xs text-slate-400">{KIND_LABELS[k] ?? k}</p>
+                <p className="mt-1 text-lg font-semibold text-white">{usd(v.total / v.calls)}</p>
+                <p className="text-xs text-slate-500">{v.calls} calls · {usd(v.total)}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <div className={`${card} mt-6 overflow-x-auto`}>
         <table className="w-full text-left text-sm">
           <thead className="text-slate-400">
