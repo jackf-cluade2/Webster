@@ -70,11 +70,13 @@ if(/[?&]order=thanks/.test(location.search)){var b=el("div","wbs-banner","Thank 
 document.querySelectorAll("[data-webster-store]").forEach(function(box){box.classList.add("wbs");
 fetch(c.o+"/api/store/"+c.s).then(function(r){return r.json();}).then(function(d){var ps=d.products||[];
 if(!ps.length){box.appendChild(el("p","wbs-muted","New products are coming soon."));return;}
+var how=d.delivery&&!d.pickup?"delivery":"pickup";if(d.pickup&&d.delivery){var hw=el("div","wbs-row");hw.setAttribute("role","radiogroup");hw.setAttribute("aria-label","Pickup or delivery");hw.style.marginBottom="1rem";
+[["pickup","Pickup"+(d.pickupNote?" · "+d.pickupNote:"")],["delivery","Delivery"+(d.deliveryFee?" (+"+money(d.deliveryFee,ps[0].currency)+")":" (free)")+(d.deliveryNote?" · "+d.deliveryNote:"")]].forEach(function(o){var b=el("button","wbs-btn wbs-ghost",o[1]);b.type="button";b.setAttribute("role","radio");var on=function(){hw.querySelectorAll("button").forEach(function(x){x.classList.toggle("wbs-on",x===b);x.setAttribute("aria-checked",String(x===b));});how=o[0];};if(o[0]===how)setTimeout(on);b.addEventListener("click",on);hw.appendChild(b);});box.appendChild(hw);}
 var g=el("div","wbs-grid");ps.forEach(function(p){var card=el("article","wbs-card");
 if(p.image){var im=el("img");im.src=p.image;im.alt=p.name;im.loading="lazy";card.appendChild(im);}
 var body=el("div","wbs-body");body.appendChild(el("h3","wbs-name",p.name));if(p.description)body.appendChild(el("p","wbs-desc",p.description));
 body.appendChild(el("div","wbs-price",money(p.price,p.currency)));var btn=el("button","wbs-btn","Buy now");btn.type="button";
-var err=el("p","wbs-err");btn.addEventListener("click",function(){btn.disabled=true;btn.textContent="Opening checkout…";err.textContent="";var f=new FormData();f.append("product",p.id);f.append("quantity","1");f.append("_page",location.href.slice(0,300));
+var err=el("p","wbs-err");btn.addEventListener("click",function(){btn.disabled=true;btn.textContent="Opening checkout…";err.textContent="";var f=new FormData();f.append("product",p.id);f.append("quantity","1");f.append("fulfillment",how);f.append("_page",location.href.slice(0,300));
 fetch(c.o+"/api/store/"+c.s,{method:"POST",body:f}).then(function(r){return r.json();}).then(function(j){if(j.url){location.href=j.url;}else{throw new Error(j.error||"");}}).catch(function(e){btn.disabled=false;btn.textContent="Buy now";err.textContent=e.message||"Checkout isn't available right now. Please try again.";});});
 body.appendChild(btn);body.appendChild(err);card.appendChild(body);g.appendChild(card);});box.appendChild(g);}).catch(function(){});});
 document.querySelectorAll("[data-webster-booking]").forEach(function(box){box.classList.add("wbs");

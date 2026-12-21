@@ -69,11 +69,11 @@ export function BookingCalendar({ siteId, settings, monday, bookings }: { siteId
               {d.date === cal.today && cal.nowMin > cal.from && cal.nowMin < cal.to && (
                 <div className="absolute inset-x-0 z-20 border-t-2 border-red-400" style={{ top: y(cal.nowMin) }} aria-label="Now" />
               )}
-              {d.bookings.map(({ booking: b, from, to }) => (
+              {d.bookings.map(({ booking: b, from, to, lane, lanes }) => (
                 <div
                   key={b.id}
-                  className="absolute inset-x-1 z-10 overflow-hidden rounded-md bg-emerald px-1.5 py-0.5 text-[11px] leading-tight text-obsidian shadow"
-                  style={{ top: y(from), height: Math.max(y(to) - y(from), 16) }}
+                  className="absolute z-10 overflow-hidden rounded-md border border-obsidian/40 bg-emerald px-1.5 py-0.5 text-[11px] leading-tight text-obsidian shadow"
+                  style={{ top: y(from), height: Math.max(y(to) - y(from), 16), left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}
                   title={`${clock(from)} to ${clock(to)} · ${b.service}${b.party_size ? ` for ${b.party_size}` : ""} · ${b.name}${b.phone ? ` · ${b.phone}` : ""}`}
                   data-calendar-booking
                 >

@@ -86,7 +86,7 @@ async function BookingsForSite({ site, sites, week }: { site: Record<string, any
     .lt("starts_at", new Date(zonedTime(addDays(monday, 7), 0, settings.timezone)).toISOString())
     .order("starts_at")
     .limit(500);
-  const blank = { name: "", minutes: 60, price: "", kind: settings.services[0]?.kind ?? "appointment" };
+  const blank = { name: "", minutes: 60, price: "", kind: settings.services[0]?.kind ?? "appointment", capacity: 1 };
   const rows = [...settings.services, blank, blank].slice(0, 12);
 
   return (
@@ -140,10 +140,10 @@ async function BookingsForSite({ site, sites, week }: { site: Record<string, any
                 <input type="hidden" name="site_id" value={site.id} />
                 <fieldset>
                   <legend className="text-sm font-medium text-white">What people can book</legend>
-                  <p className="text-xs text-slate-500">Pick what each one is: an appointment, a reservation (asks how many people) or a phone call (asks for their number). Leave a name empty to remove that row.</p>
+                  <p className="text-xs text-slate-500">Pick what each one is: an appointment, a reservation (asks how many people) or a phone call (asks for their number). The last box is how many can book the same time, like 6 tables. Leave a name empty to remove that row.</p>
                   <div className="mt-2 space-y-2">
                     {rows.map((s, i) => (
-                      <div key={i} className="grid gap-2 sm:grid-cols-[1fr_9rem_7rem_7rem]">
+                      <div key={i} className="grid gap-2 sm:grid-cols-[1fr_9rem_6rem_6rem_6rem]">
                         <input name="service_name" defaultValue={s.name} placeholder={i === 0 ? "Haircut, Table for dinner, Intro call" : "Another service"} aria-label="Service name" className={input} />
                         <select name="service_kind" defaultValue={s.kind} aria-label="Type" className={input}>
                           {KINDS.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
@@ -155,6 +155,7 @@ async function BookingsForSite({ site, sites, week }: { site: Record<string, any
                           ))}
                         </select>
                         <input name="service_price" defaultValue={s.price} placeholder="Price" aria-label="Price (optional)" className={input} />
+                        <input name="service_capacity" type="number" min={1} max={100} defaultValue={s.capacity} aria-label="At the same time" title="How many can book the same time, like tables or seats" className={input} />
                       </div>
                     ))}
                   </div>

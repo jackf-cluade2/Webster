@@ -11,7 +11,7 @@ export type Kind = (typeof KINDS)[number];
 export const KIND_LABELS: Record<Kind, string> = { appointment: "Appointment", reservation: "Reservation", call: "Phone call" };
 export const readKind = (k: unknown): Kind => (KINDS.includes(k as Kind) ? (k as Kind) : "appointment");
 
-export type Service = { name: string; minutes: number; price: string; kind: Kind };
+export type Service = { name: string; minutes: number; price: string; kind: Kind; /** How many bookings can share a time (tables, seats). */ capacity: number };
 export type BookingSettings = {
   timezone: string;
   services: Service[];
@@ -25,7 +25,7 @@ export type BookingSettings = {
 
 export const DEFAULT_SETTINGS: BookingSettings = {
   timezone: "America/New_York",
-  services: [{ name: "Appointment", minutes: 60, price: "", kind: "appointment" }],
+  services: [{ name: "Appointment", minutes: 60, price: "", kind: "appointment", capacity: 1 }],
   hours: { mon: "09:00-17:00", tue: "09:00-17:00", wed: "09:00-17:00", thu: "09:00-17:00", fri: "09:00-17:00", sat: "", sun: "" },
   notice_hours: 2,
   days_ahead: 30,
@@ -48,7 +48,7 @@ export function readSettings(value: unknown): BookingSettings {
     ? v.services
         .filter((s) => s && typeof s.name === "string" && s.name.trim())
         .slice(0, 12)
-        .map((s) => ({ name: String(s.name).trim().slice(0, 80), minutes: clamp(Number(s.minutes) || 60, 10, 600), price: String(s.price ?? "").slice(0, 20), kind: readKind(s.kind) }))
+        .map((s) => ({ name: String(s.name).trim().slice(0, 80), minutes: clamp(Number(s.minutes) || 60, 10, 600), price: String(s.price ?? "").slice(0, 20), kind: readKind(s.kind), capacity: clamp(Number(s.capacity) || 1, 1, 100) }))
     : DEFAULT_SETTINGS.services;
   const hours = { ...DEFAULT_SETTINGS.hours };
   if (v.hours && typeof v.hours === "object") {
@@ -115,7 +115,7 @@ const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slic
 
 /**
  * Free start times for one service on one date. Starts are every `step` minutes inside opening hours,
- * not in the past or inside the notice window, and not overlapping a confirmed booking.
+ * not in the past or inside the notice window, and overlapping fewer confirmed bookings than the service's capacity.
  */
 export function freeSlots(
   settings: BookingSettings,
@@ -139,7 +139,7 @@ export function freeSlots(
     const start = zonedTime(date, t, settings.timezone);
     const end = start + service.minutes * 60_000;
     if (start < earliest) continue;
-    if (busy.some(([s, e]) => start < e && end > s)) continue;
+    if (busy.filter(([s, e]) => start < e && end > s).length >= service.capacity) continue;
     slots.push({ start, end });
   }
   return slots;
@@ -170,7 +170,8 @@ export type CalendarDay<B> = {
   day: Day;
   /** Opening hours in minutes since midnight, or null when closed. */
   open: { from: number; to: number } | null;
-  bookings: { booking: B; from: number; to: number }[];
+  /** lane and lanes place bookings that overlap side by side. */
+  bookings: { booking: B; from: number; to: number; lane: number; lanes: number }[];
   /** Open minutes with nothing booked that customers can still book (not in the past). */
   freeMinutes: number;
   past: boolean;
@@ -195,13 +196,29 @@ export function weekCalendar<B extends CalendarBooking>(settings: BookingSetting
       .map((b) => {
         const from = clockMinutes(Date.parse(b.starts_at), tz);
         const sameDay = todayIn(tz, Date.parse(b.ends_at)) === date;
-        return { booking: b, from, to: sameDay ? Math.max(from + 5, clockMinutes(Date.parse(b.ends_at), tz)) : 24 * 60 };
+        return { booking: b, from, to: sameDay ? Math.max(from + 5, clockMinutes(Date.parse(b.ends_at), tz)) : 24 * 60, lane: 0, lanes: 1 };
       })
       .sort((a, b) => a.from - b.from);
+    // Overlapping bookings sit side by side: each takes the first free lane, and a cluster shares its lane count.
+    let cluster: typeof mine = [];
+    let clusterEnd = -1;
+    const close = () => cluster.forEach((x) => (x.lanes = Math.max(...cluster.map((y) => y.lane)) + 1));
+    for (const b of mine) {
+      if (b.from >= clusterEnd) {
+        close();
+        cluster = [];
+      }
+      const used = new Set(cluster.filter((x) => x.to > b.from).map((x) => x.lane));
+      while (used.has(b.lane)) b.lane++;
+      cluster.push(b);
+      clusterEnd = Math.max(clusterEnd, b.to);
+    }
+    close();
     let freeMinutes = 0;
     if (open && date >= today) {
       const start = date === today ? Math.max(open.from, nowMin) : open.from;
-      for (let m = start; m < open.to; m++) if (!mine.some((b) => m >= b.from && m < b.to)) freeMinutes++;
+      const room = Math.max(...settings.services.map((s) => s.capacity));
+      for (let m = start; m < open.to; m++) if (mine.filter((b) => m >= b.from && m < b.to).length < room) freeMinutes++;
     }
     days.push({ date, day, open, bookings: mine, freeMinutes, past: date < today });
   }

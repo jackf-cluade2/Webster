@@ -25,8 +25,9 @@ export async function saveBookingSettings(formData: FormData) {
   const minutes = formData.getAll("service_minutes").map(String);
   const prices = formData.getAll("service_price").map(String);
   const kinds = formData.getAll("service_kind").map(String);
+  const caps = formData.getAll("service_capacity").map(String);
   const services = names
-    .map((n, i) => ({ name: n.trim(), minutes: Number(minutes[i]) || 60, price: (prices[i] ?? "").trim(), kind: readKind(kinds[i]) }))
+    .map((n, i) => ({ name: n.trim(), minutes: Number(minutes[i]) || 60, price: (prices[i] ?? "").trim(), kind: readKind(kinds[i]), capacity: Number(caps[i]) || 1 }))
     .filter((s) => s.name);
   if (!services.length) go(site.id, `error=${encodeURIComponent("Add at least one service people can book.")}`, "#settings");
   const hours: Record<string, string> = {};

@@ -106,6 +106,20 @@ export async function POST(request: Request, ctx: RouteContext<"/api/bookings/[s
     .select("id")
     .single();
   if (error || !booking) return NextResponse.json({ error: "Sorry, that time was just taken. Please pick another." }, { status: 409, headers: cors });
+  // Two people booking at once: recount, and the later booking gives the place back if it went over capacity.
+  const { data: overlapping } = await db
+    .from("bookings")
+    .select("id, created_at")
+    .eq("site_id", siteId)
+    .eq("status", "confirmed")
+    .lt("starts_at", new Date(slot.end).toISOString())
+    .gt("ends_at", new Date(slot.start).toISOString())
+    .order("created_at")
+    .order("id");
+  if ((overlapping ?? []).findIndex((b) => b.id === booking.id) >= service.capacity) {
+    await db.from("bookings").delete().eq("id", booking.id);
+    return NextResponse.json({ error: "Sorry, that time was just taken. Please pick another." }, { status: 409, headers: cors });
+  }
 
   const when = formatWhen(slot.start, settings.timezone);
   // Shows in the leads inbox and the monthly report like every other booking.
