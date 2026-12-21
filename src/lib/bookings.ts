@@ -5,7 +5,13 @@ export const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 export type Day = (typeof DAYS)[number];
 export const DAY_LABELS: Record<Day, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 
-export type Service = { name: string; minutes: number; price: string };
+/** What a customer is booking: a visit (haircut), a table or room (reservation) or a phone call. */
+export const KINDS = ["appointment", "reservation", "call"] as const;
+export type Kind = (typeof KINDS)[number];
+export const KIND_LABELS: Record<Kind, string> = { appointment: "Appointment", reservation: "Reservation", call: "Phone call" };
+export const readKind = (k: unknown): Kind => (KINDS.includes(k as Kind) ? (k as Kind) : "appointment");
+
+export type Service = { name: string; minutes: number; price: string; kind: Kind };
 export type BookingSettings = {
   timezone: string;
   services: Service[];
@@ -19,7 +25,7 @@ export type BookingSettings = {
 
 export const DEFAULT_SETTINGS: BookingSettings = {
   timezone: "America/New_York",
-  services: [{ name: "Appointment", minutes: 60, price: "" }],
+  services: [{ name: "Appointment", minutes: 60, price: "", kind: "appointment" }],
   hours: { mon: "09:00-17:00", tue: "09:00-17:00", wed: "09:00-17:00", thu: "09:00-17:00", fri: "09:00-17:00", sat: "", sun: "" },
   notice_hours: 2,
   days_ahead: 30,
@@ -42,7 +48,7 @@ export function readSettings(value: unknown): BookingSettings {
     ? v.services
         .filter((s) => s && typeof s.name === "string" && s.name.trim())
         .slice(0, 12)
-        .map((s) => ({ name: String(s.name).trim().slice(0, 80), minutes: clamp(Number(s.minutes) || 60, 10, 600), price: String(s.price ?? "").slice(0, 20) }))
+        .map((s) => ({ name: String(s.name).trim().slice(0, 80), minutes: clamp(Number(s.minutes) || 60, 10, 600), price: String(s.price ?? "").slice(0, 20), kind: readKind(s.kind) }))
     : DEFAULT_SETTINGS.services;
   const hours = { ...DEFAULT_SETTINGS.hours };
   if (v.hours && typeof v.hours === "object") {
@@ -142,4 +148,66 @@ export function freeSlots(
 /** "Tue, Jan 12, 9:30 AM" in the business's time zone. */
 export function formatWhen(ts: number | string, tz: string) {
   return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(ts));
+}
+
+/** The Monday on or before a calendar date. */
+export function mondayOf(date: string) {
+  const back = (DAYS.indexOf(dayOf(date)) + 6) % 7;
+  return addDays(date, -back);
+}
+
+/** Minutes since midnight of a moment, on the clock of a time zone. */
+export function clockMinutes(ts: number, tz: string) {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ts)).map((x) => [x.type, x.value]),
+  );
+  return (Number(p.hour) % 24) * 60 + Number(p.minute);
+}
+
+export type CalendarBooking = { starts_at: string; ends_at: string };
+export type CalendarDay<B> = {
+  date: string;
+  day: Day;
+  /** Opening hours in minutes since midnight, or null when closed. */
+  open: { from: number; to: number } | null;
+  bookings: { booking: B; from: number; to: number }[];
+  /** Open minutes with nothing booked that customers can still book (not in the past). */
+  freeMinutes: number;
+  past: boolean;
+};
+
+/**
+ * One week (Monday first) for the owner's calendar: each day's opening hours, what's booked and how much is still free.
+ * `from` and `to` are the hours the grid should span, covering every open window and booking.
+ */
+export function weekCalendar<B extends CalendarBooking>(settings: BookingSettings, monday: string, bookings: B[], now = Date.now()) {
+  const tz = settings.timezone;
+  const today = todayIn(tz, now);
+  const nowMin = clockMinutes(now, tz);
+  const days: CalendarDay<B>[] = [];
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(monday, i);
+    const day = dayOf(date);
+    const window = settings.hours[day];
+    const open = window ? { from: toMin(window.split("-")[0]), to: toMin(window.split("-")[1]) } : null;
+    const mine = bookings
+      .filter((b) => todayIn(tz, Date.parse(b.starts_at)) === date)
+      .map((b) => {
+        const from = clockMinutes(Date.parse(b.starts_at), tz);
+        const sameDay = todayIn(tz, Date.parse(b.ends_at)) === date;
+        return { booking: b, from, to: sameDay ? Math.max(from + 5, clockMinutes(Date.parse(b.ends_at), tz)) : 24 * 60 };
+      })
+      .sort((a, b) => a.from - b.from);
+    let freeMinutes = 0;
+    if (open && date >= today) {
+      const start = date === today ? Math.max(open.from, nowMin) : open.from;
+      for (let m = start; m < open.to; m++) if (!mine.some((b) => m >= b.from && m < b.to)) freeMinutes++;
+    }
+    days.push({ date, day, open, bookings: mine, freeMinutes, past: date < today });
+  }
+  const starts = days.flatMap((d) => [...(d.open ? [d.open.from] : []), ...d.bookings.map((b) => b.from)]);
+  const ends = days.flatMap((d) => [...(d.open ? [d.open.to] : []), ...d.bookings.map((b) => b.to)]);
+  const from = starts.length ? Math.floor(Math.min(...starts) / 60) * 60 : 9 * 60;
+  const to = ends.length ? Math.ceil(Math.max(...ends) / 60) * 60 : 17 * 60;
+  return { days, from, to: Math.max(to, from + 60), today, nowMin };
 }

@@ -2,10 +2,11 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DashboardShell, Notice, card, ghostBtn, input, primaryBtn } from "@/components/DashboardShell";
+import { BookingCalendar } from "@/components/BookingCalendar";
 import { PlanGate, SitePicker } from "@/components/SitePicker";
 import { SubmitButton } from "@/components/SubmitButton";
 import { workableSites } from "@/lib/access";
-import { DAYS, DAY_LABELS, formatWhen, readSettings, type Day } from "@/lib/bookings";
+import { DAYS, DAY_LABELS, KINDS, KIND_LABELS, addDays, formatWhen, mondayOf, readKind, readSettings, todayIn, zonedTime, type Day } from "@/lib/bookings";
 import { planHasStore } from "@/lib/store";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { toggleFeature } from "../store/actions";
@@ -51,20 +52,20 @@ export default async function BookingsPage({ searchParams }: PageProps<"/dashboa
     <DashboardShell>
       <h1 className="text-3xl font-bold text-white">Bookings</h1>
       <p className="mt-2 max-w-2xl text-slate-400">
-        Let customers book appointments on your website. They pick a service and a free time, and you both get an email. Times you&apos;re closed or already booked never show.
+        Let customers book appointments, reservations or phone calls on your website. They pick a free time, and you both get an email. Your calendar shows when you&apos;re open, what&apos;s booked and what&apos;s still free.
       </p>
       <div className="mt-6"><Notice error={str(sp.error)} saved={str(sp.saved)} /></div>
       {!site ? (
         <p className={`${card} mt-6 text-slate-300`}>Create a site first, then come back to set up bookings. <Link href="/dashboard" className="text-emerald hover:underline">Go to My sites</Link></p>
       ) : (
-        <BookingsForSite site={site} sites={sites} />
+        <BookingsForSite site={site} sites={sites} week={str(sp.week)} />
       )}
     </DashboardShell>
   );
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows from the untyped Supabase client
-async function BookingsForSite({ site, sites }: { site: Record<string, any>; sites: { id: string; name: string }[] }) {
+async function BookingsForSite({ site, sites, week }: { site: Record<string, any>; sites: { id: string; name: string }[]; week: string | null }) {
   const allowed = await planHasStore(site as { owner_id: string; billed_to: string | null });
   const settings = readSettings(site.booking_settings);
   const { data: upcoming } = await createServiceClient()
@@ -75,7 +76,18 @@ async function BookingsForSite({ site, sites }: { site: Record<string, any>; sit
     .gte("starts_at", anHourAgo())
     .order("starts_at")
     .limit(100);
-  const rows = [...settings.services, { name: "", minutes: 60, price: "" }, { name: "", minutes: 60, price: "" }].slice(0, 12);
+  const monday = mondayOf(week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : todayIn(settings.timezone));
+  const { data: weekRows } = await createServiceClient()
+    .from("bookings")
+    .select("*")
+    .eq("site_id", site.id)
+    .eq("status", "confirmed")
+    .gte("starts_at", new Date(zonedTime(monday, 0, settings.timezone)).toISOString())
+    .lt("starts_at", new Date(zonedTime(addDays(monday, 7), 0, settings.timezone)).toISOString())
+    .order("starts_at")
+    .limit(500);
+  const blank = { name: "", minutes: 60, price: "", kind: settings.services[0]?.kind ?? "appointment" };
+  const rows = [...settings.services, blank, blank].slice(0, 12);
 
   return (
     <>
@@ -85,6 +97,8 @@ async function BookingsForSite({ site, sites }: { site: Record<string, any>; sit
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="min-w-0 space-y-6 lg:col-span-2">
+            <BookingCalendar siteId={site.id} settings={settings} monday={monday} bookings={weekRows ?? []} />
+
             <section className={card} id="upcoming">
               <h2 className="text-xl font-semibold text-white">Upcoming bookings</h2>
               {upcoming?.length ? (
@@ -94,7 +108,7 @@ async function BookingsForSite({ site, sites }: { site: Record<string, any>; sit
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <p className="font-medium text-white">{formatWhen(b.starts_at, settings.timezone)}</p>
-                          <p className="text-sm text-slate-300">{b.service} · {Math.round((Date.parse(b.ends_at) - Date.parse(b.starts_at)) / 60000)} min</p>
+                          <p className="text-sm text-slate-300">{KIND_LABELS[readKind(b.kind)]}: {b.service}{b.party_size ? ` for ${b.party_size}` : ""} · {Math.round((Date.parse(b.ends_at) - Date.parse(b.starts_at)) / 60000)} min</p>
                           <p className="mt-1 text-sm text-slate-400">
                             {b.name} · <a href={`mailto:${b.email}`} className="text-emerald hover:underline">{b.email}</a>
                             {b.phone && <> · <a href={`tel:${b.phone}`} className="text-emerald hover:underline">{b.phone}</a></>}
@@ -126,11 +140,14 @@ async function BookingsForSite({ site, sites }: { site: Record<string, any>; sit
                 <input type="hidden" name="site_id" value={site.id} />
                 <fieldset>
                   <legend className="text-sm font-medium text-white">What people can book</legend>
-                  <p className="text-xs text-slate-500">Leave a name empty to remove that row.</p>
+                  <p className="text-xs text-slate-500">Pick what each one is: an appointment, a reservation (asks how many people) or a phone call (asks for their number). Leave a name empty to remove that row.</p>
                   <div className="mt-2 space-y-2">
                     {rows.map((s, i) => (
-                      <div key={i} className="grid gap-2 sm:grid-cols-[1fr_7rem_7rem]">
-                        <input name="service_name" defaultValue={s.name} placeholder={i === 0 ? "Haircut" : "Another service"} aria-label="Service name" className={input} />
+                      <div key={i} className="grid gap-2 sm:grid-cols-[1fr_9rem_7rem_7rem]">
+                        <input name="service_name" defaultValue={s.name} placeholder={i === 0 ? "Haircut, Table for dinner, Intro call" : "Another service"} aria-label="Service name" className={input} />
+                        <select name="service_kind" defaultValue={s.kind} aria-label="Type" className={input}>
+                          {KINDS.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
+                        </select>
                         <label className="sr-only" htmlFor={`m${i}`}>Minutes</label>
                         <select id={`m${i}`} name="service_minutes" defaultValue={String(s.minutes)} className={input}>
                           {[15, 20, 30, 45, 60, 75, 90, 120, 180, 240].concat([15, 20, 30, 45, 60, 75, 90, 120, 180, 240].includes(s.minutes) ? [] : [s.minutes]).map((m) => (
@@ -204,6 +221,7 @@ async function BookingsForSite({ site, sites }: { site: Record<string, any>; sit
               <h2 className="font-semibold text-white">How it works</h2>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-300">
                 <li>Customers only see times inside your hours that nobody has booked.</li>
+                <li>Reservations ask how many people. Calls ask for the number you&apos;ll ring.</li>
                 <li>You and the customer get an email right away.</li>
                 <li>Cancel here and Webster can email them for you.</li>
               </ul>
@@ -214,3 +232,4 @@ async function BookingsForSite({ site, sites }: { site: Record<string, any>; sit
     </>
   );
 }
+

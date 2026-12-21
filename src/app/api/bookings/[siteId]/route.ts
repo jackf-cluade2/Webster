@@ -9,7 +9,8 @@ import { createServiceClient } from "@/lib/supabase/server";
 // Online bookings on a published site (see serve-site.ts).
 //   GET                         -> { services, timezone, firstDate, lastDate }
 //   GET ?service=0&date=Y-M-D   -> { slots: [{ start, label }] }
-//   POST (form: service, start, name, email, phone, note) -> { ok, when }
+//   POST (form: service, start, name, email, phone, party, note) -> { ok, when }
+// A reservation needs a party size and a phone call needs a phone number.
 
 async function openBookings(siteId: string) {
   const site = await publicSite(siteId);
@@ -51,7 +52,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/bookings/[si
   const first = todayIn(settings.timezone);
   return NextResponse.json(
     {
-      services: settings.services.map((s, i) => ({ id: i, name: s.name, minutes: s.minutes, price: s.price })),
+      services: settings.services.map((s, i) => ({ id: i, name: s.name, minutes: s.minutes, price: s.price, kind: s.kind })),
       timezone: settings.timezone,
       firstDate: first,
       lastDate: addDays(first, settings.days_ahead),
@@ -77,6 +78,10 @@ export async function POST(request: Request, ctx: RouteContext<"/api/bookings/[s
   const note = String(form.get("note") ?? "").trim().slice(0, 1000);
   if (!service || !Number.isFinite(start)) return NextResponse.json({ error: "Please pick a service and a time." }, { status: 400, headers: cors });
   if (!name || !validEmail(email)) return NextResponse.json({ error: "Please enter your name and a valid email." }, { status: 400, headers: cors });
+  const party = service.kind === "reservation" ? Math.round(Number(form.get("party"))) : null;
+  if (party !== null && !(party >= 1 && party <= 100)) return NextResponse.json({ error: "Please say how many people are coming." }, { status: 400, headers: cors });
+  if (service.kind === "call" && phone.replace(/\D/g, "").length < 6) return NextResponse.json({ error: "Please enter the phone number we should call." }, { status: 400, headers: cors });
+  const what = `${service.name}${party ? ` for ${party}` : ""}`;
 
   // The time must still be one of the free times (open, not in the past, not taken).
   const date = todayIn(settings.timezone, start);
@@ -97,29 +102,29 @@ export async function POST(request: Request, ctx: RouteContext<"/api/bookings/[s
 
   const { data: booking, error } = await db
     .from("bookings")
-    .insert({ site_id: siteId, service: service.name, starts_at: new Date(slot.start).toISOString(), ends_at: new Date(slot.end).toISOString(), name, email, phone, note, ip_hash: ipHash })
+    .insert({ site_id: siteId, service: service.name, kind: service.kind, party_size: party, starts_at: new Date(slot.start).toISOString(), ends_at: new Date(slot.end).toISOString(), name, email, phone, note, ip_hash: ipHash })
     .select("id")
     .single();
   if (error || !booking) return NextResponse.json({ error: "Sorry, that time was just taken. Please pick another." }, { status: 409, headers: cors });
 
   const when = formatWhen(slot.start, settings.timezone);
   // Shows in the leads inbox and the monthly report like every other booking.
-  await db.from("leads").insert({ site_id: siteId, kind: "booking", name, email, phone, message: `Booked: ${service.name}, ${when}${note ? `\n${note}` : ""}`, fields: { service: service.name, when }, ip_hash: ipHash });
+  await db.from("leads").insert({ site_id: siteId, kind: "booking", name, email, phone, message: `Booked: ${what}, ${when}${note ? `\n${note}` : ""}`, fields: { service: service.name, when, ...(party ? { party: String(party) } : {}) }, ip_hash: ipHash });
 
   const ownerEmail = (site.owner as { email: string | null } | null)?.email;
   const app = process.env.NEXT_PUBLIC_APP_URL ?? "";
   if (ownerEmail) {
     await sendEmail(
       ownerEmail,
-      `New booking: ${service.name}, ${when}`,
-      `<p><strong>${escapeHtml(name)}</strong> booked <strong>${escapeHtml(service.name)}</strong> on <strong>${escapeHtml(when)}</strong> through ${escapeHtml(site.name)}.</p><p>Email: ${escapeHtml(email)}${phone ? `<br>Phone: ${escapeHtml(phone)}` : ""}${note ? `<br>Note: ${escapeHtml(note)}` : ""}</p><p><a href="${app}/dashboard/bookings?site=${siteId}">See your bookings</a></p>`,
+      `New booking: ${what}, ${when}`,
+      `<p><strong>${escapeHtml(name)}</strong> booked <strong>${escapeHtml(what)}</strong> on <strong>${escapeHtml(when)}</strong> through ${escapeHtml(site.name)}.</p><p>Email: ${escapeHtml(email)}${phone ? `<br>Phone: ${escapeHtml(phone)}` : ""}${note ? `<br>Note: ${escapeHtml(note)}` : ""}</p>${service.kind === "call" ? `<p>You call them at the booked time.</p>` : ""}<p><a href="${app}/dashboard/bookings?site=${siteId}">See your calendar</a></p>`,
       { replyTo: email },
     );
   }
   await sendEmail(
     email,
-    `You're booked: ${service.name} with ${site.name}`,
-    `<p>Hi ${escapeHtml(name.split(" ")[0])},</p><p>You're booked for <strong>${escapeHtml(service.name)}</strong> on <strong>${escapeHtml(when)}</strong> (${escapeHtml(settings.timezone.replace(/_/g, " "))} time).</p><p>Need to change it? Just reply to this email.</p><p>${escapeHtml(site.name)}</p>`,
+    `You're booked: ${what} with ${site.name}`,
+    `<p>Hi ${escapeHtml(name.split(" ")[0])},</p><p>You're booked for <strong>${escapeHtml(what)}</strong> on <strong>${escapeHtml(when)}</strong> (${escapeHtml(settings.timezone.replace(/_/g, " "))} time).${service.kind === "call" ? ` We'll call you at ${escapeHtml(phone)}.` : ""}</p><p>Need to change it? Just reply to this email.</p><p>${escapeHtml(site.name)}</p>`,
     { fromName: site.name, ...(ownerEmail ? { replyTo: ownerEmail } : {}) },
   );
   return NextResponse.json({ ok: true, when }, { headers: cors });

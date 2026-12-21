@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { siteRole } from "@/lib/access";
-import { DAYS, formatWhen, readSettings, validHours, validTimezone } from "@/lib/bookings";
+import { DAYS, formatWhen, readKind, readSettings, validHours, validTimezone } from "@/lib/bookings";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
@@ -24,8 +24,9 @@ export async function saveBookingSettings(formData: FormData) {
   const names = formData.getAll("service_name").map(String);
   const minutes = formData.getAll("service_minutes").map(String);
   const prices = formData.getAll("service_price").map(String);
+  const kinds = formData.getAll("service_kind").map(String);
   const services = names
-    .map((n, i) => ({ name: n.trim(), minutes: Number(minutes[i]) || 60, price: (prices[i] ?? "").trim() }))
+    .map((n, i) => ({ name: n.trim(), minutes: Number(minutes[i]) || 60, price: (prices[i] ?? "").trim(), kind: readKind(kinds[i]) }))
     .filter((s) => s.name);
   if (!services.length) go(site.id, `error=${encodeURIComponent("Add at least one service people can book.")}`, "#settings");
   const hours: Record<string, string> = {};
