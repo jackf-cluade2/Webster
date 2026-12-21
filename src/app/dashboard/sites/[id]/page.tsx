@@ -324,7 +324,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
 
           {isOwner && (
             <>
-          <section className={card}>
+          <section id="domain" className={`${card} scroll-mt-24`}>
             <h2 className="font-semibold text-white">Custom domain</h2>
             {site.custom_domain ? (
               <>

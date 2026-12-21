@@ -20,6 +20,8 @@ const ICONS: Record<string, React.ReactNode> = {
   leads: <path d="M4 4h16v12H5.2L4 17.2zM8 9h8M8 12h5" />,
   store: <path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2" />,
   bookings: <path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h3" />,
+  domains: <path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2c2.8 3 4 6.5 4 10s-1.2 7-4 10c-2.8-3-4-6.5-4-10s1.2-7 4-10z" />,
+  customers: <path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11h5M19.5 8.5v5" />,
 };
 
 const GROUPS = [
@@ -30,6 +32,7 @@ const GROUPS = [
       { href: "/dashboard/agents", label: "AI agent", icon: "team" },
       { href: "/dashboard/store", label: "Online store", icon: "store" },
       { href: "/dashboard/bookings", label: "Bookings", icon: "bookings" },
+      { href: "/dashboard/domains", label: "Domains", icon: "domains" },
     ],
   },
   {
@@ -37,6 +40,7 @@ const GROUPS = [
     items: [
       { href: "/dashboard/growth", label: "Growth", icon: "growth" },
       { href: "/dashboard/leads", label: "Leads", icon: "leads" },
+      { href: "/dashboard/customers", label: "Customers", icon: "customers" },
       { href: "/dashboard/clients", label: "Clients", icon: "clients" },
       { href: "/preview", label: "Free preview", icon: "preview" },
     ],
