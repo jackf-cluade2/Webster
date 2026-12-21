@@ -111,7 +111,12 @@ export const PIN_SCRIPT = `<script data-webster-pins>
   document.addEventListener('click',function(e){
     if(!on)return;
     e.preventDefault();e.stopPropagation();
-    var el=e.target, doc=document.documentElement;
+    var el=e.target, doc=document.documentElement, best=null, area=Infinity;
+    // A decoration layered on top (like a header's background glow) can catch the click: use the smallest
+    // element under the pointer inside it instead, so the pin names the heading or button the owner means.
+    if(el.querySelectorAll){var all=el.querySelectorAll('*');for(var i=0;i<all.length&&i<2000;i++){var r=all[i].getBoundingClientRect();
+      if(r.width&&r.height&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom&&r.width*r.height<area){best=all[i];area=r.width*r.height;}}}
+    if(best)el=best;
     parent.postMessage({webster:'pin',tag:el.tagName.toLowerCase(),text:words(el),section:sectionOf(el),
       x:e.clientX/doc.clientWidth*100,y:e.pageY/doc.scrollHeight*100},'*');
   },true);

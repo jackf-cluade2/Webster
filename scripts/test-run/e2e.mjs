@@ -131,7 +131,7 @@ try {
 
   // 7b. Pin a comment on a spot of the preview, then send it with the update
   await page.click("button:has-text('Comment on a spot')");
-  await page.frameLocator("iframe[title='Site preview']").locator("h1").first().click();
+  await page.frameLocator("iframe[title='Site preview']").locator("h1").first().click({ force: true }); // the sample site's header glow sits on top of the heading
   await page.waitForSelector("[data-pin-draft]");
   await page.fill("input[aria-label='Your comment for this spot']", "Make this headline shorter");
   await page.click("button:has-text('Add pin')");
@@ -811,4 +811,5 @@ try {
   await browser.close();
   fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));
   console.log(`\n${results.filter((r) => r.ok).length} passed, ${results.filter((r) => !r.ok).length} failed`);
+  if (results.some((r) => !r.ok)) process.exitCode = 1; // so CI shows red when any check fails
 }
