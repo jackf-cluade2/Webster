@@ -56,7 +56,7 @@ function widgetSnippet(origin: string, siteId: string) {
 .wbs-box{border:1px solid rgba(127,127,127,.25);border-radius:16px;padding:1.25rem;background:rgba(127,127,127,.04);max-width:640px}
 .wbs-box h3{margin:0 0 .75rem;font-size:1.1rem}
 .wbs-step{margin-top:1rem}
-.wbs-label{display:block;font-weight:600;font-size:.9rem;margin:.75rem 0 .35rem}
+.wbs-label{display:block;font-weight:600;font-size:.9rem;margin:.75rem 0 .35rem}.wbs [hidden]{display:none}
 .wbs input,.wbs textarea{width:100%;font:inherit;color:inherit;background:transparent;border:1px solid rgba(127,127,127,.35);border-radius:10px;padding:.65rem .8rem}
 .wbs input:focus,.wbs textarea:focus,.wbs-btn:focus-visible{outline:2px solid var(--wa);outline-offset:2px}
 .wbs-msg{padding:1rem;border-radius:12px;background:color-mix(in srgb,var(--wa) 14%,transparent);font-weight:600;margin:0}
@@ -70,29 +70,33 @@ if(/[?&]order=thanks/.test(location.search)){var b=el("div","wbs-banner","Thank 
 document.querySelectorAll("[data-webster-store]").forEach(function(box){box.classList.add("wbs");
 fetch(c.o+"/api/store/"+c.s).then(function(r){return r.json();}).then(function(d){var ps=d.products||[];
 if(!ps.length){box.appendChild(el("p","wbs-muted","New products are coming soon."));return;}
+var how=d.delivery&&!d.pickup?"delivery":"pickup";if(d.pickup&&d.delivery){var hw=el("div","wbs-row");hw.setAttribute("role","radiogroup");hw.setAttribute("aria-label","Pickup or delivery");hw.style.marginBottom="1rem";
+[["pickup","Pickup"+(d.pickupNote?" · "+d.pickupNote:"")],["delivery","Delivery"+(d.deliveryFee?" (+"+money(d.deliveryFee,ps[0].currency)+")":" (free)")+(d.deliveryNote?" · "+d.deliveryNote:"")]].forEach(function(o){var b=el("button","wbs-btn wbs-ghost",o[1]);b.type="button";b.setAttribute("role","radio");var on=function(){hw.querySelectorAll("button").forEach(function(x){x.classList.toggle("wbs-on",x===b);x.setAttribute("aria-checked",String(x===b));});how=o[0];};if(o[0]===how)setTimeout(on);b.addEventListener("click",on);hw.appendChild(b);});box.appendChild(hw);}
 var g=el("div","wbs-grid");ps.forEach(function(p){var card=el("article","wbs-card");
 if(p.image){var im=el("img");im.src=p.image;im.alt=p.name;im.loading="lazy";card.appendChild(im);}
 var body=el("div","wbs-body");body.appendChild(el("h3","wbs-name",p.name));if(p.description)body.appendChild(el("p","wbs-desc",p.description));
 body.appendChild(el("div","wbs-price",money(p.price,p.currency)));var btn=el("button","wbs-btn","Buy now");btn.type="button";
-var err=el("p","wbs-err");btn.addEventListener("click",function(){btn.disabled=true;btn.textContent="Opening checkout…";err.textContent="";var f=new FormData();f.append("product",p.id);f.append("quantity","1");f.append("_page",location.href.slice(0,300));
+var err=el("p","wbs-err");btn.addEventListener("click",function(){btn.disabled=true;btn.textContent="Opening checkout…";err.textContent="";var f=new FormData();f.append("product",p.id);f.append("quantity","1");f.append("fulfillment",how);f.append("_page",location.href.slice(0,300));
 fetch(c.o+"/api/store/"+c.s,{method:"POST",body:f}).then(function(r){return r.json();}).then(function(j){if(j.url){location.href=j.url;}else{throw new Error(j.error||"");}}).catch(function(e){btn.disabled=false;btn.textContent="Buy now";err.textContent=e.message||"Checkout isn't available right now. Please try again.";});});
 body.appendChild(btn);body.appendChild(err);card.appendChild(body);g.appendChild(card);});box.appendChild(g);}).catch(function(){});});
 document.querySelectorAll("[data-webster-booking]").forEach(function(box){box.classList.add("wbs");
 fetch(c.o+"/api/bookings/"+c.s).then(function(r){return r.json();}).then(function(d){var sv=d.services||[];if(!sv.length){box.appendChild(el("p","wbs-muted","Online booking opens soon. Please contact us to book."));return;}
 var wrap=el("div","wbs-box");wrap.appendChild(el("h3",null,"Book online"));var chosen={s:sv.length===1?0:null,date:null,start:null};
 var s1=el("div","wbs-step");s1.appendChild(el("span","wbs-label","1. Choose a service"));var r1=el("div","wbs-row");
-sv.forEach(function(x){var b=el("button","wbs-btn wbs-ghost",x.name+" · "+x.minutes+" min"+(x.price?" · "+x.price:""));b.type="button";b.dataset.i=x.id;if(chosen.s===x.id)b.classList.add("wbs-on");
+sv.forEach(function(x){var b=el("button","wbs-btn wbs-ghost",(x.kind==="call"?"📞 ":"")+x.name+" · "+x.minutes+" min"+(x.price?" · "+x.price:""));b.type="button";b.dataset.i=x.id;if(chosen.s===x.id)b.classList.add("wbs-on");
 b.addEventListener("click",function(){chosen.s=x.id;chosen.start=null;r1.querySelectorAll("button").forEach(function(o){o.classList.toggle("wbs-on",o===b);});load();});r1.appendChild(b);});
 s1.appendChild(r1);wrap.appendChild(s1);
 var s2=el("div","wbs-step");var lab=el("label","wbs-label","2. Pick a day");var di=el("input");di.type="date";di.min=d.firstDate;di.max=d.lastDate;di.value=d.firstDate;lab.appendChild(di);s2.appendChild(lab);
 var times=el("div","wbs-row");times.setAttribute("aria-live","polite");s2.appendChild(times);wrap.appendChild(s2);
 var s3=el("form","wbs-step");s3.hidden=true;s3.appendChild(el("span","wbs-label","3. Your details"));
-[["name","Your name","text",true],["email","Email","email",true],["phone","Phone (optional)","tel",false]].forEach(function(f){var l=el("label","wbs-label",f[1]);var i=el("input");i.name=f[0];i.type=f[2];i.required=f[3];l.appendChild(i);s3.appendChild(l);});
+var ph={};[["name","Your name","text",true],["email","Email","email",true],["phone","Phone (optional)","tel",false]].forEach(function(f){var l=el("label","wbs-label",f[1]);var i=el("input");i.name=f[0];i.type=f[2];i.required=f[3];l.appendChild(i);s3.appendChild(l);ph={l:l,i:i};});
+var pl=el("label","wbs-label","How many people?");var pi=el("input");pi.name="party";pi.type="number";pi.min="1";pi.max="100";pi.value="2";pl.appendChild(pi);s3.appendChild(pl);
+function kind(){var x=sv.filter(function(o){return o.id===chosen.s;})[0];var k=x&&x.kind;pl.hidden=k!=="reservation";pi.required=k==="reservation";ph.i.required=k==="call";ph.l.firstChild.nodeValue=k==="call"?"Phone number we'll call":"Phone (optional)";}
 var nl=el("label","wbs-label","Anything we should know? (optional)");var nt=el("textarea");nt.name="note";nt.rows=2;nl.appendChild(nt);s3.appendChild(nl);
 var hp=el("input");hp.name="company_website";hp.tabIndex=-1;hp.autocomplete="off";hp.setAttribute("aria-hidden","true");hp.style.cssText="position:absolute;left:-9999px;height:0;width:0;opacity:0";s3.appendChild(hp);
 var go=el("button","wbs-btn","Confirm booking");go.type="submit";go.style.marginTop="1rem";s3.appendChild(go);var er=el("p","wbs-err");er.setAttribute("role","alert");s3.appendChild(er);wrap.appendChild(s3);
 wrap.appendChild(el("p","wbs-muted","Times are in "+String(d.timezone).replace(/_/g," ")+" time."));
-function load(){times.textContent="";s3.hidden=true;if(chosen.s===null){times.appendChild(el("p","wbs-muted","Choose a service first."));return;}chosen.date=di.value;times.appendChild(el("p","wbs-muted","Loading free times…"));
+function load(){kind();times.textContent="";s3.hidden=true;if(chosen.s===null){times.appendChild(el("p","wbs-muted","Choose a service first."));return;}chosen.date=di.value;times.appendChild(el("p","wbs-muted","Loading free times…"));
 fetch(c.o+"/api/bookings/"+c.s+"?service="+chosen.s+"&date="+encodeURIComponent(chosen.date)).then(function(r){return r.json();}).then(function(j){times.textContent="";var sl=j.slots||[];if(!sl.length){times.appendChild(el("p","wbs-muted","No free times that day. Try another day."));return;}
 sl.forEach(function(t){var b=el("button","wbs-btn wbs-ghost",t.label);b.type="button";b.addEventListener("click",function(){chosen.start=t.start;times.querySelectorAll("button").forEach(function(o){o.classList.toggle("wbs-on",o===b);});s3.hidden=false;});times.appendChild(b);});}).catch(function(){times.textContent="";times.appendChild(el("p","wbs-err","Couldn't load times. Please try again."));});}
 di.addEventListener("change",load);

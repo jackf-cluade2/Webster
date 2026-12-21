@@ -17,6 +17,12 @@ export async function recordStoreOrder(db: ReturnType<typeof createServiceClient
   const buyerEmail = s.customer_details?.email ?? "";
   const buyerName = s.customer_details?.name ?? "";
   const name = product?.name ?? "Item";
+  const delivery = s.metadata?.fulfillment === "delivery";
+  const how = delivery ? "Delivery" : "Pickup";
+  const phone = s.customer_details?.phone ?? "";
+  const ship = s.collected_information?.shipping_details;
+  const a = ship?.address;
+  const address = a ? [ship?.name, a.line1, a.line2, [a.city, a.state, a.postal_code].filter(Boolean).join(" "), a.country].filter(Boolean).join(", ") : "";
   const { error: seen } = await db.from("orders").insert({
     site_id: siteId,
     product_id: product?.id ?? null,
@@ -27,6 +33,9 @@ export async function recordStoreOrder(db: ReturnType<typeof createServiceClient
     customer_name: buyerName,
     customer_email: buyerEmail,
     stripe_session_id: s.id,
+    fulfillment: delivery ? "delivery" : "pickup",
+    delivery_address: address,
+    customer_phone: phone,
   });
   if (seen) return; // Stripe retried an event we already handled.
 
@@ -36,8 +45,9 @@ export async function recordStoreOrder(db: ReturnType<typeof createServiceClient
     kind: "order",
     name: buyerName,
     email: buyerEmail,
-    message: `Paid order: ${quantity} x ${name}, ${total}`,
-    fields: { paid: total },
+    phone,
+    message: `Paid ${how.toLowerCase()} order: ${quantity} x ${name}, ${total}${address ? `\nDeliver to: ${address}` : ""}`,
+    fields: { paid: total, how, ...(address ? { address } : {}) },
     status: "new",
   });
   const ownerEmail = (site.owner as unknown as { email: string | null } | null)?.email;
@@ -45,8 +55,8 @@ export async function recordStoreOrder(db: ReturnType<typeof createServiceClient
   if (ownerEmail) {
     await sendEmail(
       ownerEmail,
-      `New order on ${site.name}: ${quantity} x ${name} (${total})`,
-      `<p>You just sold <strong>${quantity} x ${escapeHtml(name)}</strong> for <strong>${escapeHtml(total)}</strong> on ${escapeHtml(site.name)}.</p><p>Customer: ${escapeHtml(buyerName || "—")} ${buyerEmail ? `(${escapeHtml(buyerEmail)})` : ""}</p><p>The money goes to your Stripe account and is paid out to your bank.</p><p><a href="${app}/dashboard/store?site=${siteId}">See your orders</a></p>`,
+      `New ${how.toLowerCase()} order on ${site.name}: ${quantity} x ${name} (${total})`,
+      `<p><strong>${how} order.</strong> You just sold <strong>${quantity} x ${escapeHtml(name)}</strong> for <strong>${escapeHtml(total)}</strong> on ${escapeHtml(site.name)}.</p><p>Customer: ${escapeHtml(buyerName || "—")} ${buyerEmail ? `(${escapeHtml(buyerEmail)})` : ""}${phone ? `<br>Phone: ${escapeHtml(phone)}` : ""}${address ? `<br>Deliver to: <strong>${escapeHtml(address)}</strong>` : ""}</p><p>The money goes to your Stripe account and is paid out to your bank.</p><p><a href="${app}/dashboard/store?site=${siteId}">See your orders</a></p>`,
       buyerEmail ? { replyTo: buyerEmail } : undefined,
     );
   }
@@ -54,7 +64,7 @@ export async function recordStoreOrder(db: ReturnType<typeof createServiceClient
     await sendEmail(
       buyerEmail,
       `Thanks for your order from ${site.name}`,
-      `<p>${buyerName ? `Hi ${escapeHtml(buyerName.split(" ")[0])},` : "Hi,"}</p><p>Thanks for your order of <strong>${quantity} x ${escapeHtml(name)}</strong> (${escapeHtml(total)}). ${escapeHtml(site.name)} has been told and will be in touch about delivery or pickup.</p><p>${escapeHtml(site.name)}</p>`,
+      `<p>${buyerName ? `Hi ${escapeHtml(buyerName.split(" ")[0])},` : "Hi,"}</p><p>Thanks for your order of <strong>${quantity} x ${escapeHtml(name)}</strong> (${escapeHtml(total)}). ${escapeHtml(site.name)} has your order${delivery ? ` and will deliver it${address ? ` to ${escapeHtml(address)}` : ""}` : " and will let you know when it's ready to pick up"}.</p><p>${escapeHtml(site.name)}</p>`,
       { fromName: site.name, ...(ownerEmail ? { replyTo: ownerEmail } : {}) },
     );
   }

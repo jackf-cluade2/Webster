@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { cors, planHasStore, publicSite } from "@/lib/store";
+import { cors, planHasStore, publicSite, readStoreSettings } from "@/lib/store";
 import { publicSiteUrl } from "@/lib/domains";
 import { getStripe } from "@/lib/stripe";
 import { createServiceClient } from "@/lib/supabase/server";
 
 // The store on a published site (see serve-site.ts).
-//   GET                              -> { products } the site's live products
-//   POST (form: product, quantity)   -> { url } a Stripe Checkout page; the money goes to the owner's Stripe account
+//   GET                                       -> { products, pickup, delivery, deliveryFee, pickupNote, deliveryNote }
+//   POST (form: product, quantity, fulfillment) -> { url } a Stripe Checkout page; the money goes to the owner's Stripe account.
+// Delivery orders collect the address and phone number at checkout and add the delivery fee.
 
 async function openStore(siteId: string) {
   const site = await publicSite(siteId);
@@ -21,6 +22,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/store/[site
   const { siteId } = await ctx.params;
   const store = await openStore(siteId);
   if (!store) return NextResponse.json({ products: [] }, { headers: cors });
+  const how = readStoreSettings(store.site.store_settings);
   const { data } = await createServiceClient()
     .from("products")
     .select("id, name, description, price_cents, currency, image_url")
@@ -29,7 +31,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/store/[site
     .order("sort")
     .order("created_at");
   return NextResponse.json(
-    { products: (data ?? []).map((p) => ({ id: p.id, name: p.name, description: p.description, price: p.price_cents, currency: p.currency, image: p.image_url })) },
+    { products: (data ?? []).map((p) => ({ id: p.id, name: p.name, description: p.description, price: p.price_cents, currency: p.currency, image: p.image_url })), pickup: how.pickup, delivery: how.delivery, deliveryFee: how.delivery_fee_cents, pickupNote: how.pickup_note, deliveryNote: how.delivery_note },
     { headers: { ...cors, "Cache-Control": "public, s-maxage=30" } },
   );
 }
@@ -49,6 +51,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/store/[site
     .eq("active", true)
     .maybeSingle();
   if (!product) return NextResponse.json({ error: "That item isn't available any more." }, { status: 404, headers: cors });
+  const how = readStoreSettings(store.site.store_settings);
+  const delivery = how.delivery && (form?.get("fulfillment") === "delivery" || !how.pickup);
 
   const back = publicSiteUrl(store.site.slug, store.site.custom_domain);
   const page = String(form?.get("_page") ?? "");
@@ -67,10 +71,18 @@ export async function POST(request: Request, ctx: RouteContext<"/api/store/[site
         },
       ],
       // Destination charge: the customer pays the business; Stripe pays it out to the owner's bank.
-      payment_intent_data: { transfer_data: { destination: store.account }, description: `${store.site.name}: ${product.name}` },
+      payment_intent_data: { transfer_data: { destination: store.account }, description: `${store.site.name}: ${product.name} (${delivery ? "delivery" : "pickup"})` },
+      phone_number_collection: { enabled: true },
+      ...(delivery
+        ? {
+            shipping_address_collection: { allowed_countries: [how.delivery_country as "US"] },
+            shipping_options: [{ shipping_rate_data: { type: "fixed_amount" as const, display_name: "Delivery", fixed_amount: { amount: how.delivery_fee_cents, currency: product.currency } } }],
+          }
+        : {}),
+      custom_text: { submit: { message: delivery ? `Delivery${how.delivery_note ? `: ${how.delivery_note}` : ""}` : `Pickup${how.pickup_note ? `: ${how.pickup_note}` : ""}` } },
       success_url: `${returnTo}?order=thanks`,
       cancel_url: returnTo,
-      metadata: { kind: "store_order", site_id: siteId, product_id: product.id, quantity: String(quantity) },
+      metadata: { kind: "store_order", site_id: siteId, product_id: product.id, quantity: String(quantity), fulfillment: delivery ? "delivery" : "pickup" },
     });
     return NextResponse.json({ url: session.url }, { headers: cors });
   } catch (err) {
