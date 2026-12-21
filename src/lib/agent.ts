@@ -176,10 +176,12 @@ export async function buildSite(agentName: string, brief: SiteBrief, extra?: str
   return brief.pages?.length ? withPages(agentName, brief, home, [], undefined, "build") : home;
 }
 
-export type UpdateMode = "edit" | "refresh" | "redesign";
+export type UpdateMode = "edit" | "customize" | "refresh" | "redesign";
 
 const UPDATE_ASK: Record<UpdateMode, string> = {
-  edit: "The owner asked for changes to their website. Make the changes in their notes and keep everything else as it is.",
+  edit: "The owner asked for a small update to their website. Change only the details in their notes (and at the spots they pinned, if any) and keep the design, layout and everything else exactly as it is.",
+  customize:
+    "The owner wants to customize their whole website. Rework the look across the site to match their notes: layout, section designs, colors, fonts, imagery and animations can all change, while keeping all of the business's content and facts.",
   refresh:
     "It's time for this business's monthly refresh. Produce an updated version that keeps their brand recognisable but feels fresh: improve the design, update seasonal or dated copy, tighten the calls to action, and add one new idea that could help them grow.",
   redesign:

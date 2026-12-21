@@ -7,11 +7,11 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 const description =
-  "Webster's AI agent designs, writes and publishes your business website in minutes, then keeps it fresh every month. For business owners and web developers.";
+  "Get a professional business website in minutes. Webster's AI agent designs, writes and updates your site every month. Try it free for 3 days.";
 
 export const metadata: Metadata = {
   metadataBase: process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL) : undefined,
-  title: "Webster | Professional business websites, built and updated by AI",
+  title: "Webster: AI-Built Business Websites, Fresh Every Month",
   description,
   icons: { icon: "/brand/webster-mark.svg" },
   openGraph: {

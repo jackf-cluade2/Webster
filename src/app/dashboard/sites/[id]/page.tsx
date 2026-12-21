@@ -18,6 +18,8 @@ import { loadMedia } from "@/lib/media";
 import { nextRedesignAt, planHasRedesign } from "@/lib/redesign";
 import { planHasStore } from "@/lib/store";
 import { SubmitButton } from "@/components/SubmitButton";
+import { AgentEditor } from "@/components/AgentEditor";
+import { withPinScript } from "@/lib/pins";
 import {
   cancelTransfer,
   deleteSite,
@@ -172,22 +174,29 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
           {!site.html && (
             <p className="mt-1 text-sm text-slate-400">Your agent will design the pages and write the wording from your description.</p>
           )}
-          <form action={`/api/sites/${site.id}/build`} method="post" className="mt-4 space-y-3">
-            {site.html && (
-              <textarea name="notes" rows={3} className={input}
-                placeholder={`Tell ${profile.agent_name} what to change: new menu items, a holiday sale, a different color…`} />
-            )}
-            <SubmitButton
-              className={primaryBtn}
-              disabled={!active}
-              pendingText={`${profile.agent_name} is working on it… (about 1–2 minutes)`}
-            >
-              {site.html ? "Update my site" : "Build my site"}
-            </SubmitButton>
-            <p className="text-xs text-slate-500">
-              {active ? "Keep this tab open while your agent works." : "Pick a plan to build and update sites."}
-            </p>
-          </form>
+          {site.html ? (
+            <AgentEditor
+              siteId={site.id}
+              agentName={profile.agent_name}
+              active={active}
+              page={view}
+              pageLabel={pageName(view)}
+              previewHtml={withPinScript(shown(site.html))}
+              tabs={tabs(paths, "#preview")}
+              inputClass={input}
+              primaryClass={primaryBtn}
+              ghostClass={ghostBtn}
+            />
+          ) : (
+            <form action={`/api/sites/${site.id}/build`} method="post" className="mt-4 space-y-3">
+              <SubmitButton className={primaryBtn} disabled={!active} pendingText={`${profile.agent_name} is working on it… (about 1–2 minutes)`}>
+                Build my site
+              </SubmitButton>
+              <p className="text-xs text-slate-500">
+                {active ? "Keep this tab open while your agent works." : "Pick a plan to build and update sites."}
+              </p>
+            </form>
+          )}
 
           {site.html && hasRedesign && !site.pending_html && (
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-obsidian/40 p-4">
@@ -208,20 +217,9 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
             </div>
           )}
 
-          {site.html && (
-            <p className="mt-6 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-amber-200">
-              Your agent writes this content with AI. Before you share the site, check that names, prices, hours and contact details are correct, and fill in anything shown in [brackets].
-            </p>
+          {!site.html && (
+            <div className="mt-4 flex h-64 items-center justify-center rounded-xl border border-white/10 bg-obsidian text-slate-500">No preview yet</div>
           )}
-          <div id="preview" className="mt-4 scroll-mt-24">{site.html && tabs(paths, "#preview")}</div>
-          <div className="overflow-hidden rounded-xl border border-white/10 bg-white">
-            {site.html ? (
-              // sandbox without allow-same-origin: the preview can't touch Webster's cookies.
-              <iframe title="Site preview" srcDoc={shown(site.html)} sandbox="allow-scripts" className="h-[640px] w-full" />
-            ) : (
-              <div className="flex h-64 items-center justify-center bg-obsidian text-slate-500">No preview yet</div>
-            )}
-          </div>
 
           {site.html && (
             <div id="results" className="mt-8 scroll-mt-24 border-t border-white/10 pt-6">
@@ -476,7 +474,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
               {versions?.map((v, i) => (
                 <li key={v.id} className="flex items-center justify-between gap-2 text-slate-300">
                   <span>
-                    {new Date(v.created_at).toLocaleDateString("en-US", { dateStyle: "medium" })} · {{ build: "First build", refresh: "Monthly refresh", redesign: "Quarterly redesign", edit: "Your changes" }[v.reason as string] ?? v.reason}
+                    {new Date(v.created_at).toLocaleDateString("en-US", { dateStyle: "medium" })} · {{ build: "First build", refresh: "Monthly refresh", redesign: "Quarterly redesign", edit: "Your changes", customize: "New look you asked for" }[v.reason as string] ?? v.reason}
                     {v.note && <span className="block text-xs text-slate-500">{v.note.split(" | ").slice(0, 3).join(", ")}</span>}
                     {i === 0 && <span className="text-emerald"> (current)</span>}
                   </span>
