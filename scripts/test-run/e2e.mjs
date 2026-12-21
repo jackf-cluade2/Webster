@@ -130,7 +130,12 @@ try {
   check(mockLog().includes("SMALL-UPDATE"), "Update anytime keeps the design and changes only the details");
 
   // 7b. Pin a comment on a spot of the preview, then send it with the update
-  await page.click("button:has-text('Comment on a spot')");
+  await page.goto(`${APP}/dashboard/sites/${siteId}`);
+  await page.waitForLoadState("networkidle");
+  for (let i = 0; i < 5 && !(await page.locator("button:has-text('Done commenting')").count()); i++) {
+    await page.click("button:has-text('Comment on a spot')").catch(() => {}); // retried until the page is ready to respond
+    await page.waitForTimeout(500);
+  }
   await page.frameLocator("iframe[title='Site preview']").locator("h1").first().click({ force: true }); // the sample site's header glow sits on top of the heading
   await page.waitForSelector("[data-pin-draft]");
   await page.fill("input[aria-label='Your comment for this spot']", "Make this headline shorter");
