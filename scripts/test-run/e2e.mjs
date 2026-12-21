@@ -744,7 +744,7 @@ try {
   check(sql(`select count(*) from orders where site_id='${lfId}'`) === "1" && sql(`select count(*) from leads where site_id='${lfId}' and kind='order'`) === "1", "Paid order is saved once and lands in Leads");
   check(/to=buyer@example.com/.test(mockLog()), "Buyer gets a receipt email from the business");
   await page.goto(`${APP}/dashboard/store?site=${lfId}`);
-  await page.click("[data-order-row] button:has-text('Mark sent')");
+  await page.click("[data-order-row] button:has-text('Mark picked up')");
   await page.waitForURL(/saved=order/);
   check(sql(`select status from orders where site_id='${lfId}'`) === "fulfilled", "Owner marks an order as sent");
 

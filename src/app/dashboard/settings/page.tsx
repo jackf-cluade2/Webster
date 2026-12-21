@@ -7,6 +7,7 @@ import { displayName } from "@/lib/agent-name";
 import { getPlan } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 import { saveCompany, saveName } from "./actions";
+import { NotificationSettings } from "@/components/AppInstall";
 
 export const metadata = { title: "Settings · Webster" };
 
@@ -70,6 +71,17 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
             {getPlan(profile.plan ?? "")?.whiteLabel
               ? "Monthly reports and free previews show this name instead of Webster."
               : "On Professional and Webster Unlimited, monthly reports and free previews show this name instead of Webster."}
+          </p>
+        </section>
+
+        <section id="notifications" className={`${card} scroll-mt-20`}>
+          <h2 className="text-xl font-semibold text-white">Notifications</h2>
+          <p className="mt-1 text-slate-400">Get a ping on this phone or computer the moment someone books or buys. Turn it on for each device you use.</p>
+          <div className="mt-5">
+            <NotificationSettings vapidKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
+          </div>
+          <p className="mt-4 text-sm text-slate-500">
+            On iPhone, add Webster to your Home Screen first (iOS 16.4 or later). <Link href="/app" className="text-emerald hover:underline">How to get the app</Link>
           </p>
         </section>
 

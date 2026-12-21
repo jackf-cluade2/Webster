@@ -11,6 +11,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { SubmitButton } from "@/components/SubmitButton";
 import { createSite, renameAgent } from "./actions";
 import { PAGE_OPTIONS } from "@/lib/pages";
+import { InstallBanner } from "@/components/AppInstall";
 
 export const metadata = { title: "Dashboard · Webster" };
 
@@ -53,6 +54,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           Thank you! Your payment went through. Your plan turns on within a few seconds; refresh this page if you don&apos;t see it yet.
         </p>
       )}
+
+      {(active || sp.checkout === "success") && <InstallBanner welcome={sp.checkout === "success"} />}
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>

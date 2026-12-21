@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SKILLS } from "@/lib/team";
 import { PricingCards } from "@/components/PricingCards";
 import { Reveal } from "@/components/Reveal";
+import { InstallGuide } from "@/components/AppInstall";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 
 const steps = [
@@ -229,6 +230,21 @@ export default function Home() {
                 </ul>
               </div>
             ))}
+          </div>
+        </section>
+
+        <section id="app" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-20">
+          <div className="reveal flex flex-col items-center text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icons/apple-touch-icon.png" alt="Webster app icon" className="h-20 w-20 rounded-[22%] shadow-lg shadow-emerald/10 ring-1 ring-white/10" />
+            <p className="mt-6 text-sm font-medium uppercase tracking-widest text-emerald">The Webster app</p>
+            <h2 className="mt-2 text-3xl font-bold text-white">Your business in your pocket. No app store needed.</h2>
+            <p className="mx-auto mt-3 max-w-2xl text-slate-400">
+              Add Webster to your Home Screen in 10 seconds. It gets the Webster icon, opens full-screen like a real app, and pings you the moment someone books or buys. Free with every plan.
+            </p>
+          </div>
+          <div className="mt-12">
+            <InstallGuide />
           </div>
         </section>
 
