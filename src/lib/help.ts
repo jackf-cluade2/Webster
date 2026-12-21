@@ -160,7 +160,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         id: "edit",
         q: "How do I change something on my site?",
-        a: ["Open the site from My sites and describe the change in plain words, such as \"Add our new opening hours\". Updates are unlimited while your plan is active."],
+        a: [
+          "Open the site from My sites and pick Update anytime for small details, such as \"Add our new opening hours\". Your design stays the same. Pick Customize everything when you want a whole new look for the site or store.",
+          "To point at something exact, press Comment on a spot, click that place on the preview and type what should change there. Your agent sees where each pin is. Updates are unlimited while your plan is active.",
+        ],
       },
     ],
   },

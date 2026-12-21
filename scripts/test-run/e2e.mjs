@@ -127,6 +127,29 @@ try {
   await page.click("button:has-text('Update my site')");
   await page.waitForTimeout(3000);
   check(sql(`select count(*) from site_versions where site_id='${siteId}'`) === "2", "Change request creates a new version");
+  check(mockLog().includes("SMALL-UPDATE"), "Update anytime keeps the design and changes only the details");
+
+  // 7b. Pin a comment on a spot of the preview, then send it with the update
+  await page.click("button:has-text('Comment on a spot')");
+  await page.frameLocator("iframe[title='Site preview']").locator("h1").first().click();
+  await page.waitForSelector("[data-pin-draft]");
+  await page.fill("input[aria-label='Your comment for this spot']", "Make this headline shorter");
+  await page.click("button:has-text('Add pin')");
+  check((await page.locator("[data-pin-list] li").count()) === 1, "Owner pins a comment on a spot of the preview");
+  await page.click("button:has-text('Done commenting')");
+  await page.click("button:has-text('Update my site')");
+  await page.waitForTimeout(3000);
+  const pinLog = mockLog().split("\n").find((l) => l.includes("PINS ")) ?? "";
+  check(pinLog.includes("Make this headline shorter") && pinLog.includes("main heading") && pinLog.includes("Home page"), "Agent gets the pinned comment and where it is", pinLog.slice(0, 200));
+  check(sql(`select note from site_versions where site_id='${siteId}' order by created_at desc limit 1`).includes("Pinned: Make this headline shorter"), "History shows the pinned comment");
+  check((await page.locator("[data-pin-list]").count()) === 0, "Pins clear after they are sent");
+
+  // 7c. Customize everything reworks the whole look
+  await page.click("text=Customize everything");
+  await page.fill("textarea[name=notes]", "Dark and bold, put the menu first");
+  await page.click("button:has-text('Customize my site')");
+  await page.waitForTimeout(3000);
+  check(mockLog().includes("CUSTOMIZE") && sql(`select reason from site_versions where site_id='${siteId}' order by created_at desc limit 1`) === "customize", "Customize everything asks for a whole new look");
 
   // 8. Monthly refresh needs approval
   sql(`update sites set last_refreshed_at = now() - interval '40 days' where id='${siteId}'`);

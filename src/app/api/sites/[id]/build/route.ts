@@ -3,6 +3,8 @@ import { buildSite, changesFromHtml, friendlyAgentError, refreshSite } from "@/l
 import { withMeter } from "@/lib/ai-meter";
 import { siteBrief, stripChangesNote } from "@/lib/brand";
 import { loadMedia } from "@/lib/media";
+import { PAGE_OPTIONS } from "@/lib/pages";
+import { parsePins, pinsSummary, pinsToNotes } from "@/lib/pins";
 import { redesignDue, type SiteLike } from "@/lib/redesign";
 import { canBuild, siteRole } from "@/lib/access";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -10,8 +12,10 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 // Building a site can take a few minutes.
 export const maxDuration = 800;
 
-// POST /api/sites/:id/build  (optional form fields: notes, mode=redesign)
-// First build if the site has no HTML yet, otherwise the owner's changes go live at once.
+// POST /api/sites/:id/build  (optional form fields: notes, pins, mode=edit|customize|redesign)
+// First build if the site has no HTML yet, otherwise the owner's changes go live at once:
+// mode=edit (the default, "Update anytime") changes small details and keeps the design; mode=customize reworks the whole look.
+// pins are comments the owner pinned on exact spots of the preview; they are added to the notes for the agent.
 // mode=redesign prepares this quarter's redesign as a draft the owner reviews before it goes live.
 export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/build">) {
   const { id } = await ctx.params;
@@ -54,17 +58,23 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
     }
   }
 
+  const customize = form?.get("mode") === "customize";
+  const pins = parsePins(form?.get("pins"));
+  const pageName = (p: string) => (p === "/" ? "Home" : PAGE_OPTIONS.find((o) => o.path === p)?.label ?? p.slice(1));
+  const agentNotes = [notes, pinsToNotes(pins, pageName)].filter(Boolean).join("\n\n");
+  const reason = !site.html ? "build" : customize ? "customize" : "edit";
+
   await db.from("sites").update({ status: "building" }).eq("id", id);
 
   try {
-    const raw = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: id, kind: site.html ? "edit" : "build" }, () =>
-      site.html ? refreshSite(profile.agent_name, brief, site.html, notes, "edit") : buildSite(profile.agent_name, brief),
+    const raw = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: id, kind: reason }, () =>
+      site.html ? refreshSite(profile.agent_name, brief, site.html, agentNotes, customize ? "customize" : "edit") : buildSite(profile.agent_name, brief),
     );
     const changes = changesFromHtml(raw);
     const html = stripChangesNote(raw);
     const now = new Date().toISOString();
     await db.from("sites").update({ html, status: "live", updated_at: now, last_refreshed_at: now }).eq("id", id);
-    await db.from("site_versions").insert({ site_id: id, html, reason: site.html ? "edit" : "build", note: site.html ? [notes && `You asked: ${notes.replace(/\s+/g, " ").slice(0, 120)}`, ...changes].filter(Boolean).join(" | ") : changes.join(" | ") || "First version of the site" });
+    await db.from("site_versions").insert({ site_id: id, html, reason, note: site.html ? [notes && `You asked: ${notes.replace(/\s+/g, " ").slice(0, 120)}`, ...pinsSummary(pins), ...changes].filter(Boolean).join(" | ") : changes.join(" | ") || "First version of the site" });
   } catch (err) {
     await db.from("sites").update({ status: site.html ? "live" : "error" }).eq("id", id);
     console.error("Agent build failed", id, err);

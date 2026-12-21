@@ -61,6 +61,9 @@ http.createServer((req, res) => {
       log("CLAUDE", req.url, "model=" + j.model, "fallbacks=" + JSON.stringify(j.fallbacks), "effort=" + j.output_config?.effort, refresh ? "refresh" : "build", name);
       if (pageAsk) log("PAGE " + pageAsk[2] + (prompt.includes("<current_page>") ? " update" : " build"));
       if (prompt.includes("quarterly redesign")) log("REDESIGN " + name);
+      if (prompt.includes("pinned comments on exact spots")) log("PINS " + JSON.stringify((prompt.match(/Apply each one to that spot:\n([^\n]{0,300})/) || [])[1]));
+      if (prompt.includes("customize their whole website")) log("CUSTOMIZE " + name);
+      if (prompt.includes("asked for a small update")) log("SMALL-UPDATE " + name);
       if (prompt.includes("own photos")) log("PHOTOS " + JSON.stringify((prompt.match(/own photos[^\n]*\n([^\n]{0,300})/) || [])[1]));
       let html = sampleSite(name, { refresh, version: calls });
       // Extra pages link to each other with plain paths, the way the real agent writes them.
