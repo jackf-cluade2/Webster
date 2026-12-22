@@ -13,11 +13,14 @@ Put these in `.env.local` (plus the Supabase URL and keys that `supabase start` 
 
 ```
 STRIPE_SECRET_KEY=sk_test_123
-STRIPE_API_BASE=http://localhost:12111
+STRIPE_API_BASE=http://localhost:4010       # passes through to stripe-mock
 STRIPE_WEBHOOK_SECRET=whsec_test_secret
 STRIPE_PRICE_STANDARD=price_standard   # and the other three
 ANTHROPIC_API_KEY=sk-ant-test
 ANTHROPIC_BASE_URL=http://localhost:4010
+OPENAI_API_KEY=sk-test
+OPENAI_BASE_URL=http://localhost:4010/v1
+NEXT_PUBLIC_SUPPORT_EMAIL=support@webster.test
 RESEND_API_KEY=re_test
 RESEND_API_URL=http://localhost:4010
 CRON_SECRET=cron_test_secret

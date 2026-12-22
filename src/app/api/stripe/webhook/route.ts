@@ -83,9 +83,10 @@ export async function POST(request: Request) {
           })
           .eq("id", userId);
         // Switching from the monthly plan to a one-time plan: stop the old monthly charge (unused time credited).
+        // Forget the old subscription first, or Stripe's "deleted" event for it could mark the new plan canceled.
         if (before?.stripe_subscription_id) {
-          await getStripe().subscriptions.cancel(before.stripe_subscription_id, { prorate: true }).catch((e) => console.error("Couldn't cancel old plan", e));
           await db.from("profiles").update({ stripe_subscription_id: null, cancel_at_period_end: false }).eq("id", userId);
+          await getStripe().subscriptions.cancel(before.stripe_subscription_id, { prorate: true }).catch((e) => console.error("Couldn't cancel old plan", e));
         }
         if (email) await sendPurchaseConfirmation(email, plan, { expires });
       } else {
