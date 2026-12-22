@@ -57,7 +57,7 @@ export function PhotoUploader({ siteId, kind = "photo", label }: { siteId: strin
           <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
         </svg>
         <span className="font-medium">{busy ?? label}</span>
-        <span className="text-xs text-slate-500">{kind === "logo" ? "PNG, JPG, WebP or GIF, up to 8 MB" : "Drop photos here or choose them. JPG, PNG, WebP or GIF, up to 8 MB each"}</span>
+        <span className="text-xs text-slate-400">{kind === "logo" ? "PNG, JPG, WebP or GIF, up to 8 MB" : "Drop photos here or choose them. JPG, PNG, WebP or GIF, up to 8 MB each"}</span>
         <input
           ref={input}
           type="file"

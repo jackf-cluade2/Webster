@@ -22,7 +22,7 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     // Keep the page path so multi-page sites work on their own domain (mybakery.com/about).
     const page = request.nextUrl.pathname.replace(/\/+$/, "");
-    url.pathname = `/hosted/${encodeURIComponent(host.split(":")[0])}${/^\/[a-z0-9-]+$/i.test(page) ? page : ""}`;
+    url.pathname = `/hosted/${encodeURIComponent(host.split(":")[0])}${/^\/([a-z0-9-]+|robots\.txt|sitemap\.xml)$/i.test(page) ? page : ""}`;
     return NextResponse.rewrite(url);
   }
 

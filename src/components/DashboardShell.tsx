@@ -1,8 +1,10 @@
 import { SidebarFrame } from "@/components/SidebarFrame";
+import { QuickFind } from "@/components/QuickFind";
 import { SideNav } from "@/components/SideNav";
 import { Suspense } from "react";
 import Link from "next/link";
 import { signOut } from "@/app/login/actions";
+import { workableSites } from "@/lib/access";
 import { displayName } from "@/lib/agent-name";
 import { createClient } from "@/lib/supabase/server";
 
@@ -12,8 +14,15 @@ async function SideNavWithAgent() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: profile } = user ? await supabase.from("profiles").select("agent_name").eq("id", user.id).single() : { data: null };
-  return <SideNav agentName={profile?.agent_name ?? null} />;
+  const [{ data: profile }, sites] = user
+    ? await Promise.all([supabase.from("profiles").select("agent_name").eq("id", user.id).single(), workableSites(user.id)])
+    : [{ data: null }, []];
+  return (
+    <>
+      {user && <QuickFind sites={sites.map((s) => ({ id: s.id, name: s.name }))} agentName={profile?.agent_name ?? "your agent"} />}
+      <SideNav agentName={profile?.agent_name ?? null} />
+    </>
+  );
 }
 
 /** Bottom of the sidebar: who is signed in, with Settings and Sign out. */
@@ -50,7 +59,8 @@ async function AccountCard() {
   );
 }
 
-export function DashboardShell({ children }: { children: React.ReactNode }) {
+/** `wide` gives a page the whole screen, for work beside a preview. */
+export function DashboardShell({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <div className="flex min-h-screen w-full flex-1 flex-col md:flex-row">
       <SidebarFrame
@@ -65,19 +75,31 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </Suspense>
         }
       />
-      <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-5 py-8 md:px-6 md:py-10">{children}</main>
+      <main className={`mx-auto w-full min-w-0 flex-1 px-5 py-8 md:px-8 ${wide ? "max-w-[1700px]" : "max-w-6xl md:py-10"}`}>{children}</main>
     </div>
   );
 }
 
 export const input =
-  "mt-1 w-full rounded-lg border border-white/10 bg-obsidian px-3 py-2 text-white outline-none focus:border-emerald";
+  "mt-1 w-full rounded-lg border border-white/10 bg-obsidian px-3 py-2 text-white outline-none transition placeholder:text-slate-500 focus:border-emerald";
 export const primaryBtn =
   "rounded-full bg-emerald px-5 py-2 font-medium text-obsidian transition hover:bg-emerald-dark";
 export const ghostBtn = "rounded-full border border-white/15 px-5 py-2 text-white transition hover:bg-white/5";
 export const card = "rounded-2xl border border-white/10 bg-charcoal/60 p-6";
 
 const SAVED: Record<string, string> = {
+  updated: "Your site is updated and live.",
+  words: "Saved. Your change is live.",
+  draft: "Your new version is ready below. Visitors still see the old one until you publish it.",
+  "draft-edited": "Saved to your draft. Visitors still see the old version until you publish it.",
+  "draft-published": "Published. Your new version is live.",
+  "draft-discarded": "Draft thrown away. Your live site stays as it was.",
+  seo: "Saved. Google can take a few days to show the new wording.",
+  offline: "Your site is offline. Visitors can stop seeing it within about 10 minutes.",
+  online: "Your site is back online.",
+  undone: "Undone. Your site is back to how it was before the last change.",
+  redone: "The change is back on your site.",
+  details: "Business details saved. Your agent uses them the next time you update the site.",
   agent: "Your agent's new name is saved.",
   password: "Your password has been changed.",
   restored: "That version is live again.",

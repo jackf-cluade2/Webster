@@ -92,17 +92,25 @@ try {
   // 5. Dashboard, agent name, create a site
   await page.goto(`${APP}/dashboard`);
   await shot("05-dashboard-empty");
+  check((await page.locator("[data-first-steps] li").count()) === 3 && (await page.locator("[data-first-steps] a:has-text('Start')").count()) === 1, "New customers see the next step to take");
+  await page.goto(`${APP}/dashboard/agents`);
+  await page.click("summary:has-text('Customize name')");
   await page.fill("input[name=agent_name]", "B1tch");
-  await page.click("button:has-text('Save name')");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.waitForURL(/error=/);
   check((await page.locator("text=Please pick a different name").count()) > 0, "Rude agent name is blocked");
+  await page.click("summary:has-text('Customize name')");
   await page.fill("input[name=agent_name]", "Sparky");
-  await page.click("button:has-text('Save name')");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.waitForURL(/saved=agent/);
-  check((await page.locator("h2:has-text('Sparky')").count()) > 0 && (await page.locator("text=AI agent").count()) > 0, "Agent renamed and labeled as AI");
+  check((await page.locator("h1:has-text('Sparky')").count()) > 0 && (await page.locator("text=AI agent").count()) > 0, "Agent renamed and labeled as AI");
 
+  await page.goto(`${APP}/dashboard/new`);
   await page.fill("input[name=name]", "Rosa's Bakery");
-  await page.fill("input[name=industry]", "Bakery");
+  await page.click("button:text-is('Bakery')");
+  await page.click("button:text-is('Take bookings')");
+  await page.click("button:text-is('Sell products')");
+  check((await page.inputValue("input[name=industry]")) === "Bakery" && (await page.inputValue("input[name=goals]")) === "Take bookings, Sell products", "One-tap suggestions fill the new-website form");
   await page.fill("textarea[name=description]", "Family bakery in Austin. Sourdough and custom cakes.");
   await page.click("button:has-text('Create site')");
   await page.waitForURL(/\/dashboard\/sites\//);
@@ -123,11 +131,31 @@ try {
   check((await page.locator("text=check that names, prices").count()) > 0, "AI fact-check reminder shown");
 
   // 7. Ask for a change
+  await page.goto(`${APP}/dashboard/sites/${siteId}`);
+  await page.waitForLoadState("networkidle");
+  await page.click("button:text-is('Prices')");
+  check((await page.inputValue("textarea[name=notes]")).includes("[item]") && (await page.evaluate(() => { const t = document.querySelector("textarea[name=notes]"); return t.value.slice(t.selectionStart, t.selectionEnd); })) === "[item]", "A ready-made idea fills the box and selects the first blank");
+  await page.keyboard.type("the oil change");
+  check((await page.evaluate(() => document.querySelector("#agent-form").checkValidity())) === false, "A request with a blank left can't be sent by accident");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("$49");
+  check((await page.inputValue("textarea[name=notes]")) === "Change the price of the oil change to $49." && (await page.evaluate(() => document.querySelector("#agent-form").checkValidity())), "Tab jumps to the next blank");
+  await page.click("button:text-is('Animations')");
+  check((await page.locator("[aria-label='Ready-made requests'] button.rounded-full").count()) === 16, "16 animations are one click away");
   await page.fill("textarea[name=notes]", "Add our holiday hours");
   await page.click("button:has-text('Update my site')");
   await page.waitForTimeout(3000);
   check(sql(`select count(*) from site_versions where site_id='${siteId}'`) === "2", "Change request creates a new version");
   check(mockLog().includes("SMALL-UPDATE"), "Update anytime keeps the design and changes only the details");
+  check((await page.locator("[data-just-changed] li").count()) === 3, "After an update the owner sees what changed");
+  const [vNew, vOld] = sql(`select md5(html) from site_versions where site_id='${siteId}' order by created_at desc limit 2`).split("\n");
+  await page.click("button:text-is('Undo')");
+  await page.waitForURL(/saved=undone/);
+  check(sql(`select md5(html) from sites where id='${siteId}'`) === vOld, "Undo puts the site back in one click");
+  await page.click("button:text-is('Redo')");
+  await page.waitForURL(/saved=redone/);
+  check(sql(`select md5(html) from sites where id='${siteId}'`) === vNew, "Redo brings the change back");
+  sql(`delete from site_versions where site_id='${siteId}' and note in ('Undid the last change', 'Brought the last change back')`);
 
   // 7b. Pin a comment on a spot of the preview, then send it with the update
   await page.goto(`${APP}/dashboard/sites/${siteId}`);
@@ -136,7 +164,17 @@ try {
     await page.click("button:has-text('Comment on a spot')").catch(() => {}); // retried until the page is ready to respond
     await page.waitForTimeout(500);
   }
-  await page.frameLocator("iframe[title='Site preview']").locator("h1").first().click({ force: true }); // the sample site's header glow sits on top of the heading
+  // The preview is drawn at full size and scaled to fit, so click where the heading really is on screen.
+  const clickHeading = async () => {
+    const frame = page.locator("iframe[title='Site preview']");
+    const [box, heading] = await Promise.all([frame.boundingBox(), frame.contentFrame().locator("h1").first().evaluate((h) => { const r = h.getBoundingClientRect(); return { x: r.x + r.width / 3, y: r.y + r.height / 2, w: window.innerWidth }; })]);
+    const k = box.width / heading.w;
+    await page.mouse.click(box.x + heading.x * k, box.y + heading.y * k);
+  };
+  for (let i = 0; i < 5 && !(await page.locator("[data-pin-draft]").count()); i++) {
+    await clickHeading();
+    await page.waitForSelector("[data-pin-draft]", { timeout: 2000 }).catch(() => {}); // retried: on a slow machine the preview may not be listening yet
+  }
   await page.waitForSelector("[data-pin-draft]");
   await page.fill("input[aria-label='Your comment for this spot']", "Make this headline shorter");
   await page.click("button:has-text('Add pin')");
@@ -150,7 +188,7 @@ try {
   check((await page.locator("[data-pin-list]").count()) === 0, "Pins clear after they are sent");
 
   // 7c. Customize everything reworks the whole look
-  await page.click("text=Customize everything");
+  await page.click("label:has-text('Customize everything')");
   await page.fill("textarea[name=notes]", "Dark and bold, put the menu first");
   await page.click("button:has-text('Customize my site')");
   await page.waitForTimeout(3000);
@@ -168,7 +206,8 @@ try {
   await page.click("button:has-text('Publish refresh')");
   await page.waitForURL(/saved=published/);
   check(sql(`select md5(html) <> '${before}' and pending_html is null from sites where id='${siteId}'`) === "t", "Approved refresh goes live");
-  await page.click("text=Restore >> nth=0");
+  await page.click("role=tab[name='History']");
+  await page.click("button:text-is('Restore') >> nth=0");
   await page.waitForURL(/saved=restored/);
   ok("Restore an earlier version");
 
@@ -269,7 +308,7 @@ try {
   check((await page.locator("text=Extra active sites").count()) === 1 && (await page.locator("text=includes 10 active sites").count()) === 1 && (await page.locator("text=Buy 50 requests").count()) === 0, "Billing offers extra sites, and no AI request packs");
   // 10 sites included on Unlimited, then $5/month each
   sql(`insert into sites (owner_id, name, slug, industry, description) select '${userId}', 'Filler ' || g, 'filler-' || g, 'Test', 'Test' from generate_series(1, 9) g`);
-  await page.goto(`${APP}/dashboard`);
+  await page.goto(`${APP}/dashboard/new`);
   check((await page.locator("input[name=name]").count()) === 0 && (await page.locator("text=using all 10 active sites. Add more for $25 a month per 10 extra sites").count()) === 1, "Unlimited stops at 10 sites and offers $25/month blocks of 10");
   const subEvent = (type, quantity, status = "active") => ({
     id: "evt_x" + Math.random(), object: "event", type, api_version: "2025-01-01", created: 1, livemode: false, pending_webhooks: 0, request: null,
@@ -280,7 +319,7 @@ try {
     data: { object: { id: "cs_sites_1", object: "checkout.session", mode: "subscription", subscription: "sub_extra", client_reference_id: userId, metadata: { user_id: userId, kind: "extra_sites", quantity: "2" } } },
   });
   check(sql(`select extra_sites, extra_sites_subscription_id from profiles where id='${userId}'`) === "2|sub_extra", "Buying 2 blocks raises the limit to 30");
-  await page.goto(`${APP}/dashboard`);
+  await page.goto(`${APP}/dashboard/new`);
   await page.fill("input[name=name]", "Eleventh Site");
   await page.fill("input[name=industry]", "Cafe");
   await page.fill("textarea[name=description]", "A cafe.");
@@ -348,6 +387,7 @@ try {
   await page.click("button:has-text('Save brand kit')");
   await page.waitForURL(/saved=brand/);
   const brandStart = mockLog().length;
+  await page.click("role=tab[name=/Edit site/]");
   await page.fill("textarea[name=notes]", "Mention the free cookie");
   await page.click("button:has-text('Update my site')");
   await page.waitForTimeout(3000);
@@ -448,6 +488,7 @@ try {
   await page.goto(`${APP}/dashboard/sites/${siteId}`);
 
   // 9. Custom domain (no Vercel keys yet)
+  await page.click("role=tab[name='Settings']");
   await page.fill("input[name=domain]", "rosasbakery.com");
   await page.click("button:has-text('Connect domain')");
   await page.waitForURL(/error=/);
@@ -459,7 +500,7 @@ try {
 
   // 10. Transfer to a client
   // 10a. Bulk handover from Billing and settings, with resend and cancel
-  await page.goto(`${APP}/dashboard`);
+  await page.goto(`${APP}/dashboard/new`);
   await page.fill("input[name=name]", "Tony's Barbers");
   await page.fill("textarea[name=description]", "Barber shop.");
   await page.click("button:has-text('Create site')");
@@ -508,7 +549,7 @@ try {
 
   // 10c. Agency keeps paying for a client's site
   const tonySite = sql(`select id from sites where name like 'Tony%'`);
-  await page.goto(`${APP}/dashboard/sites/${tonySite}`);
+  await page.goto(`${APP}/dashboard/sites/${tonySite}#settings`);
   await page.fill("input[name=email]", "client@webster.test");
   await page.check("input[name=billing][value=sender]");
   await page.click("button:has-text('Send handover')");
@@ -546,8 +587,8 @@ try {
   check(sql(`select coalesce(billed_to::text,'none') from sites where id='${tonySite}'`) === "none" && mockLog().includes("your plan has changed"), "Agency can stop paying; client is told");
 
   // 10e. Client removes the agency's access
-  await cp.goto(`${APP}/dashboard/sites/${siteId}`);
-  await cp.click("button:has-text('Remove')");
+  await cp.goto(`${APP}/dashboard/sites/${siteId}#settings`);
+  await cp.click("button:text-is('Remove')");
   await cp.waitForURL(/saved=access-removed/);
   check(sql(`select count(*) from site_collaborators where site_id='${siteId}'`) === "0", "Owner can remove the agency's access");
 
@@ -651,7 +692,7 @@ try {
   check((await page.locator("aside >> text=Online store").count()) > 0 && (await page.locator("aside >> text=Bookings").count()) > 0, "Sidebar has Online store and Bookings");
 
   // Pages
-  await page.goto(`${APP}/dashboard/sites/${lfId}`);
+  await page.goto(`${APP}/dashboard/sites/${lfId}#pages`);
   await page.check("#pages input[value=about]");
   await page.check("#pages input[value=contact]");
   await page.click("#pages button:has-text('Save pages')");
@@ -675,6 +716,12 @@ try {
   await shot("40-pages-photos");
 
   // Update builds the extra pages in the same design, using the photos
+  await page.click("role=tab[name='Business and brand']");
+  await page.fill("#details textarea[name=description]", "Custom cakes in Austin. Open daily, 8am to 5pm.");
+  await page.click("button:text-is('Save details')");
+  await page.waitForURL(/saved=details/);
+  check(sql(`select description from sites where id='${lfId}'`).includes("8am to 5pm"), "Owner can change the business details the agent works from");
+  await page.click("role=tab[name=/Edit site/]");
   await page.fill("textarea[name=notes]", "Add the new pages");
   await page.click("button:has-text('Update my site')");
   await page.waitForURL(new RegExp(`/dashboard/sites/${lfId}`), { timeout: 60000 });
@@ -772,6 +819,135 @@ try {
   await page.waitForURL(/saved=booking-canceled/);
   check(sql(`select status from bookings where site_id='${lfId}'`) === "canceled", "Owner cancels a booking and the customer is told");
 
+  // Ask from the home screen, and find anything with Ctrl+K
+  await page.goto(`${APP}/dashboard`);
+  await page.waitForLoadState("networkidle");
+  const homeStart = mockLog().length;
+  await page.fill("[data-home-ask] textarea[name=notes]", "Add a banner for our winter sale");
+  // The page can't be read while a form is being sent, so it notes down for itself what it shows meanwhile
+  await page.evaluate(() => {
+    localStorage.removeItem("e2e-working");
+    setInterval(() => {
+      const el = document.querySelector("[data-agent-working]");
+      if (el) localStorage.setItem("e2e-working", el.textContent);
+    }, 50);
+  });
+  await page.route("**/api/sites/**", async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
+  await page.click("[data-home-ask] button:has-text('Update')", { noWaitAfter: true });
+  await page.waitForURL(new RegExp(`/dashboard/sites/${lfId}\\?saved=updated`), { timeout: 60000 });
+  check(mockLog().slice(homeStart).includes("SMALL-UPDATE Rosa's Cakes"), "A website change can be asked for from the home screen");
+  await page.unroute("**/api/sites/**");
+  check(((await page.evaluate(() => localStorage.getItem("e2e-working"))) ?? "").includes("is updating Rosa's Cakes"), "While the agent works, the page says so");
+  await page.goto(`${APP}/dashboard`);
+  await page.waitForLoadState("networkidle");
+  await page.click("button:text-is('Write something')");
+  await page.fill("[data-home-ask] textarea[name=request]", "Two Instagram posts about our cakes");
+  await page.keyboard.press("Control+Enter");
+  await page.waitForURL(/\/dashboard\/agents\/[0-9a-f-]{36}/, { timeout: 60000 });
+  ok("Writing can be asked for from the home screen, and Ctrl+Enter sends");
+  await page.waitForSelector("button:has-text('Find anything')");
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("refund");
+  check((await page.locator("[role=option]").first().textContent()).includes("Billing"), "Quick find knows what people call things");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/dashboard\/account/);
+  await page.waitForSelector("button:has-text('Find anything')");
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("close early on friday");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/dashboard\?ask=/);
+  await page.waitForSelector("[data-home-ask] textarea[name=notes]");
+  check((await page.inputValue("[data-home-ask] textarea[name=notes]")) === "close early on friday", "Anything else typed in quick find goes to the agent");
+
+  // Edit words, links and pictures by clicking them: no AI
+  await page.goto(`${APP}/dashboard/sites/${lfId}#fix-words`);
+  await page.waitForLoadState("networkidle");
+  await page.waitForSelector("[data-edit-panel]");
+  const preview = page.frameLocator("iframe[title='Site preview']");
+  const aiCalls = () => mockLog().split("\n").filter((l) => /AGENT|UPDATE|BUILD|CUSTOMIZE/.test(l)).length;
+  const callsBefore = aiCalls();
+  // Clicks inside the scaled preview need real screen coordinates
+  const tap = async (sel) => {
+    const el = preview.locator(sel).first();
+    await el.evaluate((n) => n.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.waitForTimeout(200);
+    const spot = await el.evaluate((n) => { const r = n.getBoundingClientRect(); return { x: r.x + Math.min(r.width / 2, 60), y: r.y + r.height / 2 }; });
+    const frame = await page.locator("iframe[title='Site preview']").evaluate((n) => { const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / n.offsetWidth }; });
+    await page.mouse.click(frame.x + spot.x * frame.k, frame.y + spot.y * frame.k);
+    await page.waitForSelector("[data-word-editor]");
+  };
+  await tap("h1");
+  await page.fill("[data-word-editor] textarea", 'Cakes & "bakes" <worth> the trip');
+  check((await preview.locator("h1").innerText()) === 'Cakes & "bakes" <worth> the trip', "Edited words show on the preview while typing");
+  await tap(".cta a");
+  await page.fill("[data-word-editor] input[list]", "+1 (555) 010-2000");
+  await shot("46-edit-words");
+  await page.click("button:has-text('Save and publish')");
+  await page.waitForURL(/saved=words/);
+  const edited = await (await fetch(`${APP}/s/${lfSlug}`)).text();
+  check(edited.includes("Cakes &amp; \"bakes\" &lt;worth&gt; the trip</h1>") && edited.includes('href="tel:+15550102000"') && !edited.includes("data-webster-el"), "Edited words and links are live, with nothing extra in the page");
+  check(aiCalls() === callsBefore, "Editing words doesn't use the AI");
+  check(sql(`select note from site_versions where site_id='${lfId}' order by created_at desc limit 1`).includes("You changed “"), "Word edits are in the site's history");
+  // An edit made on an old copy of the page is refused
+  await page.goto(`${APP}/dashboard/sites/${lfId}#fix-words`);
+  await page.waitForSelector("[data-edit-panel]");
+  await page.waitForTimeout(500);
+  await tap("h1");
+  await page.fill("[data-word-editor] textarea", "Stale words");
+  sql(`update sites set html=replace(html, 'the trip</h1>', 'a trip</h1>') where id='${lfId}'`);
+  await page.click("button:has-text('Save and publish')");
+  await page.waitForSelector("text=The site changed while you were editing");
+  check(!sql(`select html from sites where id='${lfId}'`).includes("Stale words"), "An edit to an outdated copy of the page is refused");
+
+  // See a change first, then publish it
+  const liveBefore = sql(`select md5(html) from sites where id='${lfId}'`);
+  await page.goto(`${APP}/dashboard/sites/${lfId}`);
+  await page.waitForLoadState("networkidle");
+  await page.fill("textarea[name=notes]", "Make the buttons bigger");
+  await page.check("#agent-form input[name=review]");
+  await page.click("button:has-text('Update my site')");
+  await page.waitForURL(/saved=draft/, { timeout: 60000 });
+  check((await page.locator("[data-draft]").count()) === 1 && sql(`select md5(html) from sites where id='${lfId}'`) === liveBefore, "A change can wait as a draft while the live site stays the same");
+  await shot("47-draft");
+  await page.click("[data-draft] button:has-text('Publish')");
+  await page.waitForURL(/saved=draft-published/);
+  check(sql(`select md5(html) from sites where id='${lfId}'`) !== liveBefore && sql(`select pending_html is null from sites where id='${lfId}'`) === "t", "Publishing the draft puts it live");
+
+  // Google and sharing, sitemap, checkup, offline, old versions
+  await page.goto(`${APP}/dashboard/sites/${lfId}#google`);
+  await page.waitForLoadState("networkidle");
+  await page.fill("#google input[name=title]", "Rosa's Cakes | Custom cakes in Austin");
+  await page.fill("#google textarea[name=description]", "Birthday & wedding cakes, baked to order.");
+  await page.selectOption("#google select[name=image]", photoUrl);
+  await shot("48-google");
+  await page.click("#google button:has-text('Save')");
+  await page.waitForURL(/saved=seo/);
+  const tagged = await (await fetch(`${APP}/s/${lfSlug}`)).text();
+  check(tagged.includes("<title>Rosa's Cakes | Custom cakes in Austin</title>") && tagged.includes('name="description" content="Birthday &amp; wedding cakes, baked to order."') && tagged.includes(`property="og:image" content="${photoUrl}"`) && tagged.match(/<title/g).length === 1, "Google title, description and sharing picture are on the live site");
+  sql(`update sites set custom_domain='rosas-cakes.test' where id='${lfId}'`);
+  const map = await (await fetch(`${APP}/hosted/rosas-cakes.test/sitemap.xml`)).text();
+  const robots = await (await fetch(`${APP}/hosted/rosas-cakes.test/robots.txt`)).text();
+  check(map.includes("<loc>https://rosas-cakes.test/about</loc>") && robots.includes("Sitemap: https://rosas-cakes.test/sitemap.xml"), "Sites on their own domain have a sitemap for Google");
+  sql(`update sites set custom_domain=null where id='${lfId}'`);
+  await page.goto(`${APP}/dashboard/sites/${lfId}`);
+  check(/Fill in what your agent couldn't know/.test((await page.locator("[data-checkup]").textContent()) ?? ""), "The checkup lists details still to fill in");
+  sql(`update sites set status='building' where id='${lfId}'`);
+  check((await fetch(`${APP}/s/${lfSlug}`)).status === 200, "The site stays up while the agent is updating it");
+  sql(`update sites set status='live' where id='${lfId}'`);
+  await page.goto(`${APP}/dashboard/sites/${lfId}#history`);
+  const look = await page.request.get(APP + (await page.locator("a:text-is('Look')").first().getAttribute("href")));
+  check(look.status() === 200 && (await look.text()).includes("</html>") && (await fetch(look.url())).status === 401, "Owner can look at an old version before restoring it, and nobody else can");
+  await page.goto(`${APP}/dashboard/sites/${lfId}#offline`);
+  await page.click("button:has-text('Take offline')");
+  await page.waitForURL(/saved=offline/);
+  check((await fetch(`${APP}/s/${lfSlug}?x=1`)).status === 404 && (await (await fetch(`${APP}/api/bookings/${lfId}`)).json()).services?.length !== 1, "A site taken offline is closed to visitors");
+  await page.goto(`${APP}/dashboard/sites/${lfId}#offline`);
+  await page.click("button:has-text('Put it back online')");
+  await page.waitForURL(/saved=online/);
+  check((await fetch(`${APP}/s/${lfSlug}?x=2`)).status === 200, "One click puts it back");
+
   // Quarterly redesign (Professional and Unlimited)
   sql(`update sites set last_redesigned_at=now()-interval '100 days' where id='${lfId}'`);
   await page.goto(`${APP}/dashboard/sites/${lfId}`);
@@ -809,6 +985,15 @@ try {
   await pp.screenshot({ path: `${SHOTS}/10-home-phone.png` });
   const overflow = await pp.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   check(!overflow, "Home page fits a phone screen");
+  const signedIn = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, storageState: await page.context().storageState() });
+  const phonePage = await signedIn.newPage();
+  const wide = [];
+  for (const hash of ["", "#preview", "#content", "#brand", "#stats", "#history", "#google"]) {
+    await phonePage.goto(`${APP}/dashboard/sites/${lfId}?tab=${hash.slice(1)}${hash}`);
+    await phonePage.waitForLoadState("networkidle");
+    if (await phonePage.evaluate(() => document.documentElement.scrollWidth > 391)) wide.push(hash || "edit");
+  }
+  check(!wide.length, "Every part of the site screen fits a phone", wide.join(", "));
 } catch (e) {
   bad("Unexpected error", String(e).slice(0, 500));
   await shot("error").catch(() => {});
