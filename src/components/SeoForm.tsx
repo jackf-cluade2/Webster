@@ -32,7 +32,7 @@ export function SeoForm({
   const shownImage = image || fallback.image;
   return (
     <div className="mt-4 grid gap-6 lg:grid-cols-2">
-      <form action={action} className="space-y-4">
+      <form action={action} className="min-w-0 space-y-4">
         <input type="hidden" name="site_id" value={siteId} />
         <label className="block text-sm text-slate-300">
           Title
@@ -58,7 +58,7 @@ export function SeoForm({
         </label>
         <SubmitButton pendingText="Saving…" className={primaryClass}>Save</SubmitButton>
       </form>
-      <div className="space-y-5" aria-hidden="true">
+      <div className="min-w-0 space-y-5" aria-hidden="true">
         <div>
           <p className="mb-2 text-xs font-medium text-slate-400">On Google</p>
           <div className="rounded-xl bg-white p-4">

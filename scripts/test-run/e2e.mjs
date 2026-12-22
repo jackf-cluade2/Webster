@@ -985,6 +985,15 @@ try {
   await pp.screenshot({ path: `${SHOTS}/10-home-phone.png` });
   const overflow = await pp.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   check(!overflow, "Home page fits a phone screen");
+  const signedIn = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, storageState: await page.context().storageState() });
+  const phonePage = await signedIn.newPage();
+  const wide = [];
+  for (const hash of ["", "#preview", "#content", "#brand", "#stats", "#history", "#google"]) {
+    await phonePage.goto(`${APP}/dashboard/sites/${lfId}?tab=${hash.slice(1)}${hash}`);
+    await phonePage.waitForLoadState("networkidle");
+    if (await phonePage.evaluate(() => document.documentElement.scrollWidth > 391)) wide.push(hash || "edit");
+  }
+  check(!wide.length, "Every part of the site screen fits a phone", wide.join(", "));
 } catch (e) {
   bad("Unexpected error", String(e).slice(0, 500));
   await shot("error").catch(() => {});

@@ -59,11 +59,11 @@ export function siteCheckup(bundle: string | null, seo: Seo): CheckupItem[] {
   const list = (s: Set<string>) => [...s].slice(0, 4).map((x) => `“${x.slice(0, 40)}”`).join(", ") + (s.size > 4 ? ` and ${s.size - 4} more` : "");
   const items: CheckupItem[] = [];
   if (blanks.size)
-    items.push({ id: "blanks", text: `Fill in what your agent couldn't know: ${[...blanks].slice(0, 4).map((b) => `[${b.slice(0, 40)}]`).join(", ")}${blanks.size > 4 ? ` and ${blanks.size - 4} more` : ""}`, href: "#fix-words" });
+    items.push({ id: "blanks", text: `Fill in what your agent couldn't know: ${[...blanks].slice(0, 4).map((b) => `[${b.length > 32 ? `${b.slice(0, 32).trim()}…` : b}]`).join(", ")}${blanks.size > 4 ? ` and ${blanks.size - 4} more` : ""}`, href: "#fix-words" });
   if (!contact)
     items.push({ id: "contact", text: "Visitors have no way to reach you from the site", ask: "Add a contact form, and make our phone number and email easy to tap. Use the details from my business description." });
   if (dead.size) items.push({ id: "links", text: `${dead.size === 1 ? "One link goes" : `${dead.size} links go`} nowhere: ${list(dead)}`, ask: `Fix the links that go nowhere: ${list(dead)}. Point each one to the right page or section, or remove it.` });
-  if (!pictures) items.push({ id: "photos", text: "There are no photos yet. Real photos of your work build trust", href: "#photos" });
+  if (!pictures) items.push({ id: "photos", text: "The site doesn't show any photos yet. Real photos of your work build trust", href: "#photos" });
   if (noAlt) items.push({ id: "alt", text: `${noAlt === 1 ? "One picture has" : `${noAlt} pictures have`} no description for Google and for people who can't see`, ask: "Add a short, true description (alt text) to every picture that's missing one. Don't change anything else." });
   if (!seo.description && !pageSeo(pages[0].html).description) items.push({ id: "google", text: "Google has no description to show under your name", href: "#google" });
   if (seo.hidden) items.push({ id: "hidden", text: "The site is hidden from Google", href: "#google" });

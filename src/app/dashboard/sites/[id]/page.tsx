@@ -417,7 +417,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
   const settingsTab = (
     <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
       {site.html && (
-        <section id="google" className={`${card} scroll-mt-24 lg:col-span-2`}>
+        <section id="google" className={`${card} min-w-0 scroll-mt-24 lg:col-span-2`}>
           <h2 className="font-semibold text-white">Google and sharing</h2>
           <p className="mt-1 text-sm text-slate-400">What people see before they open your site. Leave a box empty to use what {profile.agent_name} wrote.</p>
           <SeoForm
