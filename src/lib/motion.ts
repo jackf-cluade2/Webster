@@ -2,6 +2,9 @@
 // page and checks on a computer and a phone, and the same code goes into the agent's prompt. PICTURE stands
 // for one of the site's pictures. To add one: add it here, run that script and look at it.
 
+/** First in <head>. Without it (no JavaScript, or a visitor who asked for less motion) every animation shows its calm layout. */
+export const MOTION_SWITCH = `<script>if(!matchMedia("(prefers-reduced-motion:reduce)").matches)document.documentElement.classList.add("move")</script>`;
+
 /** Shared by every animation below, so each stays short. */
 export const MOTION_BASE = String.raw`const still=matchMedia("(prefers-reduced-motion:reduce)").matches,clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),$$=s=>document.querySelectorAll(s);
 // progress(el,fn): fn(0..1) while a tall pinned section scrolls by, or while any other element crosses the screen
@@ -10,8 +13,7 @@ const progress=(el,fn)=>{if(!still){jobs.push([el,fn]);queue()}};addEventListene
 // paint(canvas,fn): fn(ctx,width,height,seconds,step) every frame at the screen's real pixels, paused off screen
 function paint(c,fn){if(still)return;const x=c.getContext("2d");let on=0,last=0,D=1;const fit=()=>{D=Math.min(2,devicePixelRatio);c.width=c.clientWidth*D;c.height=c.clientHeight*D},loop=t=>{if(!on)return;const s=t/1000,d=Math.min(.05,s-last);last=s;x.setTransform(D,0,0,D,0,0);x.clearRect(0,0,c.clientWidth,c.clientHeight);fn(x,c.clientWidth,c.clientHeight,s,d);requestAnimationFrame(loop)};fit();addEventListener("resize",fit);new IntersectionObserver(e=>{const was=on;on=e[e.length-1].isIntersecting;if(on&&!was)requestAnimationFrame(loop)}).observe(c)}`;
 
-export const MOTION_BASE_CSS = String.raw`.js .pin{height:240vh}.pin>div{position:relative;height:100vh;height:100svh;overflow:clip}.js .pin>div{position:sticky;top:0}.full{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-@media(prefers-reduced-motion:reduce){.js .pin{height:auto}.js .pin>div{position:relative}}`;
+export const MOTION_BASE_CSS = String.raw`.move .pin{height:240vh}.pin>div{position:relative;height:100vh;height:100svh;overflow:clip}.move .pin>div{position:sticky;top:0}.full{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}`;
 
 export type MotionRecipe = {
   id: string;
@@ -41,7 +43,7 @@ export const MOTION: MotionRecipe[] = [
     ask: "Tell how it works step by step, with the picture changing at each step.",
     use: "How a visit goes, how it's made, a day in the shop. Two to four steps.",
     html: `<section class="story pin"><div><img class="full" src="PICTURE" alt=""><img class="full" src="PICTURE" alt=""><ol><li>First step</li><li>Second step</li></ol></div></section>`,
-    css: `.story img{transition:opacity .9s,transform 1.6s cubic-bezier(.2,.7,.2,1)}.js .story img:not(.on){opacity:0;transform:scale(1.08)}.story>div:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000b,#0000 65%)}.story ol{position:absolute;z-index:1;left:6vw;top:50%;translate:0 -50%;margin:0;padding:0;list-style:none;color:#fff;font-size:clamp(1.8rem,4vw,7rem);line-height:1.35}.story li{transition:opacity .5s,translate .7s cubic-bezier(.2,.7,.2,1)}.js .story li:not(.on){opacity:.6;translate:-8px 0}@media(prefers-reduced-motion:reduce){.js .story li:not(.on){opacity:1;translate:0}.js .story img:first-child{opacity:1;transform:none}}`,
+    css: `.move .story img{transition:opacity .9s,transform 1.6s cubic-bezier(.2,.7,.2,1)}.move .story img:not(.on){opacity:0;transform:scale(1.08)}.move .story>div:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000b,#0000 65%)}.story ol{margin:0;padding:5vh 6vw;list-style:none;font-size:clamp(1.8rem,4vw,7rem);line-height:1.35}.move .story ol{position:absolute;z-index:1;left:6vw;top:50%;translate:0 -50%;padding:0;color:#fff}.story li{transition:opacity .5s,translate .7s cubic-bezier(.2,.7,.2,1)}.move .story li:not(.on){opacity:.6;translate:-8px 0}html:not(.move) .story>div{height:auto}html:not(.move) .story img{position:static;display:block;height:60vh}`,
     js: `$$(".story").forEach(e=>{const im=e.querySelectorAll("img"),li=e.querySelectorAll("li"),show=i=>{im.forEach((m,k)=>m.classList.toggle("on",k===Math.min(i,im.length-1)));li.forEach((l,k)=>l.classList.toggle("on",k===i))};show(0);progress(e,p=>show(Math.min(li.length-1,Math.floor(p*li.length))))});`,
   },
   {
@@ -50,7 +52,7 @@ export const MOTION: MotionRecipe[] = [
     ask: "Wipe from one photo to another as people scroll.",
     use: "Day to night, raw to finished material, summer to winter. Never as proof of the business's own work unless the owner's photos show it.",
     html: `<section class="curtain pin"><div><img class="full" src="PICTURE" alt=""><img class="full top" src="PICTURE" alt=""><i></i></div></section>`,
-    css: `.curtain .top{clip-path:inset(0 0 0 calc(100% - 100%*var(--p,.5)))}.curtain i{position:absolute;inset:0 auto;left:calc(100% - 100%*var(--p,.5));width:2px;background:#fff;box-shadow:0 0 24px #0008}`,
+    css: `.curtain .top{clip-path:inset(0 0 0 calc(100% - 100%*var(--p,.5)))}.curtain i{position:absolute;inset:0;border-left:2px solid #fff;translate:calc(100% - 100%*var(--p,.5)) 0}`,
     js: `$$(".curtain").forEach(e=>progress(e,p=>e.style.setProperty("--p",clamp(p*1.3-.12))));`,
   },
   {
@@ -89,7 +91,7 @@ let was=0;e.addEventListener("pointermove",v=>{if(v.timeStamp-was<110)return;was
     js: String.raw`$$(".wipe canvas").forEach(c=>{if(still)return;const x=c.getContext("2d"),D=Math.min(2,devicePixelRatio),W=c.width=c.clientWidth*D,H=c.height=c.clientHeight*D,n=document.createElement("canvas");n.width=n.height=256;const k=n.getContext("2d"),d=k.createImageData(256,256);for(let i=0;i<d.data.length;i+=4){const v=Math.random();d.data[i]=d.data[i+1]=d.data[i+2]=v>.5?205:30;d.data[i+3]=v*v*v*62}k.putImageData(d,0,0);x.fillStyle="rgba("+c.dataset.film+",.84)";x.fillRect(0,0,W,H);for(const s of[1,2.7,9]){x.save();x.scale(s*D,s*D);x.fillStyle=x.createPattern(n,"repeat");x.fillRect(0,0,W,H);x.restore()}
 x.globalCompositeOperation="destination-out";x.lineCap="round";const rub=(a,b,r)=>{for(const[q,o]of[[1,.18],[.86,.3],[.7,.7]]){x.lineWidth=r*2*q;x.strokeStyle="rgba(0,0,0,"+o+")";x.beginPath();x.moveTo(...a);x.lineTo(...b);x.stroke()}};
 let mine=0,t0=0,prev,last;const path=v=>{const q=v*5,i=Math.min(4,q|0),f=.5-Math.cos((q-i)*Math.PI)/2,l=i%2?1-f:f;return[(-.06+l*1.12)*W,(.12+i*.19+Math.sin(l*Math.PI)*.05)*H]},cloth=t=>{t0||=t+500;const v=clamp((t-t0)/3800);if(v>0){const b=path(v);rub(prev||b,b,H*.115);prev=b}if(v<.8&&!mine)requestAnimationFrame(cloth)};
-new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();requestAnimationFrame(cloth)}},{threshold:.5}).observe(c);const at=e=>{const b=c.getBoundingClientRect();return[(e.clientX-b.left)*D,(e.clientY-b.top)*D]};c.addEventListener("pointerdown",e=>last=at(e));c.addEventListener("pointerleave",()=>last=0);c.addEventListener("pointermove",e=>{const p=at(e);if(last){mine=1;rub(last,p,H*.07)}last=p})});`,
+new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();requestAnimationFrame(cloth)}},{threshold:.5}).observe(c);const at=e=>{const b=c.getBoundingClientRect();return[(e.clientX-b.left)*D,(e.clientY-b.top)*D]};const wide=c.clientWidth;addEventListener("resize",()=>{if(c.clientWidth!==wide)c.remove()});c.addEventListener("pointerdown",e=>last=at(e));c.addEventListener("pointerleave",()=>last=0);c.addEventListener("pointermove",e=>{const p=at(e);if(last){mine=1;rub(last,p,H*.07)}last=p})});`,
   },
   {
     id: "air",
@@ -116,10 +118,10 @@ let r=p.z*3;if(kind==="steam"){r=Math.max(w,h)*(.05+.13*(1-p.y));x.globalAlpha=.
     id: "spotlight",
     name: "A light you move over a dark picture",
     ask: "Make a dark photo with a light that follows the mouse.",
-    use: "Bars, night venues, jewelry, security, escape rooms, galleries. The light drifts by itself on phones.",
+    use: "Bars, night venues, jewelry, security, escape rooms, galleries. The light drifts by itself for a few seconds, then rests.",
     html: `<section class="spot"><img class="full" src="PICTURE" alt=""><h2>Look closer</h2></section>`,
-    css: `.spot{position:relative;height:100vh;height:100svh;overflow:clip;display:grid;place-items:end start;color:#fff}.spot:before{content:"";position:absolute;inset:0;z-index:1;background:radial-gradient(circle 46vmin at var(--x,62%) var(--y,42%),#0000,#000c 70%,#000d)}.spot h2{position:relative;z-index:2;margin:0;padding:10vh 6vw}`,
-    js: `$$(".spot").forEach(e=>{if(still)return;let x=.62,y=.42,tx=x,ty=y,free=1,on=0;const go=t=>{if(!on)return;if(free){tx=.5+.28*Math.sin(t/2300);ty=.45+.16*Math.cos(t/1700)}x+=(tx-x)*.08;y+=(ty-y)*.08;e.style.setProperty("--x",x*100+"%");e.style.setProperty("--y",y*100+"%");requestAnimationFrame(go)};e.addEventListener("pointermove",v=>{if(v.pointerType==="touch")return;const b=e.getBoundingClientRect();free=0;tx=(v.clientX-b.left)/b.width;ty=(v.clientY-b.top)/b.height});e.addEventListener("pointerleave",()=>free=1);new IntersectionObserver(n=>{const o=on;on=n[n.length-1].isIntersecting;if(on&&!o)requestAnimationFrame(go)}).observe(e)});`,
+    css: `.spot{position:relative;height:100vh;height:100svh;overflow:clip;display:grid;place-items:end start;color:#fff}.spot:before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,#000a,#0000 60%)}.move .spot:before{background:radial-gradient(circle 46vmin at var(--x,62%) var(--y,42%),#0000,#000c 70%,#000d)}.spot h2{position:relative;z-index:2;margin:0;padding:10vh 6vw}`,
+    js: `$$(".spot").forEach(e=>{if(still)return;let x=.62,y=.42,tx=x,ty=y,free=1,on=0,run=0,t0=0;const go=t=>{t0||=t;const drift=free&&t-t0<9000;if(drift){tx=.5+.28*Math.sin(t/2300);ty=.45+.16*Math.cos(t/1700)}x+=(tx-x)*.08;y+=(ty-y)*.08;e.style.setProperty("--x",x*100+"%");e.style.setProperty("--y",y*100+"%");run=on&&(drift||Math.abs(tx-x)+Math.abs(ty-y)>.001)?requestAnimationFrame(go):0},wake=()=>{run||=requestAnimationFrame(go)};e.addEventListener("pointermove",v=>{if(v.pointerType==="touch")return;const b=e.getBoundingClientRect();free=0;tx=(v.clientX-b.left)/b.width;ty=(v.clientY-b.top)/b.height;wake()});new IntersectionObserver(n=>{on=n[n.length-1].isIntersecting;if(on)wake()}).observe(e)});`,
   },
   {
     id: "rise",
@@ -127,7 +129,7 @@ let r=p.z*3;if(kind==="steam"){r=Math.max(w,h)*(.05+.13*(1-p.y));x.globalAlpha=.
     ask: "Make the headlines slide up into place.",
     use: "Main headlines. One span per line, with the words in an <i>.",
     html: `<h2 class="rise"><span><i>First line</i></span><span><i>Second line</i></span></h2>`,
-    css: `.rise span{display:block;overflow:clip;overflow-clip-margin:.14em}.rise i{display:block;font-style:normal;transition:transform 1.1s cubic-bezier(.2,.7,.2,1)}.rise span+span i{transition-delay:.12s}.js .rise:not(.in) i{transform:translateY(115%)}@media(prefers-reduced-motion:reduce){.js .rise i{transform:none!important;transition:none}}`,
+    css: `.rise span{display:block;overflow:clip;overflow-clip-margin:.14em}.rise i{display:block;font-style:normal;transition:transform 1.1s cubic-bezier(.2,.7,.2,1)}.rise span+span i{transition-delay:.12s}.move .rise:not(.in) i{transform:translateY(115%)}@media(prefers-reduced-motion:reduce){.move .rise i{transform:none!important;transition:none}}`,
     js: `$$(".rise").forEach(e=>new IntersectionObserver((n,o)=>{if(n[0].isIntersecting){e.classList.add("in");o.disconnect()}},{threshold:.3}).observe(e));`,
   },
   {
@@ -146,16 +148,16 @@ let r=p.z*3;if(kind==="steam"){r=Math.max(w,h)*(.05+.13*(1-p.y));x.globalAlpha=.
     use: "Prices, hours, distances or sizes the owner gave. Never made-up statistics. The real number is in the HTML.",
     html: `<p class="count">Open until <b data-count>11</b> every night, from $<b data-count>45</b></p>`,
     css: `.count{font-size:clamp(1.9rem,5vw,9rem);line-height:1.15;letter-spacing:-.03em;padding:20vh 6vw;margin:0}.count b{font-weight:inherit;font-variant-numeric:tabular-nums}`,
-    js: `$$("[data-count]").forEach(e=>{if(still)return;const end=parseFloat(e.textContent.replace(/,/g,"")),dec=(e.textContent.split(".")[1]||"").length,put=v=>e.textContent=v.toLocaleString("en-US",{minimumFractionDigits:dec,maximumFractionDigits:dec});new IntersectionObserver((n,o)=>{if(!n[0].isIntersecting)return;o.disconnect();let t0;const go=t=>{t0??=t;const k=clamp((t-t0)/1500);put(end*(1-Math.pow(1-k,4)));if(k<1)requestAnimationFrame(go)};requestAnimationFrame(go)},{threshold:.6}).observe(e)});`,
+    js: `$$("[data-count]").forEach(e=>{if(still)return;const own=e.textContent,end=parseFloat(own.replace(/,/g,"")),dec=(own.split(".")[1]||"").length,put=v=>e.textContent=v.toLocaleString("en-US",{useGrouping:own.includes(","),minimumFractionDigits:dec,maximumFractionDigits:dec});new IntersectionObserver((n,o)=>{if(!n[0].isIntersecting)return;o.disconnect();let t0;const go=t=>{t0??=t;const k=clamp((t-t0)/1500);if(k<1){put(end*(1-Math.pow(1-k,4)));requestAnimationFrame(go)}else e.textContent=own};requestAnimationFrame(go)},{threshold:.6}).observe(e)});`,
   },
   {
     id: "sideways",
     name: "Gallery that travels sideways",
     ask: "Make a gallery that slides sideways as people scroll.",
     use: "Menus, rooms, collections, services with pictures. Three or more. On a phone it is a normal swipe row.",
-    html: `<section class="side pin"><div><ul><li><img src="PICTURE" alt=""><h3>First</h3></li><li><img src="PICTURE" alt=""><h3>Second</h3></li><li><img src="PICTURE" alt=""><h3>Third</h3></li></ul></div></section>`,
-    css: `.side ul{display:flex;gap:3vw;height:100%;align-items:center;margin:0;padding:0 6vw;list-style:none;width:max-content;will-change:transform}.side li{width:min(62vw,110vh)}.side img{display:block;width:100%;height:66vh;object-fit:cover;border-radius:8px}.side h3{margin:1rem 0 0;font-size:clamp(1.4rem,2vw,4rem)}@media(max-width:800px){.js .side.pin{height:auto}.side.pin>div{height:auto!important;padding:3rem 0;overflow-x:auto;scroll-snap-type:x mandatory}.side ul{transform:none!important}.side li{width:80vw;scroll-snap-align:center}.side img{height:52vh}}@media(prefers-reduced-motion:reduce){.side.pin>div{overflow-x:auto}}`,
-    js: `$$(".side").forEach(e=>{const u=e.querySelector("ul");progress(e,p=>u.style.transform="translate3d("+-p*Math.max(0,u.scrollWidth-innerWidth)+"px,0,0)")});`,
+    html: `<section class="side pin"><div tabindex="0" role="region" aria-label="Gallery"><ul><li><img src="PICTURE" alt=""><h3>First</h3></li><li><img src="PICTURE" alt=""><h3>Second</h3></li><li><img src="PICTURE" alt=""><h3>Third</h3></li></ul></div></section>`,
+    css: `.side ul{display:flex;gap:3vw;height:100%;align-items:center;margin:0;padding:0 6vw;list-style:none;width:max-content;will-change:transform}.side li{width:min(62vw,110vh)}.side img{display:block;width:100%;height:66vh;object-fit:cover;border-radius:8px}.side h3{margin:1rem 0 0;font-size:clamp(1.4rem,2vw,4rem)}@media(max-width:800px){.move .side.pin{height:auto}.side.pin>div{height:auto!important;padding:3rem 0;overflow-x:auto;scroll-snap-type:x mandatory}.side ul{transform:none!important}.side li{width:80vw;scroll-snap-align:center}.side img{height:52vh}}html:not(.move) .side.pin>div{overflow-x:auto}`,
+    js: `$$(".side").forEach(e=>{const u=e.querySelector("ul");if(!still)u.addEventListener("focusin",v=>{const m=u.scrollWidth-innerWidth,r=e.getBoundingClientRect();if(r.height>innerHeight*1.3)scrollTo(0,scrollY+r.top+(r.height-innerHeight)*clamp(v.target.closest("li").offsetLeft/m))});progress(e,p=>u.style.transform="translate3d("+-p*Math.max(0,u.scrollWidth-innerWidth)+"px,0,0)")});`,
   },
   {
     id: "stack",
@@ -179,10 +181,10 @@ let r=p.z*3;if(kind==="steam"){r=Math.max(w,h)*(.05+.13*(1-p.y));x.globalAlpha=.
     id: "peek",
     name: "Pictures that appear beside a list",
     ask: "Show a photo when people move over each item in the list.",
-    use: "Menus, services, team areas, projects. Moving over a row shows its picture by the pointer. On a phone the picture sits in the row.",
-    html: `<ul class="peek"><li>First<img src="PICTURE" alt=""></li><li>Second<img src="PICTURE" alt=""></li><li>Third<img src="PICTURE" alt=""></li></ul>`,
-    css: `.peek{list-style:none;margin:0;padding:12vh 6vw}.peek li{position:relative;display:flex;align-items:center;justify-content:space-between;border-top:1px solid;padding:clamp(1.2rem,2.6vw,5rem) 0;font-size:clamp(1.7rem,3.6vw,7rem);line-height:1.1;transition:padding .6s cubic-bezier(.2,.7,.2,1)}.peek img{width:34vw;height:22vw;max-width:150px;max-height:96px;object-fit:cover;border-radius:6px}@media(hover:hover) and (min-width:801px){.peek li:hover{padding-left:2vw}.peek img{position:fixed;left:0;top:0;z-index:5;width:24vw;height:16vw;max-width:none;max-height:none;pointer-events:none;opacity:0;scale:.86;transition:opacity .35s,scale .6s cubic-bezier(.2,.7,.2,1)}.peek li:hover img{opacity:1;scale:1}}`,
-    js: `$$(".peek").forEach(e=>{let x=0,y=0,tx=0,ty=0,run=0;const im=e.querySelectorAll("img"),go=()=>{x+=(tx-x)*.14;y+=(ty-y)*.14;im.forEach(m=>m.style.translate=x+"px "+y+"px");run=Math.abs(tx-x)+Math.abs(ty-y)>.3?requestAnimationFrame(go):0};if(matchMedia("(hover:hover) and (min-width:801px)").matches)e.addEventListener("pointermove",v=>{tx=clamp(v.clientX+28,0,innerWidth*.74);ty=clamp(v.clientY-innerWidth*.08,0,innerHeight-innerWidth*.16);if(still){x=tx;y=ty}run||=requestAnimationFrame(go)})});`,
+    use: "Menus, services, team areas, projects. Moving over a row shows its picture by the pointer. On a phone, or for keyboard users, the picture sits in the row. When a row is a link, drop its tabindex.",
+    html: `<ul class="peek"><li tabindex="0"><span>First</span><img src="PICTURE" alt=""></li><li tabindex="0"><span>Second</span><img src="PICTURE" alt=""></li><li tabindex="0"><span>Third</span><img src="PICTURE" alt=""></li></ul>`,
+    css: `.peek{list-style:none;margin:0;padding:12vh 6vw}.peek li{display:flex;align-items:center;justify-content:space-between;border-top:1px solid;padding:clamp(1.2rem,2.6vw,5rem) 0;font-size:clamp(1.7rem,3.6vw,7rem);line-height:1.1}.peek span{transition:translate .6s cubic-bezier(.2,.7,.2,1)}.peek img{width:34vw;height:22vw;max-width:150px;max-height:96px;object-fit:cover;border-radius:6px}@media(hover:hover) and (min-width:801px){.move .peek li:hover span{translate:2vw 0}.move .peek li:not(:focus-visible,:has(:focus-visible)) img{position:fixed;left:0;top:0;z-index:5;width:24vw;height:16vw;max-width:none;max-height:none;pointer-events:none;opacity:0;scale:.86;transition:opacity .35s,scale .6s cubic-bezier(.2,.7,.2,1)}.move .peek li:not(:focus-visible,:has(:focus-visible)):hover img{opacity:1;scale:1}.move .peek li:is(:focus-visible,:has(:focus-visible)) img{translate:none!important}}`,
+    js: `$$(".peek").forEach(e=>{if(still)return;let x=0,y=0,tx=0,ty=0,run=0;const im=e.querySelectorAll("img"),go=()=>{x+=(tx-x)*.14;y+=(ty-y)*.14;im.forEach(m=>m.style.translate=x+"px "+y+"px");run=Math.abs(tx-x)+Math.abs(ty-y)>.3?requestAnimationFrame(go):0};if(matchMedia("(hover:hover) and (min-width:801px)").matches)e.addEventListener("pointermove",v=>{tx=clamp(v.clientX+28,0,innerWidth*.74);ty=clamp(v.clientY-innerWidth*.08,0,innerHeight-innerWidth*.16);run||=requestAnimationFrame(go)})});`,
   },
 ];
 
@@ -190,7 +192,10 @@ let r=p.z*3;if(kind==="steam"){r=Math.max(w,h)*(.05+.13*(1-p.y));x.globalAlpha=.
 export const MOTION_GUIDE = `Animations you can build
 These are tested and run in the sandbox. Pick the one to three that say something about this business, and leave the rest: a page with every trick feels cheap. Rename, restyle, combine and re-time them so they belong to this site, and invent your own when the idea calls for it or the owner asks for something else. If the owner describes an animation, build exactly that. Take only the parts of the shared code you use.
 
-Shared CSS (needs class "js" on <html>):
+Put this first in <head>. The class "move" is there only when JavaScript runs and the visitor hasn't asked for less motion, so without it everything shows in a calm layout:
+${MOTION_SWITCH}
+
+Shared CSS:
 ${MOTION_BASE_CSS}
 
 Shared JS:
