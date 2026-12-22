@@ -6,7 +6,7 @@ import { BookingCalendar } from "@/components/BookingCalendar";
 import { PlanGate, SitePicker } from "@/components/SitePicker";
 import { SubmitButton } from "@/components/SubmitButton";
 import { workableSites } from "@/lib/access";
-import { DAYS, DAY_LABELS, KINDS, KIND_LABELS, addDays, formatWhen, mondayOf, readKind, readSettings, todayIn, zonedTime, type Day } from "@/lib/bookings";
+import { DAYS, DAY_LABELS, KINDS, KIND_LABELS, addDays, formatWhen, mondayOf, readKind, readSettings, todayIn, zonedTime, type Day, type Service } from "@/lib/bookings";
 import { planHasStore } from "@/lib/store";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { toggleFeature } from "../store/actions";
@@ -32,6 +32,36 @@ function zones(current: string) {
     list = ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "Australia/Sydney"];
   }
   return list.includes(current) ? list : [current, ...list];
+}
+
+const MINUTES = [15, 20, 30, 45, 60, 75, 90, 120, 180, 240];
+
+/** One bookable service. Every box has its name above it, so it reads the same on a phone. */
+function ServiceRow({ s, i }: { s: Service; i: number }) {
+  const label = "block min-w-0 text-xs text-slate-400";
+  return (
+    <div className="grid grid-cols-2 gap-3 rounded-xl border border-white/10 p-3 sm:grid-cols-4">
+      <label className={`${label} col-span-2 sm:col-span-4`}>Name
+        <input name="service_name" defaultValue={s.name} placeholder={i === 0 ? "Haircut, Table for dinner, Intro call" : "Another service"} className={input} />
+      </label>
+      <label className={label}>Type
+        <select name="service_kind" defaultValue={s.kind} className={input}>
+          {KINDS.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
+        </select>
+      </label>
+      <label className={label}>Length
+        <select name="service_minutes" defaultValue={String(s.minutes)} className={input}>
+          {MINUTES.concat(MINUTES.includes(s.minutes) ? [] : [s.minutes]).map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} hr`}</option>)}
+        </select>
+      </label>
+      <label className={label}>Price (optional)
+        <input name="service_price" defaultValue={s.price} placeholder="$40" className={input} />
+      </label>
+      <label className={label}>At once
+        <input name="service_capacity" type="number" min={1} max={100} defaultValue={s.capacity} title="How many can book the same time, like tables or seats" className={input} />
+      </label>
+    </div>
+  );
 }
 
 export default async function BookingsPage({ searchParams }: PageProps<"/dashboard/bookings">) {
@@ -88,6 +118,7 @@ async function BookingsForSite({ site, sites, week }: { site: Record<string, any
     .limit(500);
   const blank = { name: "", minutes: 60, price: "", kind: settings.services[0]?.kind ?? "appointment", capacity: 1 };
   const rows = [...settings.services, blank, blank].slice(0, 12);
+  const shown = Math.max(1, settings.services.length);
 
   return (
     <>
@@ -140,24 +171,15 @@ async function BookingsForSite({ site, sites, week }: { site: Record<string, any
                 <input type="hidden" name="site_id" value={site.id} />
                 <fieldset>
                   <legend className="text-sm font-medium text-white">What people can book</legend>
-                  <p className="text-xs text-slate-400">Pick what each one is: an appointment, a reservation (asks how many people) or a phone call (asks for their number). The last box is how many can book the same time, like 6 tables. Leave a name empty to remove that row.</p>
-                  <div className="mt-2 space-y-2">
-                    {rows.map((s, i) => (
-                      <div key={i} className="grid gap-2 sm:grid-cols-[1fr_9rem_6rem_6rem_6rem]">
-                        <input name="service_name" defaultValue={s.name} placeholder={i === 0 ? "Haircut, Table for dinner, Intro call" : "Another service"} aria-label="Service name" className={input} />
-                        <select name="service_kind" defaultValue={s.kind} aria-label="Type" className={input}>
-                          {KINDS.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
-                        </select>
-                        <label className="sr-only" htmlFor={`m${i}`}>Minutes</label>
-                        <select id={`m${i}`} name="service_minutes" defaultValue={String(s.minutes)} className={input}>
-                          {[15, 20, 30, 45, 60, 75, 90, 120, 180, 240].concat([15, 20, 30, 45, 60, 75, 90, 120, 180, 240].includes(s.minutes) ? [] : [s.minutes]).map((m) => (
-                            <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} hr`}</option>
-                          ))}
-                        </select>
-                        <input name="service_price" defaultValue={s.price} placeholder="Price" aria-label="Price (optional)" className={input} />
-                        <input name="service_capacity" type="number" min={1} max={100} defaultValue={s.capacity} aria-label="At the same time" title="How many can book the same time, like tables or seats" className={input} />
+                  <p className="text-xs text-slate-400">Pick what each one is: an appointment, a reservation (asks how many people) or a phone call (asks for their number). &ldquo;At once&rdquo; is how many can book the same time, like 6 tables. Clear a name to remove that service.</p>
+                  <div className="mt-3 space-y-3">
+                    {rows.slice(0, shown).map((s, i) => <ServiceRow key={i} s={s} i={i} />)}
+                    <details>
+                      <summary className="w-fit text-sm text-emerald hover:underline">Add another service</summary>
+                      <div className="mt-3 space-y-3">
+                        {rows.slice(shown).map((s, i) => <ServiceRow key={i} s={s} i={shown + i} />)}
                       </div>
-                    ))}
+                    </details>
                   </div>
                 </fieldset>
                 <fieldset>
@@ -166,13 +188,13 @@ async function BookingsForSite({ site, sites, week }: { site: Record<string, any
                     {WEEK.map((d) => {
                       const [from, to] = (settings.hours[d] || "09:00-17:00").split("-");
                       return (
-                        <div key={d} className="flex flex-wrap items-center gap-3">
-                          <label className="flex w-32 items-center gap-2 text-sm text-slate-300">
+                        <div key={d} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <label className="flex w-full sm:w-32 items-center gap-2 text-sm text-slate-300">
                             <input type="checkbox" name={`open_${d}`} defaultChecked={!!settings.hours[d]} className="accent-emerald" /> {DAY_LABELS[d]}
                           </label>
-                          <input type="time" name={`from_${d}`} defaultValue={from} aria-label={`${DAY_LABELS[d]} opens`} className={`${input} !mt-0 !w-36`} />
+                          <input type="time" name={`from_${d}`} defaultValue={from} aria-label={`${DAY_LABELS[d]} opens`} className={`${input} !mt-0 min-w-0 flex-1 max-sm:!px-2 max-sm:[&::-webkit-calendar-picker-indicator]:hidden sm:!w-36 sm:flex-none`} />
                           <span className="text-slate-400">to</span>
-                          <input type="time" name={`to_${d}`} defaultValue={to} aria-label={`${DAY_LABELS[d]} closes`} className={`${input} !mt-0 !w-36`} />
+                          <input type="time" name={`to_${d}`} defaultValue={to} aria-label={`${DAY_LABELS[d]} closes`} className={`${input} !mt-0 min-w-0 flex-1 max-sm:!px-2 max-sm:[&::-webkit-calendar-picker-indicator]:hidden sm:!w-36 sm:flex-none`} />
                         </div>
                       );
                     })}

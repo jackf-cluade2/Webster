@@ -68,21 +68,21 @@ export default async function GrowthPage() {
 
       <div className={`${card} mt-6 overflow-x-auto`}>
         <h2 className="text-lg font-semibold text-white">By site</h2>
-        <table className="mt-3 w-full text-left text-sm">
+        <table className="stack mt-3 w-full text-left text-sm">
           <thead className="text-slate-400">
             <tr><th className="py-2 pr-4">Site</th><th className="pr-4">Visits</th><th className="pr-4">Leads</th><th className="pr-4">Bookings and sales</th><th>Most viewed</th></tr>
           </thead>
           <tbody className="text-slate-200">
             {rows.map(({ site, now: n, before: b }) => (
               <tr key={site.id} className="border-t border-white/5">
-                <td className="py-2 pr-4">
+                <td data-label="Site" className="py-2 pr-4">
                   <Link href={`/dashboard/sites/${site.id}#results`} className="text-white hover:text-emerald">{site.name}</Link>
                   {site.role === "collaborator" && <span className="ml-2 rounded-full bg-white/5 px-2 py-0.5 text-xs text-slate-400">Client</span>}
                 </td>
-                <td className="pr-4">{n.visits} <Delta now={n.visits} before={b.visits} /></td>
-                <td className="pr-4">{n.leads}</td>
-                <td className="pr-4">{n.bookings + n.orders}</td>
-                <td>{n.visits ? pageLabel(n.topPage) : "—"}</td>
+                <td data-label="Visits" className="pr-4">{n.visits} <Delta now={n.visits} before={b.visits} /></td>
+                <td data-label="Leads" className="pr-4">{n.leads}</td>
+                <td data-label="Bookings and sales" className="pr-4">{n.bookings + n.orders}</td>
+                <td data-label="Most viewed">{n.visits ? pageLabel(n.topPage) : "—"}</td>
               </tr>
             ))}
             {rows.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-slate-400">No live sites yet.</td></tr>}

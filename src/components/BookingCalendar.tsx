@@ -28,7 +28,7 @@ export function BookingCalendar({ siteId, settings, monday, bookings }: { siteId
             Week of {label(monday, { month: "long", day: "numeric" })} · {booked} booked · {hrs(cal.days.reduce((n, d) => n + d.freeMinutes, 0))} still free
           </p>
         </div>
-        <nav className="flex gap-2 text-sm" aria-label="Change week">
+        <nav className="flex flex-wrap gap-2 text-sm [&>a]:whitespace-nowrap [&>a]:px-3" aria-label="Change week">
           <Link href={link(addDays(monday, -7))} className={ghostBtn}>← Last week</Link>
           <Link href={link(mondayOf(cal.today))} className={ghostBtn}>This week</Link>
           <Link href={link(addDays(monday, 7))} className={ghostBtn}>Next week →</Link>
@@ -40,7 +40,7 @@ export function BookingCalendar({ siteId, settings, monday, bookings }: { siteId
         <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-[repeating-linear-gradient(45deg,#334155_0_3px,transparent_3px_6px)]" /> Closed</span>
       </div>
       <div className="mt-4 overflow-x-auto pb-2">
-        <div className="grid min-w-[44rem] grid-cols-[3rem_repeat(7,minmax(0,1fr))] gap-x-1">
+        <div className="grid min-w-[44rem] sm:min-w-0 grid-cols-[3rem_repeat(7,minmax(0,1fr))] gap-x-1">
           <div />
           {cal.days.map((d) => (
             <div key={d.date} className={`pb-2 text-center text-xs ${d.date === cal.today ? "text-emerald" : "text-slate-400"}`}>
@@ -85,7 +85,7 @@ export function BookingCalendar({ siteId, settings, monday, bookings }: { siteId
           ))}
         </div>
       </div>
-      <p className="mt-3 text-xs text-slate-400">Times are in {settings.timezone.replace(/_/g, " ")} time. Hover a booking for details, or see the full list below.</p>
+      <p className="mt-3 text-xs text-slate-400">Times are in {settings.timezone.replace(/_/g, " ")} time. Every booking is listed in full below.</p>
     </section>
   );
 }

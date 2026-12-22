@@ -33,7 +33,7 @@ export default async function DomainsPage() {
           {connected} of {sites.length} {sites.length === 1 ? "site uses" : "sites use"} a custom domain
         </p>
         {sites.length ? (
-          <table className="mt-3 w-full text-left text-sm">
+          <table className="stack mt-3 w-full text-left text-sm">
             <thead className="text-slate-400">
               <tr><th className="py-2 pr-4">Site</th><th className="pr-4">Address</th><th className="pr-4">Domain</th><th /></tr>
             </thead>
@@ -42,18 +42,18 @@ export default async function DomainsPage() {
                 const url = publicSiteUrl(s.slug, s.custom_domain);
                 return (
                   <tr key={s.id} className="border-t border-white/5">
-                    <td className="py-3 pr-4 text-white">{s.name}</td>
-                    <td className="pr-4">
+                    <td data-label="Site" className="py-3 pr-4 text-white">{s.name}</td>
+                    <td data-label="Address" className="pr-4">
                       <a href={url} target="_blank" rel="noreferrer" className="break-all text-slate-300 hover:text-emerald">{url.replace(/^https?:\/\//, "")}</a>
                     </td>
-                    <td className="pr-4">
+                    <td data-label="Domain" className="pr-4">
                       {s.custom_domain ? (
                         <span className="rounded-full bg-emerald/15 px-2 py-0.5 text-xs text-emerald">Connected</span>
                       ) : (
                         <span className="rounded-full bg-white/5 px-2 py-0.5 text-xs text-slate-400">Free address</span>
                       )}
                     </td>
-                    <td className="text-right">
+                    <td className="sm:text-right">
                       <Link href={`/dashboard/sites/${s.id}#domain`} className="text-emerald hover:underline">
                         {s.custom_domain ? "Manage" : "Connect a domain"}
                       </Link>

@@ -1010,6 +1010,22 @@ try {
   await phonePage.waitForSelector("button[aria-label='Open menu'][aria-expanded=false]:visible");
   check((await phonePage.locator("#sidebar").evaluateAll((all) => Math.max(...all.map((el) => el.getBoundingClientRect().right)))) <= 0, "On a phone, the menu slides in, finds any page and closes again");
   check(!wide.length, "Every part of the site screen fits a phone", wide.join(", "));
+  const cut = [];
+  for (const path of ["store", "customers", "growth", "domains", "account"]) {
+    await phonePage.goto(`${APP}/dashboard/${path}`);
+    // Values, forms and boxes that end past the edge of their card can't be read without sideways scrolling.
+    const n = await phonePage.locator("main").evaluate((m) => [...m.querySelectorAll("td, form, li")].filter((el) => {
+      const cardBox = el.closest(".rounded-2xl")?.getBoundingClientRect();
+      return cardBox && el.getBoundingClientRect().right > cardBox.right - 8;
+    }).length);
+    if (n) cut.push(path);
+  }
+  check(!cut.length, "On a phone, orders, customers, growth, domains and billing show in full", cut.join(", "));
+  await phonePage.goto(`${APP}/pricing`);
+  await phonePage.click("header summary[aria-label='Menu']");
+  await phonePage.click("header details a:text-is('Help')");
+  await phonePage.waitForURL(/\/help/);
+  check(await phonePage.locator("header details[open]:visible").count() === 0, "On a phone, the public pages have a menu that opens and closes");
 } catch (e) {
   bad("Unexpected error", String(e).slice(0, 500));
   await shot("error").catch(() => {});
