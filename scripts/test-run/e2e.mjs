@@ -600,7 +600,7 @@ try {
 
   // 10e. Client removes the agency's access
   await cp.goto(`${APP}/dashboard/sites/${siteId}#settings`);
-  await cp.click("button:text-is('Remove')");
+  await cp.click("form:has(input[name=user_id]) button:text-is('Remove')");
   await cp.waitForURL(/saved=access-removed/);
   check(sql(`select count(*) from site_collaborators where site_id='${siteId}'`) === "0", "Owner can remove the agency's access");
 
