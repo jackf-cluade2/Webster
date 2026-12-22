@@ -10,12 +10,13 @@ import { DESIGN_GUIDE } from "@/lib/site-design";
 // refreshes it each month, and redesigns it each quarter on Professional and Unlimited.
 
 export const MODEL = process.env.WEBSTER_AGENT_MODEL ?? "claude-opus-5-5";
-// Claude runs at its highest effort ("max"), the agent's best mode, unless WEBSTER_AGENT_EFFORT says otherwise
-// (for example "high" to lower AI cost per site once real costs are known; see /dashboard/admin).
+// How hard the agent thinks. "high" keeps the quality and answers much sooner than "max"; small edits only touch a
+// few details, so they run on "medium". WEBSTER_AGENT_EFFORT overrides both (see /dashboard/admin for cost per job).
 const EFFORTS = ["low", "medium", "high", "max"] as const;
-const EFFORT: (typeof EFFORTS)[number] = (EFFORTS as readonly string[]).includes(process.env.WEBSTER_AGENT_EFFORT ?? "")
-  ? (process.env.WEBSTER_AGENT_EFFORT as (typeof EFFORTS)[number])
-  : "max";
+type Effort = (typeof EFFORTS)[number];
+const SET_EFFORT = EFFORTS.find((e) => e === process.env.WEBSTER_AGENT_EFFORT);
+const EFFORT: Effort = SET_EFFORT ?? "high";
+const EDIT_EFFORT: Effort = SET_EFFORT ?? "medium";
 // A second model mixed in for the agent's skills (ads, scripts, marketing, SEO) on Webster Unlimited.
 // Only used when OPENAI_API_KEY is set; every other plan, and any time GPT is off, runs on Claude alone.
 const OPENAI_MODEL = process.env.WEBSTER_OPENAI_MODEL ?? "gpt-6.3-astra";
@@ -95,10 +96,10 @@ Keep the site honest and safe for the business to publish:
 - In :root, set the CSS variable --webster-accent to the site's main accent color (Webster's store and booking widgets use it for buttons with white text, so pick a shade that white text is easy to read on).`;
 }
 
-async function runAgent(agentName: string, userPrompt: string, effort: (typeof EFFORTS)[number] = EFFORT): Promise<string> {
+async function runAgent(agentName: string, userPrompt: string, effort: Effort = EFFORT): Promise<string> {
   const stream = getClient().beta.messages.stream({
     model: MODEL,
-    // The model's full output limit. Its thinking counts too, so at "max" effort a lower cap can cut a site off.
+    // The model's full output limit. Its thinking counts too, so a lower cap can cut a site off.
     max_tokens: 128000,
     thinking: { type: "adaptive" },
     output_config: { effort },
@@ -148,7 +149,7 @@ ${homePage}
   );
 }
 
-async function withPages(agentName: string, brief: SiteBrief, home: string, existing: Page[], notes: string | undefined, mode: "build" | "update") {
+async function withPages(agentName: string, brief: SiteBrief, home: string, existing: Page[], notes: string | undefined, mode: "build" | "update", effort: Effort = EFFORT) {
   const extra = brief.pages ?? [];
   const built = await Promise.all(
     extra.map(async (p): Promise<Page> => {
@@ -168,6 +169,7 @@ ${home}
 <current_page>
 ${old.html}
 </current_page>`,
+              effort,
             )
           : await buildPage(agentName, brief, p, home, notes);
       return { path: p.path, html };
@@ -185,7 +187,7 @@ export async function buildSite(agentName: string, brief: SiteBrief, extra?: str
 export type UpdateMode = "edit" | "customize" | "refresh" | "redesign";
 
 const UPDATE_ASK: Record<UpdateMode, string> = {
-  edit: "The owner asked for a small update to their website. Change only the details in their notes (and at the spots they pinned, if any) and keep the design, layout and everything else exactly as it is.",
+  edit: "The owner asked for a small update to their website. Do exactly what their notes ask (at the spots they pinned, if any), and keep the design, layout and everything else as it is.",
   customize:
     "The owner wants to customize their whole website. Rework the look across the site to match their notes: layout, section designs, colors, fonts, imagery and animations can all change, while keeping all of the business's content and facts.",
   refresh:
@@ -196,11 +198,12 @@ const UPDATE_ASK: Record<UpdateMode, string> = {
 
 /** Updates an existing site: the owner's edits, the monthly refresh or the quarterly redesign. Every page follows the home page. */
 export async function refreshSite(agentName: string, brief: SiteBrief, currentBundle: string, notes?: string, mode: UpdateMode = "refresh") {
+  const effort = mode === "edit" ? EDIT_EFFORT : EFFORT;
   const pages = parseBundle(currentBundle);
   const currentHome = pages[0]?.html ?? currentBundle;
   const home = await runAgent(
     agentName,
-    `${UPDATE_ASK[mode]} Keep every fact the owner has filled in (contact details, prices, hours) exactly as it is.${notes ? `\n\nOwner's notes: ${notes}` : ""}
+    `${UPDATE_ASK[mode]} Keep every fact the owner has filled in (contact details, prices, hours) exactly as it is unless their notes change it.${notes ? `\n\nOwner's notes: ${notes}` : ""}
 
 ${briefText(brief)}
 
@@ -209,8 +212,9 @@ Right after <!DOCTYPE html>, add one HTML comment that lists what you changed, i
 <current_site${brief.pages?.length ? "_home_page" : ""}>
 ${currentHome}
 </current_site${brief.pages?.length ? "_home_page" : ""}>`,
+    effort,
   );
-  return brief.pages?.length ? withPages(agentName, brief, home, pages, notes, "update") : home;
+  return brief.pages?.length ? withPages(agentName, brief, home, pages, notes, "update", effort) : home;
 }
 
 // ---- Free preview from an existing website ----
@@ -301,7 +305,7 @@ Write the final reply to the customer's last message.`;
   }
 }
 
-async function claudeText(system: string, messages: ChatMessage[], maxTokens: number, effort: "low" | "medium" | "high" | "max") {
+async function claudeText(system: string, messages: ChatMessage[], maxTokens: number, effort: Effort) {
   const stream = getClient().beta.messages.stream({
     model: MODEL,
     max_tokens: maxTokens,

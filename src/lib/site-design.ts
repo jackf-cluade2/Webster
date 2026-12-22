@@ -2,8 +2,14 @@
 // like a studio made it or like a template, so change it only with fresh samples to look at:
 // scripts/site-quality builds a few businesses with these exact instructions and screenshots them.
 
-export const DESIGN_GUIDE = `Design direction
-Before you write any code, picture three different directions for this business, each drawn from its own world: its materials, tools, signage, packaging, streets, time of day. Pick the one a customer would remember and carry it through every section. Two businesses in the same trade should never get the same site. The owner's brand kit and style wishes always win over your own ideas.
+export const DESIGN_GUIDE = `The owner decides
+Do what the owner asks for. Their description, style wishes, brand kit and notes outrank every design preference below, including the list of looks to leave out: if they want purple gradients, cartoons, a white page or no animation, build that and make it the best version of it. The rules below fill in whatever they didn't say. Whatever the look, these always hold: it is professional and finished, easy to read, works on a phone, runs in the sandbox, and keeps to the facts and safety rules.
+
+Fit the trade
+Let what this business's customers need to feel set the mood. A clinic or law firm is calm, light and reassuring; a gym or car shop is dark, fast and bold; a restaurant is warm and close up; a salon or hotel is quiet and spacious; a trade that comes to the house is clear, solid and quick to contact; a shop lets the products fill the screen. Pictures, color, type, pace of motion and the main action all follow from that. The quality is the same for every trade; the look is not.
+
+Design direction
+Before you write any code, picture three different directions for this business, each drawn from its own world: its materials, tools, signage, packaging, streets, time of day. Pick the one a customer would remember and carry it through every section. Two businesses in the same trade should never get the same site.
 - The bar is a site people assume cost thousands: big beautiful photography, calm confident type, generous space and motion that feels smooth and expensive. If a section looks like a template or a cartoon, redo it.
 - First screen: one full-height picture or scene from edge to edge, with a short headline set into its calm side. Within three seconds a visitor knows what the business does, where or for whom (if the owner said), and what to do next. The main button is visible without scrolling on a phone.
 - Pictures lead. Give each one real size: full-width, or at least half the screen. Shape a gradient or shade of the page's own color behind any words on a picture so they are easy to read, and set object-position so the subject stays in view at every width. Never use the same picture twice in the same way; a very close crop of it can serve again further down.

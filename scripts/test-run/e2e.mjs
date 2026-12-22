@@ -130,7 +130,7 @@ try {
   await page.click("button:has-text('Update my site')");
   await page.waitForTimeout(3000);
   check(sql(`select count(*) from site_versions where site_id='${siteId}'`) === "2", "Change request creates a new version");
-  check(mockLog().includes("SMALL-UPDATE"), "Update anytime keeps the design and changes only the details");
+  check(/effort=medium refresh[^\n]*\n(?:[^\n]*\n)*?SMALL-UPDATE/.test(mockLog()), "Update anytime keeps the design and changes only the details");
 
   // 7b. Pin a comment on a spot of the preview, then send it with the update
   await page.goto(`${APP}/dashboard/sites/${siteId}`);
@@ -189,7 +189,7 @@ try {
   await page.waitForURL(/\/dashboard\/agents\/[0-9a-f-]{36}/, { timeout: 60000 });
   await shot("15-ai-answer");
   check(/TEAM role="Sparky" biz="Name: Rosa's Bakery"/.test(mockLog()) && sql(`select (messages->0->>'content') like '%Tone:%' from agent_threads order by created_at limit 1`) === "t", "Agent gets the business details and picked tone");
-  check(/TEAM role="Sparky".*effort=max/.test(mockLog()) && !mockLog().slice(logStart).includes("GPT model=") && (await page.locator("text=GPT draft idea").count()) === 0, "Standard plan: agent runs on Claude alone at max effort");
+  check(/TEAM role="Sparky".*effort=high/.test(mockLog()) && !mockLog().slice(logStart).includes("GPT model=") && (await page.locator("text=GPT draft idea").count()) === 0, "Standard plan: agent runs on Claude alone at high effort");
   check((await page.locator("text=used Ads + Scripts").count()) === 1 && (await page.locator("text=[skills:").count()) === 0, "Answer shows which skills the agent picked on its own");
   check((await page.locator("h3:has-text('Ad 1')").count()) === 1 && (await page.locator("ol li").count()) === 2, "Answer is formatted (headings, lists)");
   check(!dialogFired && (await page.locator("text=<script>alert(1)</script>").count()) === 1, "Agent output can't run code on the page");
@@ -198,7 +198,7 @@ try {
   await page.click("button:has-text('Shorter')");
   await page.click("button:has-text('Send')");
   await page.waitForSelector("text=(turn 3)", { timeout: 60000 });
-  check(/GPT model=gpt-6\.3-astra effort=max inputs=3/.test(mockLog()) && /MERGE effort=high hasA=true hasB=true/.test(mockLog()) && (await page.locator("text=GPT draft idea").count()) === 1, "Webster Unlimited: Claude and GPT-6.3 Astra both draft, then merge into one answer");
+  check(/GPT model=gpt-6\.3-astra effort=high inputs=3/.test(mockLog()) && /MERGE effort=high hasA=true hasB=true/.test(mockLog()) && (await page.locator("text=GPT draft idea").count()) === 1, "Webster Unlimited: Claude and GPT-6.3 Astra both draft, then merge into one answer");
   sql(`update profiles set plan='${planBefore}' where id='${userId}'`);
   check(mockLog().includes("turns=3") && (await page.locator("text=Copy").count()) >= 2, "Follow-up keeps the conversation");
   check(sql(`select agent_tasks_used from profiles where id='${userId}'`) === "2", "AI agent requests are counted");

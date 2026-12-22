@@ -19,13 +19,14 @@ const SIZES = { wide: "3840x2160", tall: "2160x3840" } as const;
 
 type Shot = { shows: string; prompt: string; shape: keyof typeof SIZES };
 
-const PLAN_SYSTEM = `You are the art director for a small business's new website. Plan exactly ${SHOTS} photographs that will carry the design. They are made by an image model, so describe each one the way a photographer would brief it.
+const PLAN_SYSTEM = `You are the art director for a small business's new website. Plan ${SHOTS} pictures that will carry the design. They are made by an image model, so describe each one the way a photographer would brief it.
 
+- The owner decides. If their description, brand kit or style wishes ask for a certain look or subject, plan that, even where it differs from the points on style below. If they don't want photos or made pictures, return an empty list.
 - Together they must look like one shoot: the same light, color grade and mood, matching the owner's brand and style wishes.
 - Shot 1 is the full-screen opening picture, wide. Keep one side calm and darker (or plain) so a headline can sit there, with the subject on the other side. Make at least one other shot a tall one, and vary the distance: one very close detail, one from further back.
 - Show the trade's real materials, tools, ingredients, textures and places. Be exact: the subject, surface, light direction, lens, depth of field and background.
-- Real-looking photography only. Never an illustration, a 3D look, a collage or a picture of a screen.
-- These are not photos of this actual business, so never show anything a customer could mistake for proof: no shop front, sign, staff, customers or faces, vehicle branding, certificates, before-and-after pairs or finished jobs. No text, letters or logos anywhere.
+- Real-looking photography, not an illustration, a 3D look, a collage or a picture of a screen, unless the owner asked for that style.
+- Always, whatever was asked: these are not photos of this actual business, so never show anything a customer could mistake for proof: no shop front, sign, staff, customers or faces, vehicle branding, certificates, before-and-after pairs or finished jobs. No text, letters or logos anywhere.
 
 For each shot give "shows" (what is in the picture and where the calm space is, in one plain sentence under 140 characters) and "prompt" (60 to 120 words).`;
 
@@ -51,14 +52,14 @@ async function planShots(brief: SiteBrief): Promise<Shot[]> {
     model: MODEL,
     max_tokens: 16000,
     thinking: { type: "adaptive" },
-    output_config: { effort: "medium", format: { type: "json_schema", schema: PLAN_SCHEMA } },
+    output_config: { effort: "low", format: { type: "json_schema", schema: PLAN_SCHEMA } },
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     system: PLAN_SYSTEM,
     messages: [
       {
         role: "user",
-        content: `Business name: ${brief.businessName}\nIndustry: ${brief.industry}\nWhat they do: ${brief.description}\nStyle wishes: ${brief.style || "Your call."}${brief.brand ? `\nBrand kit:\n${brief.brand}` : ""}`,
+        content: `Business name: ${brief.businessName}\nIndustry: ${brief.industry}\nWhat they do: ${brief.description}\nGoals: ${brief.goals || "Get more customers."}\nStyle wishes: ${brief.style || "Your call."}${brief.brand ? `\nBrand kit:\n${brief.brand}` : ""}`,
       },
     ],
   });
@@ -107,6 +108,7 @@ export async function orderPictures(siteId: string, brief: SiteBrief, ownerPhoto
     console.error("Couldn't plan pictures; building without them", siteId, err);
     return null;
   }
+  if (!shots.length) return null;
 
   const pictures = shots.map((shot) => {
     const id = crypto.randomUUID();
