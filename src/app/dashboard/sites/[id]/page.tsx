@@ -17,6 +17,7 @@ import { PAGE_OPTIONS, homeHtml, pageAt, pagePaths } from "@/lib/pages";
 import { loadMedia } from "@/lib/media";
 import { nextRedesignAt, planHasRedesign } from "@/lib/redesign";
 import { planHasStore } from "@/lib/store";
+import { missingDetails } from "@/lib/site-check";
 import { SubmitButton } from "@/components/SubmitButton";
 import { AgentEditor } from "@/components/AgentEditor";
 import { withPinScript } from "@/lib/pins";
@@ -74,6 +75,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
   const report = reports?.find((r) => r.month === wanted) ?? reports?.[0] ?? null;
   const live = statsNow.get(id)!;
   const kit = readBrandKit(site.brand_kit);
+  const missing = missingDetails(site.html);
   const pendingChanges = site.pending_html ? changesFromHtml(site.pending_html) : [];
   const emailOf = (uid: string | null) => people?.find((p) => p.id === uid)?.email ?? "someone";
   const active = await canBuild(site, profile);
@@ -173,6 +175,14 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
           </h2>
           {!site.html && (
             <p className="mt-1 text-sm text-slate-400">Your agent will design the pages and write the wording from your description.</p>
+          )}
+          {missing.length > 0 && (
+            <div className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4" data-missing-details>
+              <p className="font-medium text-white">Finish your site: {count(missing.length, "detail", "details")} to add</p>
+              <p className="mt-1 text-sm text-slate-300">
+                Tell {profile.agent_name} these below and they&apos;ll go on your site: {missing.join(", ")}.
+              </p>
+            </div>
           )}
           {site.html ? (
             <AgentEditor

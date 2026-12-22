@@ -3,6 +3,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { recordUsage } from "@/lib/ai-meter";
 import { joinBundle, parseBundle, type Page, type PageDef } from "@/lib/pages";
+import { extractDocument, repairPage } from "@/lib/site-check";
+import { DESIGN_GUIDE } from "@/lib/site-design";
 
 // The Webster AI agent: builds a full site (a home page plus any extra pages) from a business brief,
 // refreshes it each month, and redesigns it each quarter on Professional and Unlimited.
@@ -78,21 +80,26 @@ function systemPrompt(agentName: string) {
 
 Output one complete, self-contained HTML document (inline CSS and JS, no external build step) and nothing else: start with <!DOCTYPE html> and end with </html>.
 
-The site should look modern and premium: strong typography, generous spacing, tasteful scroll-triggered animations (IntersectionObserver), smooth hover states, and a responsive layout that works well on phones. Respect prefers-reduced-motion. Use semantic HTML, alt text and good color contrast. Write real, specific copy for this business; never lorem ipsum. Use placeholder images from https://images.unsplash.com only when an image clearly helps.
+Your work is judged against sites from a good design studio. Use semantic HTML, alt text and strong color contrast. Write real, specific copy for this business; never lorem ipsum.
+
+${DESIGN_GUIDE}
+
+When you are given an existing site to change, its design comes first: use the design direction above only for the parts you were asked to change or add.
 
 Keep the site honest and safe for the business to publish:
 - Use only facts the owner gave you. Never invent customer reviews, testimonials, ratings, awards, certifications, client logos, years in business, statistics or guarantees.
-- Where a detail is missing (phone, email, address, opening hours, prices), show a clearly marked placeholder such as "[Your phone number]" so the owner can fill it in.
+- Where a detail is missing (phone, email, address, opening hours, prices), show a clearly marked placeholder such as "[Your phone number]" so the owner can fill it in. Put the attribute data-webster-todo on the element that holds the placeholder together with its label or button (for example the whole "Phone" row): visitors don't see that element until the owner fills it in, so the layout must still look finished without it. Use each placeholder once, only for details customers really need (phone, address, hours, prices); never put one in a headline, and never use one to stand in for a whole paragraph. When the owner gives you the detail, put it in and remove the attribute.
 - Don't make medical, legal or financial promises, and don't claim to be "the best" or "number one" unless the owner said so.
 - Forms: give every contact, booking or order form the attribute data-lead="contact", data-lead="booking" or data-lead="order", no action attribute, and named fields (name, email, phone, message, plus any others the form needs). Webster delivers these to the owner's leads inbox and replies to the visitor; don't add your own submit script.
 - Add a simple footer with the business name and a © line.
-- In :root, set the CSS variable --webster-accent to the site's main accent color (Webster's store and booking widgets use it).`;
+- In :root, set the CSS variable --webster-accent to the site's main accent color (Webster's store and booking widgets use it for buttons with white text, so pick a shade that white text is easy to read on).`;
 }
 
 async function runAgent(agentName: string, userPrompt: string, effort: (typeof EFFORTS)[number] = EFFORT): Promise<string> {
   const stream = getClient().beta.messages.stream({
     model: MODEL,
-    max_tokens: 64000,
+    // The model's full output limit. Its thinking counts too, so at "max" effort a lower cap can cut a site off.
+    max_tokens: 128000,
     thinking: { type: "adaptive" },
     output_config: { effort },
     betas: ["server-side-fallback-2026-07-01"],
@@ -114,10 +121,9 @@ async function runAgent(agentName: string, userPrompt: string, effort: (typeof E
     .flatMap((b) => (b.type === "text" ? [b.text] : []))
     .join("")
     .trim();
-  const start = text.indexOf("<!DOCTYPE html>");
-  const end = text.lastIndexOf("</html>");
-  if (start === -1 || end === -1) throw new Error("Your agent's draft came back incomplete. Please try again.");
-  return text.slice(start, end + "</html>".length);
+  const html = extractDocument(text);
+  if (!html) throw new Error("Your agent's draft came back incomplete. Please try again.");
+  return repairPage(html, userPrompt);
 }
 
 function briefText(brief: SiteBrief) {

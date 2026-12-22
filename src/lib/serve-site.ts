@@ -16,7 +16,9 @@ function appOrigin(request: Request) {
  */
 function webSnippet(origin: string, siteId: string, prefix: string) {
   const cfg = JSON.stringify({ o: origin, s: siteId, p: prefix });
-  return `<script>(function(c){try{var p=location.pathname;if(c.p&&p.indexOf(c.p)===0)p=p.slice(c.p.length);p=(p||"/")+(location.hash||"");
+  // Details the owner hasn't filled in yet ("[Your phone number]") stay hidden from visitors. If the text
+  // was filled in but the marker was left behind, the element is shown again.
+  return `<style>[data-webster-todo]{display:none!important}</style><script>document.querySelectorAll("[data-webster-todo]").forEach(function(e){if(!/\\[[A-Za-z][^\\[\\]]{2,120}\\]/.test(e.outerHTML))e.removeAttribute("data-webster-todo");});</script><script>(function(c){try{var p=location.pathname;if(c.p&&p.indexOf(c.p)===0)p=p.slice(c.p.length);p=(p||"/")+(location.hash||"");
 navigator.sendBeacon&&navigator.sendBeacon(c.o+"/api/t",JSON.stringify({s:c.s,p:p}));}catch(e){}
 function lead(f){if(f.closest&&f.closest(".wbs"))return false;var a=f.getAttribute("action")||"";return f.hasAttribute("data-lead")||a===""||a.indexOf("mailto:")===0||a==="#";}
 document.querySelectorAll("form").forEach(function(f){if(!lead(f))return;var h=document.createElement("input");h.type="text";h.name="company_website";h.tabIndex=-1;h.autocomplete="off";h.setAttribute("aria-hidden","true");h.style.cssText="position:absolute;left:-9999px;height:0;width:0;opacity:0";f.appendChild(h);});

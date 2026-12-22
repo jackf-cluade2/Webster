@@ -1,0 +1,24 @@
+[
+  {
+    "id": "bakery",
+    "businessName": "Rosa's Bakery",
+    "industry": "Bakery",
+    "description": "Neighborhood bakery. We start mixing at 3 in the morning, shape at 5, bread comes out of the oven at 6:30 and doors open at 7. Open Tuesday to Sunday, 7am to 3pm. Country sourdough $9, baguette $4, butter croissant $4.50, cinnamon bun $5, custom cakes from $65 with 5 days' notice.",
+    "goals": "More pre-orders for pickup, especially on weekends."
+  },
+  {
+    "id": "detailing",
+    "businessName": "Nightshift Detailing",
+    "industry": "Mobile car detailing",
+    "description": "We detail cars at your home in Austin, Texas between 6pm and midnight, so nobody loses their car for a day. We bring our own water and power. Inside clean $120, inside and out $180, ceramic coating from $650.",
+    "goals": "Get people to book an evening.",
+    "style": "Bold and cool, lots of animation."
+  },
+  {
+    "id": "plumbing",
+    "businessName": "Tidewater Plumbing",
+    "industry": "Plumber",
+    "description": "Family plumbers in Norfolk, Virginia. Leaks, blocked drains, water heaters, and full bathroom pipework. Quotes are free. Call before noon and we come the same day. We show the price before we start.",
+    "goals": "More calls and quote requests."
+  }
+]

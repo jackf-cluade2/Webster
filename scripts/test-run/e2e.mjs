@@ -118,6 +118,7 @@ try {
   check(site.startsWith("live|"), "Agent built the site", site);
   check(mockLog().includes("model=claude-opus-5-5") && mockLog().includes('fallbacks="default"'), "Claude called with Opus 5.5 and refusal fallback");
   const slug = site.split("|")[1];
+  check((await page.locator("[data-missing-details]").innerText().catch(() => "")).includes("Your phone number"), "Owner sees which details are still missing from the new site");
   const pub = await fetch(`${APP}/s/${slug}`);
   check(pub.status === 200 && (pub.headers.get("content-security-policy") ?? "").includes("sandbox"), "Public site URL works and is sandboxed", `/s/${slug}`);
   check((await page.locator("text=check that names, prices").count()) > 0, "AI fact-check reminder shown");
@@ -357,6 +358,7 @@ try {
   const sp = await shopper.newPage();
   await sp.goto(`${APP}/s/${slug}`);
   await sp.waitForTimeout(1500);
+  check((await sp.locator("[data-webster-todo]").count()) > 0 && !(await sp.locator("text=[Your address]").first().isVisible()), "Visitors don't see details the owner hasn't filled in");
   check(Number(sql(`select coalesce(sum(count),0) from site_visits where site_id='${siteId}'`)) >= 1, "Visits to a published site are counted");
   await sp.fill("form[data-lead] input[name=name]", "Maya Lopez");
   await sp.fill("form[data-lead] input[name=email]", "maya@example.com");
