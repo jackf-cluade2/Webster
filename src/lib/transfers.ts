@@ -111,10 +111,10 @@ export async function createTransfers(opts: {
 }
 
 /** Things to know before handing a site over, so nothing surprises the sender or the client. */
-export function handoverChecks(site: { html: string | null; pending_html: string | null; custom_domain: string | null }) {
+export function handoverChecks(site: { html: string | null; pending_html: string | null; pending_kind?: string; custom_domain: string | null }) {
   const notes: { tone: "ok" | "warn"; text: string }[] = [];
   if (!site.html) notes.push({ tone: "warn", text: "Not built yet: your client will receive an empty site." });
-  if (site.pending_html) notes.push({ tone: "warn", text: "A monthly refresh is waiting: your client will decide whether to publish it." });
+  if (site.pending_html) notes.push({ tone: "warn", text: site.pending_kind === "edit" ? "A change is waiting to be published: your client will decide whether to use it." : "A monthly refresh is waiting: your client will decide whether to publish it." });
   if (site.custom_domain) notes.push({ tone: "ok", text: `${site.custom_domain} stays connected; no downtime.` });
   if (site.html && !site.pending_html) notes.push({ tone: "ok", text: "Ready: pages and full history move with it." });
   return notes;

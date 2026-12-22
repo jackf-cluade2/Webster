@@ -35,6 +35,7 @@ export async function GET(request: Request) {
       .from("sites")
       .select(`id, name, industry, description, owner_id, billed_to, created_at, owner:profiles!sites_owner_id_fkey(${fields}), payer:profiles!sites_billed_to_fkey(${fields}), helpers:site_collaborators(profiles!site_collaborators_user_id_fkey(${fields}))`)
       .eq("status", "live")
+      .eq("offline", false)
       .lt("created_at", end.toISOString())
       .limit(5000),
     db.from("site_reports").select("site_id").eq("month", month).not("emailed_at", "is", null).limit(50000),

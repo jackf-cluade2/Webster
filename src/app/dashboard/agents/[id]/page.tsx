@@ -5,7 +5,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { DashboardShell, Notice, card, primaryBtn } from "@/components/DashboardShell";
 import { PromptBox } from "@/components/PromptBox";
 import { RichText } from "@/components/RichText";
-import { SubmitButton } from "@/components/SubmitButton";
+import { AgentWorking } from "@/components/AgentWorking";
 import { getSkill } from "@/lib/team";
 import { createClient } from "@/lib/supabase/server";
 import { deleteThread, replyThread } from "../actions";
@@ -56,7 +56,7 @@ export default async function Thread({ params, searchParams }: PageProps<"/dashb
         </div>
         <form action={deleteThread}>
           <input type="hidden" name="thread_id" value={thread.id} />
-          <button className="text-sm text-slate-500 hover:text-red-300">Delete</button>
+          <button className="text-sm text-slate-400 hover:text-red-300">Delete</button>
         </form>
       </div>
 
@@ -90,8 +90,9 @@ export default async function Thread({ params, searchParams }: PageProps<"/dashb
       <form action={replyThread} className={`${card} mt-6 space-y-3`}>
         <input type="hidden" name="thread_id" value={thread.id} />
         <p className="text-sm text-slate-300">Want changes? Pick one or type your own.</p>
-        <PromptBox starters={FOLLOW_UPS} placeholder="e.g. Make the second ad about our free delivery" rows={3} />
-        <SubmitButton pendingText={`${label} is working on it…`} className={primaryBtn}>Send</SubmitButton>
+        <PromptBox starters={FOLLOW_UPS} placeholder="e.g. Make the second ad about our free delivery" rows={3} required maxLength={6000} label="Your reply" />
+        <button className={primaryBtn}>Send</button>
+        <AgentWorking agentName={label} doing="working on it" usually="about a minute" />
       </form>
     </DashboardShell>
   );

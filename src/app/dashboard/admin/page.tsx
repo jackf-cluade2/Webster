@@ -66,7 +66,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
     })
     .sort((a, b) => Number(b.flag) - Number(a.flag) || b.total - a.total);
   // What each kind of job costs on average, to tune prices and the agent's effort setting.
-  const KIND_LABELS: Record<string, string> = { build: "First builds", edit: "Owner changes", refresh: "Monthly refreshes", redesign: "Quarterly redesigns", agent: "Agent chats", preview: "Free previews" };
+  const KIND_LABELS: Record<string, string> = { build: "First builds", edit: "Owner changes", refresh: "Monthly refreshes", redesign: "Quarterly redesigns", agent: "Agent chats", preview: "Free previews", customize: "New looks", report: "Monthly reports", tip: "Weekly tips" };
   const byKind = new Map<string, { calls: number; total: number }>();
   for (const r of rows ?? []) {
     const k = byKind.get(r.kind) ?? { calls: 0, total: 0 };
@@ -96,13 +96,13 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
       {kinds.length > 0 && (
         <div className={`${card} mt-6`} data-cost-by-kind>
           <h2 className="font-semibold text-white">Average cost per job</h2>
-          <p className="mt-1 text-xs text-slate-500">A site with extra pages makes one AI call per page. Agent effort is set by WEBSTER_AGENT_EFFORT (now {process.env.WEBSTER_AGENT_EFFORT || "high, medium for small edits"}).</p>
+          <p className="mt-1 text-xs text-slate-400">A site with extra pages makes one AI call per page. Agent effort is set by WEBSTER_AGENT_EFFORT (now {process.env.WEBSTER_AGENT_EFFORT || "high, medium for small edits"}).</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {kinds.map(([k, v]) => (
               <div key={k} className="rounded-xl bg-obsidian/50 p-3">
                 <p className="text-xs text-slate-400">{KIND_LABELS[k] ?? k}</p>
                 <p className="mt-1 text-lg font-semibold text-white">{usd(v.total / v.calls)}</p>
-                <p className="text-xs text-slate-500">{v.calls} calls · {usd(v.total)}</p>
+                <p className="text-xs text-slate-400">{v.calls} calls · {usd(v.total)}</p>
               </div>
             ))}
           </div>
@@ -127,7 +127,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
                   <td className={`pr-4 ${margin < 0 ? "font-semibold text-red-400" : "text-emerald"}`}>{usd(margin)}</td>
                   <td className="text-xs">
                     {!r.flag ? (
-                      <span className="text-slate-500">OK</span>
+                      <span className="text-slate-400">OK</span>
                     ) : (
                       <span className="rounded-full bg-amber-400/15 px-2 py-0.5 font-medium text-amber-300" data-flag>
                         {[r.total > r.monthly && "Cost over plan", r.slowed && "Bursts slowed"].filter(Boolean).join(" · ")}
@@ -138,7 +138,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
               );
             })}
             {list.length === 0 && (
-              <tr><td colSpan={11} className="py-6 text-center text-slate-500">No AI use logged for this month yet.</td></tr>
+              <tr><td colSpan={11} className="py-6 text-center text-slate-400">No AI use logged for this month yet.</td></tr>
             )}
           </tbody>
         </table>

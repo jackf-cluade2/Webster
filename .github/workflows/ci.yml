@@ -65,10 +65,11 @@ jobs:
           ANTHROPIC_API_KEY=sk-ant-test
           ANTHROPIC_BASE_URL=http://localhost:4010
           OPENAI_API_KEY=sk-test
-          OPENAI_BASE_URL=http://localhost:4010
+          OPENAI_BASE_URL=http://localhost:4010/v1
           RESEND_API_KEY=re_test
           RESEND_API_URL=http://localhost:4010
           EMAIL_FROM=Webster <hello@webster.test>
+          NEXT_PUBLIC_SUPPORT_EMAIL=support@webster.test
           CRON_SECRET=cron_test_secret
           PREVIEW_ALLOW_HOST=127.0.0.1:4010
           ADMIN_EMAILS=owner@webster.test

@@ -43,7 +43,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
   if (!user) redirect("/login?next=/dashboard/account");
   const [{ data: profile }, { data: sites }, { data: transfers }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single(),
-    supabase.from("sites").select("id, name, html, pending_html, custom_domain").eq("owner_id", user.id).order("name"),
+    supabase.from("sites").select("id, name, html, pending_html, pending_kind, custom_domain").eq("owner_id", user.id).order("name"),
     supabase
       .from("site_transfers")
       .select("id, site_id, site_name, to_email, from_owner, message, token, status, created_at, expires_at, accepted_at")
@@ -88,6 +88,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
   return (
     <DashboardShell>
       <h1 className="text-3xl font-bold text-white">Billing</h1>
+      <p className="mt-2 text-slate-400">Your plan, extra sites, and handing websites over to clients.</p>
       <div className="mt-6">
         {saved && SAVED[saved] ? (
           <p role="status" className="mb-6 rounded-lg bg-emerald/10 p-3 text-sm text-emerald">{SAVED[saved]}</p>
@@ -98,7 +99,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
 
       <div>
         <section id="billing" className={card}>
-          <p className="text-sm uppercase tracking-widest text-slate-500">Your plan</p>
+          <p className="text-sm uppercase tracking-widest text-slate-400">Your plan</p>
           <p className="mt-1 text-2xl font-semibold text-white">{plan?.name ?? "No plan"}</p>
           <p className="mt-1 text-slate-400">{summary}</p>
 
@@ -226,7 +227,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
                       {pendingSiteIds.has(site.id) && <span className="ml-2 text-xs text-amber-300">Handover already waiting; sending again replaces it</span>}
                       <span className="mt-1 block space-y-0.5 text-xs">
                         {handoverChecks(site).map((c) => (
-                          <span key={c.text} className={`block ${c.tone === "warn" ? "text-amber-300" : "text-slate-500"}`}>
+                          <span key={c.text} className={`block ${c.tone === "warn" ? "text-amber-300" : "text-slate-400"}`}>
                             {c.tone === "warn" ? "! " : "✓ "}
                             {c.text}
                           </span>
@@ -237,7 +238,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
                 ))}
               </fieldset>
             ) : (
-              <p className="text-sm text-slate-500">You don&apos;t have any websites to hand over yet.</p>
+              <p className="text-sm text-slate-400">You don&apos;t have any websites to hand over yet.</p>
             )}
             <label className="block text-sm text-slate-300">
               Client&apos;s email
@@ -251,7 +252,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
             <SubmitButton pendingText="Sending…" className={primaryBtn} disabled={!sites?.length}>
               Send handover
             </SubmitButton>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-400">
               Your client gets an email with a preview link. They don&apos;t need a Webster account yet; they can create a free one when they accept.
               Links last {TRANSFER_DAYS} days and we remind them before it runs out.
             </p>
@@ -266,7 +267,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
                     <li key={t.id} className="rounded-lg border border-white/10 bg-obsidian/40 p-3">
                       <p className="font-medium text-white">{t.site_name}</p>
                       <p className="text-slate-400">To {t.to_email} · link expires {fmt(t.expires_at)}</p>
-                      <details className="mt-1 text-xs text-slate-500">
+                      <details className="mt-1 text-xs text-slate-400">
                         <summary className="cursor-pointer">Show link</summary>
                         <code className="mt-1 block break-all text-emerald">{transferLink(t.token)}</code>
                       </details>
@@ -284,7 +285,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
                   ))}
                 </ul>
               ) : (
-                <p className="mt-2 text-sm text-slate-500">Nothing waiting.</p>
+                <p className="mt-2 text-sm text-slate-400">Nothing waiting.</p>
               )}
             </div>
             <div>
@@ -301,7 +302,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
                   ))}
                 </ul>
               ) : (
-                <p className="mt-2 text-sm text-slate-500">No past handovers.</p>
+                <p className="mt-2 text-sm text-slate-400">No past handovers.</p>
               )}
             </div>
           </div>

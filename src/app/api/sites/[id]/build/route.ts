@@ -17,6 +17,7 @@ export const maxDuration = 800;
 // First build if the site has no HTML yet, otherwise the owner's changes go live at once:
 // mode=edit (the default, "Update anytime") changes small details and keeps the design; mode=customize reworks the whole look.
 // pins are comments the owner pinned on exact spots of the preview; they are added to the notes for the agent.
+// review=1 ("Show me first") puts the result in a draft instead, and later requests keep working on that draft until it's published.
 // mode=redesign prepares this quarter's redesign as a draft the owner reviews before it goes live.
 export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/build">) {
   const { id } = await ctx.params;
@@ -65,16 +66,27 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
   const pageName = (p: string) => (p === "/" ? "Home" : PAGE_OPTIONS.find((o) => o.path === p)?.label ?? p.slice(1));
   const agentNotes = [notes, pinsToNotes(pins, pageName)].filter(Boolean).join("\n\n");
   const reason = !site.html ? "build" : customize ? "customize" : "edit";
+  const draft: string | null = site.pending_kind === "edit" ? site.pending_html : null;
+  const review = !!site.html && (!!draft || form?.get("review") === "1");
+  if (review && !draft && site.pending_html) {
+    const message = "There's already a new version waiting. Publish it or keep your current site first.";
+    return NextResponse.redirect(new URL(`/dashboard/sites/${id}?error=${encodeURIComponent(message)}#refresh`, request.url), 303);
+  }
+  const current: string | null = draft ? stripChangesNote(draft) : site.html;
 
   await db.from("sites").update({ status: "building" }).eq("id", id);
 
   try {
     const raw = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: id, kind: reason }, async () => {
-      if (site.html) return refreshSite(profile.agent_name, brief, site.html, agentNotes, customize ? "customize" : "edit");
+      if (current) return refreshSite(profile.agent_name, brief, current, agentNotes, customize ? "customize" : "edit");
       const pictures = await orderPictures(id, brief, media.filter((m) => m.kind === "photo").length);
       const built = await buildSite(profile.agent_name, pictures ? siteBrief(site, [...media, ...pictures.media]) : brief);
       return pictures ? pictures.finish(built) : built;
     });
+    if (review) {
+      await db.from("sites").update({ status: "live", pending_html: raw, pending_kind: "edit", pending_created_at: new Date().toISOString() }).eq("id", id);
+      return NextResponse.redirect(new URL(`/dashboard/sites/${id}?saved=draft`, request.url), 303);
+    }
     const changes = changesFromHtml(raw);
     const html = stripChangesNote(raw);
     const now = new Date().toISOString();
@@ -87,5 +99,5 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
     return NextResponse.redirect(new URL(`/dashboard/sites/${id}?error=${encodeURIComponent(message)}`, request.url), 303);
   }
 
-  return NextResponse.redirect(new URL(`/dashboard/sites/${id}`, request.url), 303);
+  return NextResponse.redirect(new URL(`/dashboard/sites/${id}${site.html ? "?saved=updated" : ""}`, request.url), 303);
 }

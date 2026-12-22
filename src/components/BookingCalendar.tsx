@@ -50,7 +50,7 @@ export function BookingCalendar({ siteId, settings, monday, bookings }: { siteId
           ))}
           <div className="relative" style={{ height }}>
             {hours.map((m) => (
-              <span key={m} className="absolute right-1 -translate-y-1/2 text-[10px] text-slate-500" style={{ top: y(m) }}>{clock(m)}</span>
+              <span key={m} className="absolute right-1 -translate-y-1/2 text-[10px] text-slate-400" style={{ top: y(m) }}>{clock(m)}</span>
             ))}
           </div>
           {cal.days.map((d) => (
@@ -85,7 +85,7 @@ export function BookingCalendar({ siteId, settings, monday, bookings }: { siteId
           ))}
         </div>
       </div>
-      <p className="mt-3 text-xs text-slate-500">Times are in {settings.timezone.replace(/_/g, " ")} time. Hover a booking for details, or see the full list below.</p>
+      <p className="mt-3 text-xs text-slate-400">Times are in {settings.timezone.replace(/_/g, " ")} time. Hover a booking for details, or see the full list below.</p>
     </section>
   );
 }

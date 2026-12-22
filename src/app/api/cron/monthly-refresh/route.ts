@@ -29,6 +29,7 @@ export async function GET(request: Request) {
     .from("sites")
     .select("*, owner:profiles!sites_owner_id_fkey!inner(email, agent_name, plan, plan_status, plan_expires_at), payer:profiles!sites_billed_to_fkey(plan, plan_status, plan_expires_at)")
     .eq("status", "live")
+    .eq("offline", false)
     .not("html", "is", null)
     .is("pending_html", null)
     .lt("last_refreshed_at", cutoff)

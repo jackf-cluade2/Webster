@@ -84,10 +84,10 @@ export default async function LeadsPage({ searchParams }: PageProps<"/dashboard/
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${l.status === "new" ? "bg-emerald/15 text-emerald" : "bg-white/5 text-slate-400"}`}>{STATUS[l.status]}</span>
               </div>
               <dl className="mt-3 grid gap-1 text-sm text-slate-300 sm:grid-cols-[110px_1fr]">
-                {l.email && (<><dt className="text-slate-500">Email</dt><dd><a href={`mailto:${l.email}`} className="text-emerald hover:underline">{l.email}</a></dd></>)}
-                {l.phone && (<><dt className="text-slate-500">Phone</dt><dd><a href={`tel:${l.phone}`} className="text-emerald hover:underline">{l.phone}</a></dd></>)}
-                {l.message && (<><dt className="text-slate-500">Message</dt><dd className="whitespace-pre-wrap">{l.message}</dd></>)}
-                {extra.map(([k, v]) => (<Fragment key={k}><dt className="text-slate-500 capitalize">{k.replace(/[_-]/g, " ")}</dt><dd>{v}</dd></Fragment>))}
+                {l.email && (<><dt className="text-slate-400">Email</dt><dd><a href={`mailto:${l.email}`} className="text-emerald hover:underline">{l.email}</a></dd></>)}
+                {l.phone && (<><dt className="text-slate-400">Phone</dt><dd><a href={`tel:${l.phone}`} className="text-emerald hover:underline">{l.phone}</a></dd></>)}
+                {l.message && (<><dt className="text-slate-400">Message</dt><dd className="whitespace-pre-wrap">{l.message}</dd></>)}
+                {extra.map(([k, v]) => (<Fragment key={k}><dt className="text-slate-400 capitalize">{k.replace(/[_-]/g, " ")}</dt><dd>{v}</dd></Fragment>))}
               </dl>
               <div className="mt-4 flex flex-wrap gap-2">
                 {(["new", "replied", "done"] as const).filter((s) => s !== l.status).map((s) => (

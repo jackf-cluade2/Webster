@@ -54,7 +54,7 @@ export default async function HelpPage({ searchParams }: PageProps<"/help">) {
               {support && <a href={`mailto:${support}`} className="text-sm text-slate-400 hover:text-white">Or email {support}</a>}
             </div>
           </form>
-          <p className="mt-6 text-xs text-slate-500">
+          <p className="mt-6 text-xs text-slate-400">
             Policies: <Link href="/terms" className="hover:text-white">Terms</Link> · <Link href="/privacy" className="hover:text-white">Privacy</Link> ·{" "}
             <Link href="/refunds" className="hover:text-white">Refunds</Link>
           </p>

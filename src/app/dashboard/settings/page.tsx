@@ -58,7 +58,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
             </label>
             <SubmitButton pendingText="Saving…" className="rounded-full bg-emerald px-5 py-2 font-medium text-obsidian transition hover:bg-emerald-dark">Save name</SubmitButton>
           </form>
-          <p className="mt-3 text-xs text-slate-500">Shown in your sidebar and in emails we send to clients when you hand a site over.</p>
+          <p className="mt-3 text-xs text-slate-400">Shown in your sidebar and in emails we send to clients when you hand a site over.</p>
           <form id="company" action={saveCompany} className="mt-6 flex scroll-mt-24 flex-wrap items-end gap-3 border-t border-white/10 pt-6">
             <label className="block w-full max-w-sm text-sm text-slate-300">
               Company or agency name
@@ -66,7 +66,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
             </label>
             <SubmitButton pendingText="Saving…" className="rounded-full border border-white/15 px-5 py-2 text-white hover:bg-white/5">Save company</SubmitButton>
           </form>
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-slate-400">
             {getPlan(profile.plan ?? "")?.whiteLabel
               ? "Monthly reports and free previews show this name instead of Webster."
               : "On Professional and Webster Unlimited, monthly reports and free previews show this name instead of Webster."}
