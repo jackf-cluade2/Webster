@@ -4,6 +4,7 @@ import OpenAI from "openai";
 import { recordUsage } from "@/lib/ai-meter";
 import { joinBundle, parseBundle, type Page, type PageDef } from "@/lib/pages";
 import { extractDocument, repairPage } from "@/lib/site-check";
+import { MOTION_GUIDE } from "@/lib/motion";
 import { DESIGN_GUIDE } from "@/lib/site-design";
 
 // The Webster AI agent: builds a full site (a home page plus any extra pages) from a business brief,
@@ -84,6 +85,8 @@ Output one complete, self-contained HTML document (inline CSS and JS, no externa
 Your work is judged against sites from a good design studio. Use semantic HTML, alt text and strong color contrast. Write real, specific copy for this business; never lorem ipsum.
 
 ${DESIGN_GUIDE}
+
+${MOTION_GUIDE}
 
 When you are given an existing site to change, its design comes first: use the design direction above only for the parts you were asked to change or add.
 

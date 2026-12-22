@@ -13,6 +13,7 @@ Webster builds websites for business owners with an AI agent, then refreshes the
 | Dashboard: sites, agent name | `src/app/dashboard` |
 | AI agent (build + refresh) | `src/lib/agent.ts`, `src/app/api/sites/[id]/build` |
 | Design rules the agent follows | `src/lib/site-design.ts` (see real results with `scripts/site-quality`) |
+| Animations the agent can build | `src/lib/motion.ts` (see them all with `scripts/site-quality/motion.mts`) |
 | Monthly refresh job | `src/app/api/cron/monthly-refresh`, `vercel.json` |
 | Payments | `src/app/api/checkout`, `src/app/api/stripe/webhook` |
 | Hosting customer sites | `src/app/s/[slug]`, `src/app/hosted/[host]`, `src/lib/domains.ts` |

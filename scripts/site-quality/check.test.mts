@@ -1,6 +1,7 @@
 // npx tsx --test scripts/site-quality/check.test.mts
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { MOTION, MOTION_BASE } from "../../src/lib/motion";
 import { pictureFiles, picturePath, swapFailedPictures } from "../../src/lib/picture-files";
 import { extractDocument, inventedImages, missingDetails, repairPage } from "../../src/lib/site-check";
 
@@ -46,4 +47,13 @@ test("a picture that failed is swapped for one that worked, in every width", () 
   assert.equal(swapFailedPictures(html, ["bad"], ["good"]), "ai-good-3840.webp ai-good-960.webp ai-good-960.webp");
   assert.equal(swapFailedPictures(html, ["bad"], []), html);
   assert.deepEqual(pictureFiles("https://x.test/site/photo.jpg"), ["https://x.test/site/photo.jpg"]);
+});
+
+test("every animation is valid code that can run in the sandbox", () => {
+  assert.equal(new Set(MOTION.map((m) => m.id)).size, MOTION.length);
+  for (const m of MOTION) {
+    assert.doesNotThrow(() => new Function(`${MOTION_BASE}\n${m.js}`), m.id);
+    assert.ok(!/localStorage|sessionStorage|cookie|innerHTML|https?:/.test(m.js + m.html + m.css), m.id);
+    assert.ok(m.ask && m.use, m.id);
+  }
 });
