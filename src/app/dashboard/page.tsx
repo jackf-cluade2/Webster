@@ -1,16 +1,18 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { DashboardShell, Notice, card, input, primaryBtn } from "@/components/DashboardShell";
+import { DashboardShell, Notice, card, ghostBtn, input, primaryBtn } from "@/components/DashboardShell";
+import { HomeAsk } from "@/components/HomeAsk";
+import { SiteThumb } from "@/components/SiteThumb";
 import { sitesCountedFor } from "@/lib/access";
 import { hasActivePlan, siteLimitFor } from "@/lib/billing";
 import { publicSiteUrl } from "@/lib/domains";
-import { extraSitesPrice, getPlan } from "@/lib/plans";
+import { homeHtml } from "@/lib/pages";
+import { getPlan } from "@/lib/plans";
 import { statusOf } from "@/lib/site-status";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { SubmitButton } from "@/components/SubmitButton";
-import { createSite, renameAgent } from "./actions";
-import { PAGE_OPTIONS } from "@/lib/pages";
+import { SKILLS } from "@/lib/team";
+import { startThread } from "./agents/actions";
 
 export const metadata = { title: "Dashboard · Webster" };
 
@@ -18,6 +20,12 @@ const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : n
 
 // Reads the signed-in session or URL on every request, so this page renders on the server each time.
 export const instant = false;
+
+// The ask box can have the agent write something, which can take a few minutes.
+export const maxDuration = 800;
+
+/** Sites that get a live picture of their home page. The rest show their name, so the page stays quick with many sites. */
+const THUMBS = 6;
 
 export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
   await connection(); // per-request page: wait for the request before reading session data
@@ -30,20 +38,45 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
   const [{ data: profile }, { data: sites }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single(),
-    supabase.from("sites").select("id, name, slug, status, custom_domain, updated_at, pending_html, pending_kind").eq("owner_id", user.id).order("created_at", { ascending: false }),
+    supabase.from("sites").select("id, name, slug, status, custom_domain, offline, updated_at, pending_html, pending_kind").eq("owner_id", user.id).order("created_at", { ascending: false }),
   ]);
   const [{ data: helping }, counted] = await Promise.all([
-    createServiceClient().from("site_collaborators").select("sites(id, name, pending_html, pending_kind)").eq("user_id", user.id),
+    createServiceClient().from("site_collaborators").select("sites(id, name, pending_kind, status, pending_html)").eq("user_id", user.id),
     sitesCountedFor(user.id),
   ]);
-  const clientSites = (helping ?? []).map((h) => h.sites as unknown as { id: string; name: string; pending_html: string | null; pending_kind: string } | null).filter(Boolean);
+  const clientSites = (helping ?? []).map((h) => h.sites as unknown as { id: string; name: string; pending_html: string | null; pending_kind: string; status: string } | null).filter((s) => s !== null);
   if (!profile) redirect("/login");
 
   const active = hasActivePlan(profile);
   const plan = getPlan(profile.plan ?? "");
   const limit = siteLimitFor(profile);
   const count = counted;
-  const canAdd = active && (limit === null || count < limit);
+
+  const all = [...(sites ?? []), ...clientSites];
+  const built = all.filter((s) => s.status === "live" || s.status === "building");
+  const db = createServiceClient();
+  const [{ data: pictures }, { count: newLeads }] = await Promise.all([
+    db.from("sites").select("id, html").in("id", (sites ?? []).slice(0, THUMBS).map((s) => s.id)),
+    db.from("leads").select("id", { count: "exact", head: true }).in("site_id", all.map((s) => s.id)).eq("status", "new"),
+  ]);
+  const picture = new Map((pictures ?? []).map((p) => [p.id as string, homeHtml(p.html as string | null)]));
+  const name = profile.agent_name as string;
+  const firstName = (profile.full_name as string | null)?.trim().split(/\s+/)[0];
+
+  // The few things that need the owner, most urgent first.
+  const todo = [
+    ...all.filter((s) => s.pending_html).map((s) => ({ key: `r-${s.id}`, text: s.pending_kind === "redesign" ? `A new design for ${s.name} is ready to review` : s.pending_kind === "edit" ? `Your draft of ${s.name} is waiting to be published` : `This month's refresh of ${s.name} is ready to review`, action: "Review", href: `/dashboard/sites/${s.id}${s.pending_kind === "edit" ? "#preview" : "#refresh"}` })),
+    ...(newLeads ? [{ key: "leads", text: newLeads === 1 ? "1 new lead is waiting for a reply" : `${newLeads} new leads are waiting for a reply`, action: "Open leads", href: "/dashboard/leads?status=new" }] : []),
+    ...(built.length ? (sites ?? []).filter((s) => s.status === "draft" || s.status === "error").map((s) => ({ key: `b-${s.id}`, text: s.status === "error" ? `${s.name} didn't finish building` : `${s.name} isn't built yet`, action: s.status === "error" ? "Try again" : "Build it", href: `/dashboard/sites/${s.id}` })) : []),
+  ];
+
+  const draft = sites?.[0];
+  const steps = [
+    { label: "Pick a plan", body: "Standard is free for 3 days.", done: active, href: "/pricing", action: "See plans" },
+    { label: "Tell us about the business", body: "Two quick questions, plus a few optional ones.", done: !!draft, href: "/dashboard/new", action: "Start" },
+    { label: `Let ${name} build your site`, body: "It takes a few minutes. Then ask for any change in plain words.", done: false, href: draft ? `/dashboard/sites/${draft.id}` : "/dashboard/new", action: "Build it" },
+  ];
+  const nextStep = steps.findIndex((s) => !s.done);
 
   return (
     <DashboardShell>
@@ -56,7 +89,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white">Your sites</h1>
+          <h1 className="text-3xl font-bold text-white">{firstName ? `Welcome, ${firstName}` : "My sites"}</h1>
           <p className="mt-1 text-slate-400">
             {active && plan
               ? `${plan.name} plan${profile.plan_status === "trialing" ? " · free trial" : ""} · ${count} of ${limit ?? "unlimited"} sites used`
@@ -66,129 +99,103 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
             {profile.plan_expires_at && active && ` · Active until ${new Date(profile.plan_expires_at).toLocaleDateString("en-US", { dateStyle: "medium" })}`}
           </p>
         </div>
-        {!active && (
-          <Link href="/pricing" className={primaryBtn}>
-            Pick a plan
+        {active ? (
+          <Link href="/dashboard/new" className={built.length ? ghostBtn : primaryBtn}>New website</Link>
+        ) : (
+          <Link href={profile.plan_status === "past_due" ? "/dashboard/account" : "/pricing"} className={primaryBtn}>
+            {profile.plan_status === "past_due" ? "Update card" : "Pick a plan"}
           </Link>
         )}
       </div>
 
-      <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {sites?.map((s) => (
-          <Link key={s.id} href={`/dashboard/sites/${s.id}`} className={`${card} transition hover:border-emerald/50`}>
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-semibold text-white">{s.name}</h2>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${statusOf(s.status).className}`}>{statusOf(s.status).label}</span>
-            </div>
-            <p className="mt-2 truncate text-sm text-slate-500">{publicSiteUrl(s.slug, s.custom_domain)}</p>
-            {s.pending_html && <p className="mt-2 text-sm text-emerald">{s.pending_kind === "redesign" ? "New quarterly design ready to review" : "New monthly refresh ready to review"}</p>}
-          </Link>
-        ))}
-        {!sites?.length && (
-          <div className={`${card} md:col-span-2 lg:col-span-3`}>
-            <h2 className="font-semibold text-white">Let&apos;s build your first website</h2>
-            <ol className="mt-3 list-inside list-decimal space-y-1 text-slate-400">
-              <li>Fill in the short form below about the business.</li>
-              <li>Open the site and press &ldquo;Build my site&rdquo;. It takes a minute or two.</li>
-              <li>Check the details, ask for any changes, then share your link.</li>
-            </ol>
+      {built.length === 0 && (
+        <section className={`${card} mt-8`} data-first-steps>
+          <h2 className="text-xl font-semibold text-white">Get your first website online</h2>
+          <ol className="mt-4 divide-y divide-white/5">
+            {steps.map((s, i) => (
+              <li key={s.label} className="flex flex-wrap items-center gap-4 py-4">
+                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-semibold ${s.done ? "bg-emerald text-obsidian" : i === nextStep ? "border border-emerald text-emerald" : "border border-white/15 text-slate-400"}`}>
+                  {s.done ? "✓" : i + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className={`block font-medium ${s.done ? "text-slate-400" : "text-white"}`}>{s.label}{s.done && <span className="sr-only"> (done)</span>}</span>
+                  {!s.done && <span className="text-sm text-slate-400">{s.body}</span>}
+                </span>
+                {i === nextStep && <Link href={s.href} className={primaryBtn}>{s.action}</Link>}
+              </li>
+            ))}
+          </ol>
+          <p className="mt-2 text-sm text-slate-400">
+            Your AI agent is called {name}. <Link href="/dashboard/agents" className="text-emerald hover:underline">Give it your own name</Link>
+          </p>
+        </section>
+      )}
+
+      {active && built.length > 0 && (
+        <div className="mt-8">
+          <HomeAsk
+            agentName={name}
+            sites={built.map((s) => ({ id: s.id, name: s.name }))}
+            writeIdeas={SKILLS.map((s) => ({ label: s.label, starters: s.starters }))}
+            startThread={startThread}
+            initialText={str(sp.ask)?.slice(0, 500) ?? ""}
+            key={str(sp.ask) ?? ""}
+            inputClass={input}
+            primaryClass={primaryBtn}
+          />
+        </div>
+      )}
+
+      {todo.length > 0 && (
+        <section className="mt-8" data-needs-you>
+          <h2 className="text-xl font-semibold text-white">Needs you</h2>
+          <ul className="mt-3 divide-y divide-white/5 rounded-2xl border border-white/10 bg-charcoal/60 px-5">
+            {todo.slice(0, 6).map((t) => (
+              <li key={t.key} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <span className="text-slate-200">{t.text}</span>
+                <Link href={t.href} className="text-sm font-medium text-emerald hover:underline">{t.action}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {!!sites?.length && (
+        <section className="mt-10">
+          <h2 className="text-xl font-semibold text-white">Your sites</h2>
+          <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {sites.map((s, i) => (
+              <Link key={s.id} href={`/dashboard/sites/${s.id}`} className="group overflow-hidden rounded-2xl border border-white/10 bg-charcoal/60 transition hover:border-emerald/50">
+                {i < THUMBS && <SiteThumb html={picture.get(s.id) ?? ""} name={s.name} />}
+                <div className="p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="truncate font-semibold text-white">{s.name}</h3>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${statusOf(s.status, s.offline).className}`}>{statusOf(s.status, s.offline).label}</span>
+                  </div>
+                  <p className="mt-1 truncate text-sm text-slate-400">{publicSiteUrl(s.slug, s.custom_domain).replace(/^https?:\/\//, "")}</p>
+                </div>
+              </Link>
+            ))}
           </div>
-        )}
-      </div>
+        </section>
+      )}
 
       {clientSites.length > 0 && (
-        <div className="mt-10">
+        <section className="mt-10">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-xl font-semibold text-white">Client sites you help with</h2>
             <Link href="/dashboard/clients" className="text-sm text-emerald hover:underline">Check-ins →</Link>
           </div>
-          <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {clientSites.map((s) => (
-              <Link key={s!.id} href={`/dashboard/sites/${s!.id}`} className={`${card} transition hover:border-emerald/50`}>
-                <h3 className="font-semibold text-white">{s!.name}</h3>
-                <p className="mt-1 text-sm text-slate-500">{s!.pending_html ? (s!.pending_kind === "redesign" ? "New design ready" : "Monthly refresh ready") : "Owned by your client"}</p>
+              <Link key={s.id} href={`/dashboard/sites/${s.id}`} className="rounded-2xl border border-white/10 bg-charcoal/60 p-4 transition hover:border-emerald/50">
+                <h3 className="font-semibold text-white">{s.name}</h3>
+                <p className="mt-1 text-sm text-slate-400">Owned by your client</p>
               </Link>
             ))}
           </div>
-        </div>
+        </section>
       )}
-
-      <Link href="/dashboard/agents" className={`${card} mt-10 flex flex-wrap items-center justify-between gap-4 border-emerald/30 transition hover:border-emerald/60`}>
-        <span>
-          <span className="block text-lg font-semibold text-white">{profile.agent_name} does more than websites</span>
-          <span className="text-sm text-slate-400">Ask for ads, video and call scripts, social posts, emails or SEO. It picks the right skill on its own.</span>
-        </span>
-        <span className={primaryBtn}>Ask {profile.agent_name}</span>
-      </Link>
-
-      <div className="mt-12 grid gap-6 lg:grid-cols-3">
-        <section className={`${card} lg:col-span-2`}>
-          <h2 className="text-xl font-semibold text-white">Add a website</h2>
-          <p className="mt-1 text-sm text-slate-400">The more you tell your agent, the better the first version will be.</p>
-          {canAdd ? (
-            <form action={createSite} className="mt-4 grid gap-4 sm:grid-cols-2">
-              <label className="text-sm text-slate-300">
-                Business name
-                <input name="name" required className={input} placeholder="Rosa's Bakery" />
-              </label>
-              <label className="text-sm text-slate-300">
-                Industry
-                <input name="industry" className={input} placeholder="Bakery" />
-              </label>
-              <label className="text-sm text-slate-300 sm:col-span-2">
-                What do you do?
-                <textarea name="description" required rows={3} className={input} placeholder="Family bakery in Austin. Sourdough, custom cakes and weekend brunch. Open Tue–Sun, 7am–3pm." />
-                <span className="mt-1 block text-xs text-slate-500">Include products or services, location, hours and contact details you want shown.</span>
-              </label>
-              <label className="text-sm text-slate-300">
-                Main goal
-                <input name="goals" className={input} placeholder="Get more cake orders" />
-              </label>
-              <label className="text-sm text-slate-300">
-                Look and feel
-                <input name="style" className={input} placeholder="Warm, cozy, modern" />
-              </label>
-              <fieldset className="sm:col-span-2">
-                <legend className="text-sm text-slate-300">Pages besides the home page <span className="text-slate-500">(optional, you can change this later)</span></legend>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {PAGE_OPTIONS.filter((p) => p.id !== "shop" && p.id !== "book").map((p) => (
-                    <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-sm text-slate-300 has-[:checked]:border-emerald has-[:checked]:bg-emerald/10 has-[:checked]:text-emerald">
-                      <input type="checkbox" name="pages" value={p.id} className="accent-emerald" /> {p.label}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <div className="sm:col-span-2">
-                <SubmitButton pendingText="Creating…" className={primaryBtn}>Create site</SubmitButton>
-              </div>
-            </form>
-          ) : (
-            <p className="mt-3 text-slate-400">
-              {!active ? (
-                <>Pick a plan to start building. <Link href="/pricing" className="text-emerald hover:underline">See plans</Link></>
-              ) : plan?.extraSites ? (
-                <>You&apos;re using all {limit} active sites. Add more for {extraSitesPrice(plan.extraSites)}. <Link href="/dashboard/account#add-ons" className="text-emerald hover:underline">Add sites</Link></>
-              ) : (
-                <>You&apos;ve used all {limit} sites on your plan. <Link href="/pricing" className="text-emerald hover:underline">See plans</Link></>
-              )}
-            </p>
-          )}
-        </section>
-
-        <section className={card}>
-          <h2 className="flex items-center gap-2 text-xl font-semibold text-white">
-            {profile.agent_name}
-            <span className="rounded-full bg-emerald/15 px-2 py-0.5 text-xs font-medium text-emerald">AI agent</span>
-          </h2>
-          <p className="mt-1 text-sm text-slate-400">
-            {profile.agent_name} is an AI, not a person. It builds and updates your sites. Give it any name you like.
-          </p>
-          <form action={renameAgent} className="mt-4 space-y-3">
-            <input name="agent_name" defaultValue={profile.agent_name} maxLength={24} className={input} />
-            <SubmitButton pendingText="Saving…" className={primaryBtn}>Save name</SubmitButton>
-          </form>
-        </section>
-      </div>
     </DashboardShell>
   );
 }

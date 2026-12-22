@@ -74,13 +74,13 @@ export function SideNav({ agentName }: { agentName?: string | null }) {
         <div key={g.label} className="flex gap-1 md:flex-col">
           <p className="hidden px-3 text-xs font-medium uppercase tracking-widest text-slate-500 md:block">{g.label}</p>
           {g.items.map((it) => {
-            const active = isActive(it.href, it.exact) || (it.href === "/dashboard" && path.startsWith("/dashboard/sites"));
+            const active = isActive(it.href, it.exact) || (it.href === "/dashboard" && (path.startsWith("/dashboard/sites") || path === "/dashboard/new"));
             const link = (
               <Link
                 key={it.href}
                 href={it.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex shrink-0 items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition ${
+                className={`flex shrink-0 items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition md:py-1.5 ${
                   active ? "bg-emerald/15 font-medium text-emerald" : "text-slate-300 hover:bg-white/5 hover:text-white"
                 }`}
               >

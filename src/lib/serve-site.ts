@@ -1,5 +1,6 @@
 import "server-only";
 import { pageAt, pagePaths, prefixPageLinks } from "@/lib/pages";
+import { applySeo, type Seo } from "@/lib/seo";
 
 // Customer sites are AI-written HTML served from Webster's own servers. The CSP
 // sandbox gives each page an opaque origin, so its scripts can't read Webster's
@@ -107,14 +108,16 @@ box.appendChild(wrap);load();}).catch(function(){});});
 })(${cfg});</script>`;
 }
 
-export function servePage(bundle: string | null, opts: { request: Request; siteId: string; prefix?: string; path?: string }) {
+export function servePage(bundle: string | null, opts: { request: Request; siteId: string; prefix?: string; path?: string; name?: string; url?: string; seo?: Seo; logo?: string }) {
   if (!bundle) return siteResponse(null);
   const path = opts.path ?? "/";
   const html = pageAt(bundle, path);
   if (html === null) {
     return new Response("Page not found.", { status: 404, headers: { "Content-Type": "text/plain" } });
   }
-  const linked = opts.prefix ? prefixPageLinks(html, opts.prefix, pagePaths(bundle)) : html;
+  const clean = path.replace(/\/+$/, "") || "/";
+  const tagged = opts.url ? applySeo(html, { seo: opts.seo ?? {}, path: clean, name: opts.name ?? "", url: opts.url + (clean === "/" ? "" : clean), logo: opts.logo }) : html;
+  const linked = opts.prefix ? prefixPageLinks(tagged, opts.prefix, pagePaths(bundle)) : tagged;
   return siteResponse(linked, opts);
 }
 

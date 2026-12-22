@@ -96,7 +96,7 @@ async function StoreForSite({ site, sites, owner, me }: { site: Record<string, a
           {photos.map((m) => <option key={m.id} value={m.url}>{m.label || "Uploaded photo"}</option>)}
           {p?.image_url && !photos.some((m) => m.url === p.image_url) && <option value={String(p.image_url)}>Current photo</option>}
         </select>
-        <span className="mt-1 block text-xs text-slate-500">Upload photos on <Link href={`/dashboard/sites/${site.id}#photos`} className="text-emerald hover:underline">the site&apos;s page</Link>, then pick one here.</span>
+        <span className="mt-1 block text-xs text-slate-400">Upload photos on <Link href={`/dashboard/sites/${site.id}#photos`} className="text-emerald hover:underline">the site&apos;s page</Link>, then pick one here.</span>
       </label>
       {p && (
         <label className="flex items-center gap-2 text-sm text-slate-300">
@@ -130,7 +130,7 @@ async function StoreForSite({ site, sites, owner, me }: { site: Record<string, a
                           // eslint-disable-next-line @next/next/no-img-element -- owner's uploaded photo
                           <img src={p.image_url} alt="" className="h-14 w-14 rounded-lg object-cover" />
                         ) : (
-                          <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-white/5 text-xs text-slate-500">No photo</span>
+                          <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-white/5 text-xs text-slate-400">No photo</span>
                         )}
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium text-white">{p.name}</span>
