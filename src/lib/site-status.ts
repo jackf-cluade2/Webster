@@ -8,3 +8,6 @@ export const SITE_STATUS: Record<string, { label: string; className: string }> =
 export function statusOf(status: string) {
   return SITE_STATUS[status] ?? SITE_STATUS.draft;
 }
+
+/** Marks an undo in a site's history, so the button can offer to bring the change back. */
+export const UNDO_NOTE = "Undid the last change";

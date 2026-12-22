@@ -1,7 +1,5 @@
 "use server";
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { validateAgentName } from "@/lib/agent-name";
 import { hasActivePlan, siteLimitFor } from "@/lib/billing";
 import { attachDomain, detachDomain, isValidDomain, slugify } from "@/lib/domains";
 import { getPlan } from "@/lib/plans";
@@ -12,6 +10,7 @@ import { createTransfers, handoverOptions, validEmail } from "@/lib/transfers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { removeMediaFiles } from "@/lib/media";
 import { PAGE_OPTIONS } from "@/lib/pages";
+import { UNDO_NOTE } from "@/lib/site-status";
 
 async function requireUser() {
   const supabase = await createClient();
@@ -42,15 +41,6 @@ async function workableSite(siteId: string) {
 
 const back = (id: string, q: string) => redirect(`/dashboard/sites/${id}?${q}`);
 
-export async function renameAgent(formData: FormData) {
-  const { supabase, user } = await requireUser();
-  const result = validateAgentName(String(formData.get("agent_name") ?? ""));
-  if (!result.ok) redirect(`/dashboard?error=${encodeURIComponent(result.error)}`);
-  await supabase.from("profiles").update({ agent_name: result.name }).eq("id", user.id);
-  revalidatePath("/dashboard");
-  redirect("/dashboard?saved=agent");
-}
-
 export async function createSite(formData: FormData) {
   const { supabase, user, profile } = await requireUser();
   if (!hasActivePlan(profile)) redirect("/pricing");
@@ -62,11 +52,11 @@ export async function createSite(formData: FormData) {
     const more = x
       ? `Your plan includes ${limit} active sites. Add more on the Billing page: ${x.blockSize === 1 ? `$${x.price} a month per extra site` : `$${x.price} a month per ${x.blockSize} extra sites`}.`
       : `Your plan allows ${limit} sites. Upgrade for more.`;
-    redirect(`/dashboard?error=${encodeURIComponent(more)}`);
+    redirect(`/dashboard/new?error=${encodeURIComponent(more)}`);
   }
 
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
-  if (!name) redirect(`/dashboard?error=${encodeURIComponent("Give your site a name.")}`);
+  if (!name) redirect(`/dashboard/new?error=${encodeURIComponent("Give your site a name.")}`);
 
   const { data: site, error } = await supabase
     .from("sites")
@@ -82,7 +72,7 @@ export async function createSite(formData: FormData) {
     })
     .select("id")
     .single();
-  if (error || !site) redirect(`/dashboard?error=${encodeURIComponent(error?.message ?? "Could not create site")}`);
+  if (error || !site) redirect(`/dashboard/new?error=${encodeURIComponent(error?.message ?? "Could not create site")}`);
   redirect(`/dashboard/sites/${site.id}?new=1`);
 }
 
@@ -108,6 +98,18 @@ export async function restoreVersion(formData: FormData) {
   await db.from("sites").update({ html: version!.html, status: "live", updated_at: new Date().toISOString() }).eq("id", site.id);
   await db.from("site_versions").insert({ site_id: site.id, html: version!.html, reason: "edit", note: `Restored the version from ${new Date(version!.created_at).toLocaleDateString("en-US", { dateStyle: "medium" })}` });
   back(site.id, "saved=restored");
+}
+
+/** One click back to how the site was before its last change. Pressing it again brings that change back. */
+export async function undoLastChange(formData: FormData) {
+  const { site } = await workableSite(String(formData.get("site_id")));
+  const db = createServiceClient();
+  const { data: versions } = await db.from("site_versions").select("html, note").eq("site_id", site.id).order("created_at", { ascending: false }).limit(2);
+  if (!versions || versions.length < 2) back(site.id, `error=${encodeURIComponent("There's nothing to undo yet.")}`);
+  const redo = versions![0].note === UNDO_NOTE;
+  await db.from("sites").update({ html: versions![1].html, status: "live", updated_at: new Date().toISOString() }).eq("id", site.id);
+  await db.from("site_versions").insert({ site_id: site.id, html: versions![1].html, reason: "edit", note: redo ? "Brought the last change back" : UNDO_NOTE });
+  back(site.id, redo ? "saved=redone" : "saved=undone");
 }
 
 export async function publishRefresh(formData: FormData) {
@@ -180,6 +182,19 @@ export async function cancelTransfer(formData: FormData) {
   const { site } = await ownedSite(String(formData.get("site_id")));
   await createServiceClient().from("site_transfers").update({ status: "canceled" }).eq("site_id", site.id).eq("status", "pending");
   back(site.id, "saved=transfer-canceled");
+}
+
+/** What the business does, in the owner's words. The agent reads it on every build, refresh and request. */
+export async function saveDetails(formData: FormData) {
+  const { site } = await workableSite(String(formData.get("site_id")));
+  const text = (key: string, max: number) => String(formData.get(key) ?? "").trim().slice(0, max);
+  const name = text("name", 80);
+  if (!name) back(site.id, `error=${encodeURIComponent("Give your site a name.")}#details`);
+  await createServiceClient()
+    .from("sites")
+    .update({ name, industry: text("industry", 80), description: text("description", 2000), goals: text("goals", 1000), style: text("style", 500) })
+    .eq("id", site.id);
+  back(site.id, "saved=details#details");
 }
 
 /** Saves the site's brand kit. The agent reads it on every build, refresh and skill request. */

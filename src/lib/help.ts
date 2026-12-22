@@ -13,9 +13,9 @@ export const HELP_TOPICS: HelpTopic[] = [
         id: "first-site",
         q: "How do I make my first website?",
         a: [
-          "Go to My sites and fill in your business name, what you do and what you want the site to achieve.",
-          "Press Build. Your AI agent designs and writes the whole site, usually in a few minutes.",
-          "Look it over, ask for changes in plain words, and publish when you're happy.",
+          "Press New website on My sites and answer two questions: the business name and what you do. The rest is optional.",
+          "Add your logo and photos if you have them, then press Build my site. Your AI agent designs and writes the whole site, usually in a few minutes.",
+          "Look it over, ask for changes in plain words, then share your link.",
         ],
       },
       {
@@ -110,13 +110,13 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         id: "brand-kit",
         q: "What is the brand kit?",
-        a: ["Each site has a brand kit: your logo, colors, fonts, tone of voice and current offers. Your agent follows it every time it builds, refreshes or writes anything for that business. Find it on the site's page."],
+        a: ["Each site has a brand kit: your logo, colors, fonts, tone of voice and current offers. Your agent follows it every time it builds, refreshes or writes anything for that business. Open the site and pick Business and brand."],
       },
       {
         id: "pages",
         q: "Can my site have more than one page?",
         a: [
-          "Yes. Open the site and tick the pages you want under Pages: About, Services, Gallery, Contact and FAQ. Then press Update my site and your agent builds them in the same style as your home page, with links between them.",
+          "Yes. Open the site, pick Photos and pages, and tick the pages you want: About, Services, Gallery, Contact and FAQ. Then go to Edit site and press Update my site, and your agent builds them in the same style as your home page, with links between them.",
           "Use the page buttons above the preview to look at each page before you share it.",
         ],
       },
@@ -124,7 +124,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         id: "photos",
         q: "How do I add my own photos and logo?",
         a: [
-          "Open the site and use Photos and logo. Drag in your pictures (JPG, PNG, WebP or GIF, up to 8 MB each) and say what each one shows, like \"our shop front\". Your agent puts them in the right places the next time you update the site.",
+          "Open the site and pick Photos and pages. Drag in your pictures (JPG, PNG, WebP or GIF, up to 8 MB each) and say what each one shows, like \"our shop front\". Your agent puts them in the right places the next time you update the site.",
           "Upload your logo in the same place. It's saved to the brand kit, so every page and refresh uses it.",
         ],
       },
@@ -155,7 +155,16 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         id: "domain",
         q: "Can I use my own domain?",
-        a: ["Yes, on Advanced and above. Open the site, add your domain, and follow the DNS steps shown. It connects automatically once the records are in place."],
+        a: ["Yes, on Advanced and above. Open the site, pick Settings, add your domain, and follow the DNS steps shown. It connects automatically once the records are in place."],
+      },
+      {
+        id: "ask-well",
+        q: "How do I ask for changes the easy way?",
+        a: [
+          "Say it like you'd say it to a person: what to change, where, and what it should be instead. \"Change the price of the oil change to $49\" is plenty.",
+          "Or press a ready-made idea under the box, such as Opening hours or Run a sale. Type over the marked parts and press Tab to jump to the next one. The Animations tab has 16 effects you can add.",
+          "One request can hold several changes. For exact spots, press Comment on a spot and click the place on the preview.",
+        ],
       },
       {
         id: "edit",
@@ -163,6 +172,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         a: [
           "Open the site from My sites and pick Update anytime for small details, such as \"Add our new opening hours\". Your design stays the same. Pick Customize everything when you want a whole new look for the site or store.",
           "To point at something exact, press Comment on a spot, click that place on the preview and type what should change there. Your agent sees where each pin is. Updates are unlimited while your plan is active.",
+          "You can also ask from the box on My sites. Changes go live as soon as they're ready. If you don't like one, press Undo above the preview, or pick any earlier version under History.",
         ],
       },
     ],

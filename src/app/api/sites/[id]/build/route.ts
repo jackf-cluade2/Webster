@@ -82,5 +82,5 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
     return NextResponse.redirect(new URL(`/dashboard/sites/${id}?error=${encodeURIComponent(message)}`, request.url), 303);
   }
 
-  return NextResponse.redirect(new URL(`/dashboard/sites/${id}`, request.url), 303);
+  return NextResponse.redirect(new URL(`/dashboard/sites/${id}${site.html ? "?saved=updated" : ""}`, request.url), 303);
 }

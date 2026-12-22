@@ -48,7 +48,7 @@ export function PricingCards({ claim }: { claim?: string | null } = {}) {
               >
                 {plan.trialDays ? `Start ${plan.trialDays}-day free trial` : `Get ${plan.name}`}
               </Link>
-              <p className="mt-3 min-h-[3.75rem] text-center text-xs leading-relaxed text-slate-500">{plan.terms}</p>
+              <p className="mt-3 min-h-[3.75rem] text-center text-xs leading-relaxed text-slate-400">{plan.terms}</p>
             </div>
           );
         })}

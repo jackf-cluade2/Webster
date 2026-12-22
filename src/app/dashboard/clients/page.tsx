@@ -75,8 +75,8 @@ export default async function ClientsPage({ searchParams }: PageProps<"/dashboar
               <li key={p.token} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                 <span className="min-w-0">
                   <span className="font-medium text-white">{p.business_name || p.source_url}</span>
-                  <span className="block truncate text-xs text-slate-500">{p.source_url} · {fmt(p.created_at)}</span>
-                  <span className={`block text-xs ${p.open_count ? "text-emerald" : "text-slate-500"}`}>
+                  <span className="block truncate text-xs text-slate-400">{p.source_url} · {fmt(p.created_at)}</span>
+                  <span className={`block text-xs ${p.open_count ? "text-emerald" : "text-slate-400"}`}>
                     {p.open_count ? `Opened ${p.open_count}× · last ${fmt(p.last_opened_at)}` : "Not opened yet"}
                   </span>
                 </span>
@@ -85,7 +85,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/dashboar
                 ) : p.status === "ready" ? (
                   <Link href={`/preview/${p.token}`} className="text-emerald hover:underline">Open and share</Link>
                 ) : (
-                  <span className="text-xs text-slate-500">{p.status === "error" ? "Didn't finish" : "Building"}</span>
+                  <span className="text-xs text-slate-400">{p.status === "error" ? "Didn't finish" : "Building"}</span>
                 )}
               </li>
             ))}
@@ -110,7 +110,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/dashboar
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <Link href={`/dashboard/sites/${c.site!.id}`} className="font-semibold text-white hover:underline">{c.site!.name}</Link>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-400">
                       Owner {ownerEmail(c.site!.owner_id)} · {c.site!.billed_to === user.id ? "you pay for it" : "they pay for it"}
                     </p>
                   </div>
@@ -147,7 +147,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/dashboar
             ))}
           </ul>
         ) : (
-          <p className="mt-4 text-sm text-slate-500">
+          <p className="mt-4 text-sm text-slate-400">
             No client sites yet. When you hand a site over, leave &ldquo;Keep access&rdquo; ticked and it shows up here.
           </p>
         )}

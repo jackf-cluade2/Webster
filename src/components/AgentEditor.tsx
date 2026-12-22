@@ -1,14 +1,23 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SubmitButton } from "@/components/SubmitButton";
+import { AgentWorking } from "@/components/AgentWorking";
+import { PromptBox } from "@/components/PromptBox";
 import { MAX_PINS, type Pin } from "@/lib/pins";
+import { SITE_IDEAS } from "@/lib/prompt-ideas";
 
 type Mode = "edit" | "customize";
 
 const MODES: { id: Mode; label: string; hint: string }[] = [
-  { id: "edit", label: "Update anytime", hint: "Small details: wording, prices, hours, a photo. Your design stays the same." },
-  { id: "customize", label: "Customize everything", hint: "Rework the whole site or store: layout, colors, fonts and sections." },
+  { id: "edit", label: "Update anytime", hint: "Changes only what you ask for. Your design stays the same." },
+  { id: "customize", label: "Customize everything", hint: "Reworks the whole look: layout, colors, fonts and sections." },
 ];
+
+/** Preview sizes. The page is drawn at this width and scaled to fit, so "Computer" really shows the computer layout. */
+const DEVICES = [
+  { id: "computer", label: "Computer", width: 1280, icon: <path d="M3 5h18v11H3zM9 20h6M12 16v4" /> },
+  { id: "tablet", label: "Tablet", width: 820, icon: <path d="M6 3h12v18H6zM11 18h2" /> },
+  { id: "phone", label: "Phone", width: 390, icon: <path d="M8 3h8v18H8zM11 18h2" /> },
+] as const;
 
 /**
  * The "ask your agent" box and the site preview, together, so the owner can pin comments on exact spots.
@@ -22,6 +31,8 @@ export function AgentEditor({
   pageLabel,
   previewHtml,
   tabs,
+  toolbar,
+  defaultNotes = "",
   inputClass,
   primaryClass,
   ghostClass,
@@ -33,6 +44,9 @@ export function AgentEditor({
   pageLabel: string;
   previewHtml: string;
   tabs: React.ReactNode;
+  /** Extra buttons beside the preview, like Undo. */
+  toolbar?: React.ReactNode;
+  defaultNotes?: string;
   inputClass: string;
   primaryClass: string;
   ghostClass: string;
@@ -45,6 +59,27 @@ export function AgentEditor({
   const [draft, setDraft] = useState<Omit<Pin, "comment"> | null>(null);
   const [comment, setComment] = useState("");
   const [loads, setLoads] = useState(0);
+  const [device, setDevice] = useState<(typeof DEVICES)[number]["id"]>("computer");
+  const stage = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ width: 0, height: 0 });
+
+  // On a phone or small tablet, start with the phone preview: a shrunken computer page is unreadable there.
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    let first = true;
+    const watch = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (!width) return; // hidden in another tab
+      if (first && width < 480) setDevice("phone");
+      first = false;
+      setBox({ width, height });
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const deviceWidth = DEVICES.find((d) => d.id === device)!.width;
+  const scale = box.width ? Math.min(1, box.width / deviceWidth) : 1;
 
   // Pins survive switching between pages of the site (each switch reloads this page). They're read back
   // once the preview has loaded, and saved only after that, so an empty start never wipes them.
@@ -107,89 +142,119 @@ export function AgentEditor({
   const full = pins.length >= MAX_PINS;
 
   return (
-    <>
+    <div className="grid gap-6 xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] xl:items-start">
       <form
         id="agent-form"
         action={`/api/sites/${siteId}/build`}
         method="post"
-        className="mt-4 space-y-3"
+        className="space-y-4 rounded-2xl border border-white/10 bg-charcoal/60 p-5 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto"
         onSubmit={() => {
           try {
             sessionStorage.removeItem(key);
           } catch {}
         }}
       >
-        <div role="radiogroup" aria-label="What kind of change" className="grid gap-2 sm:grid-cols-2">
-          {MODES.map((m) => (
-            <label
-              key={m.id}
-              className={`cursor-pointer rounded-xl border p-3 text-sm ${mode === m.id ? "border-emerald bg-emerald/10" : "border-white/10 bg-obsidian/40 hover:border-white/20"}`}
-            >
-              <input type="radio" name="mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} className="sr-only" />
-              <span className="block font-semibold text-white">{m.label}</span>
-              <span className="text-slate-400">{m.hint}</span>
-            </label>
-          ))}
-        </div>
-        <textarea
-          name="notes"
-          rows={3}
-          className={inputClass}
-          placeholder={
-            mode === "edit"
-              ? `Tell ${agentName} what to change: new prices, holiday hours, a new menu item… or pin a comment on the preview below.`
-              : `Describe the new look: "make it feel like a modern café", "dark and bold", "put the shop first"…`
-          }
-        />
-        <input type="hidden" name="pins" value={JSON.stringify(pins)} />
-        {pins.length > 0 && (
-          <div className="rounded-xl border border-white/10 bg-obsidian/40 p-3" data-pin-list>
-            <p className="text-sm font-medium text-white">Pinned comments ({pins.length})</p>
-            <ul className="mt-2 space-y-1.5 text-sm text-slate-300">
-              {pins.map((p, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald text-[11px] font-bold text-obsidian">{numberOf(p)}</span>
-                  <span className="min-w-0 flex-1">
-                    {p.comment}
-                    <span className="block truncate text-xs text-slate-500">
-                      {p.page === "/" ? "Home" : p.page.slice(1)}
-                      {p.text ? ` · “${p.text.slice(0, 60)}”` : ""}
-                    </span>
-                  </span>
-                  <button type="button" onClick={() => setPins((list) => list.filter((_, j) => j !== i))} className="text-xs text-slate-400 hover:text-red-300">
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
+        <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-white">
+          Ask {agentName} for changes
+          <span className="rounded-full bg-emerald/15 px-2 py-0.5 text-xs font-medium text-emerald">AI agent</span>
+        </h2>
+
+        <div>
+          <div role="radiogroup" aria-label="What kind of change" className="grid grid-cols-2 gap-1 rounded-xl bg-obsidian p-1">
+            {MODES.map((m) => (
+              <label
+                key={m.id}
+                className={`rounded-lg px-2 py-2 text-center text-sm font-medium transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-emerald ${mode === m.id ? "bg-charcoal text-white shadow" : "text-slate-400 hover:text-white"}`}
+              >
+                <input type="radio" name="mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} className="sr-only" />
+                {m.label}
+              </label>
+            ))}
           </div>
-        )}
-        <SubmitButton className={primaryClass} disabled={!active} pendingText={`${agentName} is working on it… (about 1–2 minutes)`}>
-          {mode === "edit" ? "Update my site" : "Customize my site"}
-        </SubmitButton>
-        <p className="text-xs text-slate-500">{active ? "Keep this tab open while your agent works." : "Pick a plan to build and update sites."}</p>
+          <p className="mt-2 text-sm text-slate-400">{MODES.find((m) => m.id === mode)!.hint}</p>
+        </div>
+
+        <PromptBox
+          name="notes"
+          label={`What should ${agentName} change?`}
+          rows={4}
+          maxLength={2000}
+          defaultValue={defaultNotes}
+          groups={SITE_IDEAS}
+          onIdea={(idea) => setMode(idea.mode ?? "edit")}
+          placeholder={mode === "edit" ? "Say it in your own words, or pick an idea below." : "Describe the look you want, like \"dark and bold, menu first\"."}
+        >
+          <div className="space-y-3">
+            <input type="hidden" name="pins" value={JSON.stringify(pins)} />
+            {pins.length > 0 && (
+              <div className="rounded-xl border border-white/10 bg-obsidian/40 p-3" data-pin-list>
+                <p className="text-sm font-medium text-white">Pinned comments ({pins.length})</p>
+                <ul className="mt-2 space-y-1.5 text-sm text-slate-300">
+                  {pins.map((p, i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald text-[11px] font-bold text-obsidian">{numberOf(p)}</span>
+                      <span className="min-w-0 flex-1">
+                        {p.comment}
+                        <span className="block truncate text-xs text-slate-400">
+                          {p.page === "/" ? "Home" : p.page.slice(1)}
+                          {p.text ? ` · “${p.text.slice(0, 60)}”` : ""}
+                        </span>
+                      </span>
+                      <button type="button" onClick={() => setPins((list) => list.filter((_, j) => j !== i))} className="text-xs text-slate-400 hover:text-red-300">
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <button className={`${primaryClass} w-full disabled:cursor-not-allowed disabled:opacity-60`} disabled={!active}>
+              {mode === "edit" ? "Update my site" : "Customize my site"}
+            </button>
+            <AgentWorking agentName={agentName} doing={mode === "edit" ? "updating your site" : "redesigning your site"} usually="1 to 2 minutes" />
+            <p className="text-xs text-slate-400">
+              {active
+                ? "Changes go live as soon as they're ready. If you don't like them, press Undo."
+                : "Pick a plan to build and update sites."}
+            </p>
+          </div>
+        </PromptBox>
       </form>
 
-      <p className="mt-6 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-amber-200">
-        Your agent writes this content with AI. Before you share the site, check that names, prices, hours and contact details are correct, and fill in anything shown in [brackets].
-      </p>
-
-      <div id="preview" className="mt-4 scroll-mt-24">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <div>{tabs}</div>
-          <button
-            type="button"
-            onClick={() => {
-              setPinning((v) => !v);
-              setDraft(null);
-            }}
-            disabled={full && !pinning}
-            aria-pressed={pinning}
-            className={`${pinning ? primaryClass : ghostClass} disabled:opacity-50`}
-          >
-            {pinning ? "Done commenting" : full ? `Up to ${MAX_PINS} pins` : "📍 Comment on a spot"}
-          </button>
+      <div id="preview" className="min-w-0 scroll-mt-6">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div role="group" aria-label="Preview size" className="flex gap-1 rounded-xl bg-charcoal/60 p-1">
+            {DEVICES.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                aria-pressed={device === d.id}
+                title={d.label}
+                onClick={() => setDevice(d.id)}
+                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition ${device === d.id ? "bg-white/10 text-white" : "text-slate-400 hover:text-white"}`}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">{d.icon}</svg>
+                <span className="hidden sm:inline">{d.label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {toolbar}
+            <button
+              type="button"
+              onClick={() => {
+                setPinning((v) => !v);
+                setDraft(null);
+              }}
+              disabled={full && !pinning}
+              aria-pressed={pinning}
+              className={`${pinning ? primaryClass : ghostClass} text-sm disabled:opacity-50`}
+            >
+              {pinning ? "Done commenting" : full ? `Up to ${MAX_PINS} pins` : "Comment on a spot"}
+            </button>
+          </div>
         </div>
+        {tabs}
         {pinning && !draft && (
           <p className="mb-2 rounded-lg bg-emerald/10 p-2 text-sm text-emerald">Click anywhere on your {pageLabel} page below to pin a comment there. {agentName} will see exactly where you mean.</p>
         )}
@@ -198,7 +263,7 @@ export function AgentEditor({
             <p className="text-sm text-slate-300">
               Comment on {draft.text ? <span className="text-white">“{draft.text.slice(0, 80)}”</span> : "this spot"}
             </p>
-            <div className="mt-2 flex gap-2">
+            <div className="mt-2 flex flex-wrap gap-2 sm:flex-nowrap">
               <input
                 autoFocus
                 value={comment}
@@ -219,11 +284,29 @@ export function AgentEditor({
             </div>
           </div>
         )}
-        <div className={`overflow-hidden rounded-xl border bg-white ${pinning ? "border-emerald ring-2 ring-emerald/40" : "border-white/10"}`}>
+        <div
+          ref={stage}
+          className={`h-[70vh] min-h-[460px] overflow-hidden rounded-xl border xl:h-[calc(100vh-13rem)] ${device === "computer" ? "bg-white" : "bg-charcoal/40"} ${pinning ? "border-emerald ring-2 ring-emerald/40" : "border-white/10"}`}
+        >
           {/* sandbox without allow-same-origin: the preview can't touch Webster's cookies. */}
-          <iframe ref={frame} onLoad={onFrameLoad} title="Site preview" srcDoc={previewHtml} sandbox="allow-scripts" className="h-[640px] w-full" />
+          <iframe
+            ref={frame}
+            onLoad={onFrameLoad}
+            title="Site preview"
+            srcDoc={previewHtml}
+            sandbox="allow-scripts"
+            className="block origin-top-left bg-white"
+            style={{
+              width: deviceWidth,
+              height: box.height ? box.height / scale : "100%",
+              transform: `translateX(${Math.max(0, (box.width - deviceWidth * scale) / 2)}px) scale(${scale})`,
+            }}
+          />
         </div>
+        <p className="mt-3 text-sm text-slate-400">
+          Your agent writes with AI. Before you share the site, check that names, prices, hours and contact details are correct, and fill in anything shown in [brackets].
+        </p>
       </div>
-    </>
+    </div>
   );
 }
