@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { escapeHtml, sendEmail } from "@/lib/email";
+import { reportError } from "@/lib/report-error";
 import { getStripe } from "@/lib/stripe";
 import { hasActivePlan } from "@/lib/billing";
 import { createTransfers, handoverOptions, sendTransferEmail, TRANSFER_DAYS, transferLink, validEmail } from "@/lib/transfers";
@@ -42,12 +43,17 @@ export async function requestRefund(formData: FormData) {
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 2000);
   await createServiceClient().from("refund_requests").insert({ user_id: user.id, plan: profile.plan, reason });
   const support = process.env.NEXT_PUBLIC_SUPPORT_EMAIL;
-  if (support) {
-    await sendEmail(
+  const sent =
+    !!support &&
+    (await sendEmail(
       support,
       `Refund request from ${user.email}`,
       `<p><strong>${escapeHtml(user.email ?? "")}</strong> asked for a refund.</p><p>Plan: ${escapeHtml(profile.plan ?? "none")} (${escapeHtml(profile.plan_status)})</p><p>Reason: ${escapeHtml(reason || "(none given)")}</p>`,
-    );
+    ).catch(() => false));
+  // The request is saved either way; make sure someone finds out the email didn't go.
+  if (!sent) {
+    console.error("Refund request saved, but the email to support wasn't sent");
+    await reportError(new Error("Refund request email wasn't sent"), { kind: "refund-email" });
   }
   done("saved=refund");
 }

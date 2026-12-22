@@ -364,6 +364,15 @@ try {
     data: { object: { id: "sub_main", object: "subscription", status: "canceled", cancel_at_period_end: false, metadata: { user_id: userId }, items: { data: [{ id: "si_main", quantity: 1, current_period_end: 1 }] } } },
   });
   check(sql(`select plan_status, extra_sites, coalesce(extra_sites_subscription_id,'none') from profiles where id='${userId}'`) === "canceled|0|none", "When a monthly plan is canceled, its extra-sites billing is canceled");
+  // Stripe is down when a plan ends: keep the subscription on record and cancel it on a later run, never forget it.
+  for (const [ended, set] of [["one-time", "plan='advanced', plan_status='active', plan_expires_at=now() - interval '1 hour'"], ["monthly", "plan='standard', plan_status='canceled', plan_expires_at=null"]]) {
+    sql(`update profiles set ${set}, extra_sites=1, extra_sites_subscription_id='sub_outage' where id='${userId}'`);
+    const failed = await cron("/api/cron/reminders");
+    check(failed.extraSitesEnded === 0 && sql(`select extra_sites, extra_sites_subscription_id from profiles where id='${userId}'`) === "1|sub_outage", `Stripe outage when a ${ended} plan ends: the extra-sites charge stays on record`, JSON.stringify(failed));
+    sql(`update profiles set extra_sites_subscription_id='sub_back' where id='${userId}'`);
+    await cron("/api/cron/reminders");
+    check(sql(`select extra_sites, coalesce(extra_sites_subscription_id,'none') from profiles where id='${userId}'`) === "0|none", `Next hourly run cancels it (${ended} plan)`);
+  }
   sql(`delete from sites where name like 'Switch %'`);
   sql(`update profiles set plan='${keep[0]}', plan_status='${keep[1]}', plan_expires_at=${keep[2] ? `'${keep[2]}'` : "null"}, stripe_subscription_id=${keep[3] ? `'${keep[3]}'` : "null"}, extra_sites=0, extra_sites_subscription_id=null where id='${userId}'`);
   await page.goto(`${APP}/pricing`);
@@ -1001,4 +1010,5 @@ try {
   await browser.close();
   fs.writeFileSync(`${SHOTS}/results.json`, JSON.stringify(results, null, 2));
   console.log(`\n${results.filter((r) => r.ok).length} passed, ${results.filter((r) => !r.ok).length} failed`);
+  if (results.some((r) => !r.ok)) process.exitCode = 1; // so CI shows red when any check fails
 }
