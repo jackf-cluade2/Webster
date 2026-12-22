@@ -13,8 +13,11 @@ function configure() {
   if (ready !== null) return ready;
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
+  // Push services accept only an https: or mailto: contact, so a local http address falls through to the default.
+  const app = process.env.NEXT_PUBLIC_APP_URL;
+  const contact = process.env.VAPID_SUBJECT || (app?.startsWith("https://") ? app : "mailto:support@webster.app");
+  if (pub && priv) setVapidDetails(contact, pub, priv);
   ready = Boolean(pub && priv);
-  if (ready) setVapidDetails(process.env.VAPID_SUBJECT || process.env.NEXT_PUBLIC_APP_URL || "mailto:support@webster.app", pub!, priv!);
   return ready;
 }
 

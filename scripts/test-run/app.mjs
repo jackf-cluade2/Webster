@@ -252,6 +252,7 @@ try {
   await hideCookies(android);
   const ap = await android.newPage();
   await ap.goto(`${APP}/app`);
+  await ap.waitForSelector("text=Your device"); // the page works out the device just after it opens
   check((await ap.locator("h3").first().textContent()).includes("Android"), "Get the app page shows Android steps first on Android");
   await shot(ap, "android-get-the-app-page");
   await android.close();

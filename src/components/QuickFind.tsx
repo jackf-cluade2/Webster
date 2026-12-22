@@ -80,12 +80,13 @@ export function QuickFind({ sites, agentName }: { sites: { id: string; name: str
     <>
       <button
         type="button"
+        data-find-button
         onClick={() => setOpen(true)}
-        className="mb-4 hidden w-full items-center gap-3 rounded-lg border border-white/10 bg-obsidian/60 px-3 py-2 text-sm text-slate-400 transition hover:border-white/25 hover:text-white md:flex"
+        className="mb-4 flex w-full items-center gap-3 rounded-lg border border-white/10 bg-obsidian/60 px-3 py-2 text-sm text-slate-400 transition hover:border-white/25 hover:text-white"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current stroke-2" strokeLinecap="round"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" /></svg>
         Find anything
-        <kbd className="ml-auto font-sans text-xs text-slate-400">Ctrl K</kbd>
+        <kbd className="ml-auto hidden md:block font-sans text-xs text-slate-400">Ctrl K</kbd>
       </button>
       <dialog
         ref={dialog}

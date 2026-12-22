@@ -39,7 +39,7 @@ export function SidebarFrame({ nav, account }: { nav: React.ReactNode; account: 
 
       <aside
         id="sidebar"
-        onClick={(e) => (e.target as Element).closest("a") && setOpen(false)}
+        onClick={(e) => (e.target as Element).closest("a, [data-find-button]") && setOpen(false)}
         className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-white/5 bg-charcoal transition-transform duration-200 md:sticky md:top-0 md:z-auto md:h-screen md:w-64 md:translate-x-0 md:bg-charcoal/40 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}

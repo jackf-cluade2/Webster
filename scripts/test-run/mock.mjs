@@ -1,4 +1,4 @@
-// Local stand-ins for the Claude API (streaming) and Resend (email) used in the test run.
+// Local stand-ins for the Claude API (streaming), OpenAI and Resend (email) used in the test run, and a pass-through to stripe-mock.
 import http from "node:http";
 import fs from "node:fs";
 import { sampleSite } from "./sample-site.mjs";
@@ -92,6 +92,20 @@ http.createServer((req, res) => {
       log("EMAIL to=" + j.to, "from=" + JSON.stringify(j.from), "subject=" + JSON.stringify(j.subject), "html=" + JSON.stringify(j.html).slice(0, 4000));
       res.writeHead(200, { "content-type": "application/json" });
       return res.end(JSON.stringify({ id: "email_mock" }));
+    }
+    if (req.url.startsWith("/v1/")) {
+      // Everything else under /v1 is Stripe: pass it to stripe-mock, except ids with "outage", which fail like a Stripe outage.
+      if (req.url.includes("outage")) {
+        log("STRIPE-OUTAGE", req.method, req.url);
+        res.writeHead(500, { "content-type": "application/json" });
+        return res.end(JSON.stringify({ error: { type: "api_error", message: "Stripe is having problems" } }));
+      }
+      const up = http.request({ host: "localhost", port: 12111, path: req.url, method: req.method, headers: req.headers }, (r) => {
+        res.writeHead(r.statusCode, r.headers);
+        r.pipe(res);
+      });
+      up.on("error", () => { res.writeHead(502); res.end(); });
+      return up.end(body);
     }
     res.writeHead(404); res.end();
   });

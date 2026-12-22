@@ -1,5 +1,5 @@
-import { SidebarFrame } from "@/components/SidebarFrame";
 import { QuickFind } from "@/components/QuickFind";
+import { SidebarFrame } from "@/components/SidebarFrame";
 import { SideNav } from "@/components/SideNav";
 import { Suspense } from "react";
 import Link from "next/link";

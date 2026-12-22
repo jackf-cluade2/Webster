@@ -12,7 +12,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 //  - a reminder to the client 2 days before a website handover link expires
 //  - a monthly "time to check in" email to agencies for client sites they still help with
 //  - deletes free previews that nobody claimed within 30 days
-//  - cancels extra-sites billing once a one-time plan has ended
+//  - cancels extra-sites billing once a plan has ended
 export async function GET(request: Request) {
   if (request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -60,16 +60,16 @@ export async function GET(request: Request) {
     }
   }
 
-  // One-time plans that have ended: cancel their extra-sites subscription so nobody pays for sites they can't use.
+  // Plans that have ended: cancel their extra-sites subscription so nobody pays for sites they can't use.
+  // Canceled monthly plans are normally handled by the Stripe webhook; this catches any it couldn't cancel.
   let extrasEnded = 0;
   const { data: expired } = await db
     .from("profiles")
     .select("id, extra_sites, extra_sites_subscription_id")
     .not("extra_sites_subscription_id", "is", null)
-    .lte("plan_expires_at", now.toISOString());
+    .or(`plan_expires_at.lte.${now.toISOString()},plan_status.eq.canceled`);
   for (const p of expired ?? []) {
-    await endExtraSites(db, p);
-    extrasEnded++;
+    if (await endExtraSites(db, p)) extrasEnded++; // false: Stripe couldn't cancel it, so it's tried again next hour
   }
 
   let handover = 0;
