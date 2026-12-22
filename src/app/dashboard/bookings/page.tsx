@@ -140,7 +140,7 @@ async function BookingsForSite({ site, sites, week }: { site: Record<string, any
                 <input type="hidden" name="site_id" value={site.id} />
                 <fieldset>
                   <legend className="text-sm font-medium text-white">What people can book</legend>
-                  <p className="text-xs text-slate-500">Pick what each one is: an appointment, a reservation (asks how many people) or a phone call (asks for their number). The last box is how many can book the same time, like 6 tables. Leave a name empty to remove that row.</p>
+                  <p className="text-xs text-slate-400">Pick what each one is: an appointment, a reservation (asks how many people) or a phone call (asks for their number). The last box is how many can book the same time, like 6 tables. Leave a name empty to remove that row.</p>
                   <div className="mt-2 space-y-2">
                     {rows.map((s, i) => (
                       <div key={i} className="grid gap-2 sm:grid-cols-[1fr_9rem_6rem_6rem_6rem]">
@@ -171,7 +171,7 @@ async function BookingsForSite({ site, sites, week }: { site: Record<string, any
                             <input type="checkbox" name={`open_${d}`} defaultChecked={!!settings.hours[d]} className="accent-emerald" /> {DAY_LABELS[d]}
                           </label>
                           <input type="time" name={`from_${d}`} defaultValue={from} aria-label={`${DAY_LABELS[d]} opens`} className={`${input} !mt-0 !w-36`} />
-                          <span className="text-slate-500">to</span>
+                          <span className="text-slate-400">to</span>
                           <input type="time" name={`to_${d}`} defaultValue={to} aria-label={`${DAY_LABELS[d]} closes`} className={`${input} !mt-0 !w-36`} />
                         </div>
                       );

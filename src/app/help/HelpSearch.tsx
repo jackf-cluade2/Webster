@@ -59,7 +59,7 @@ export function HelpSearch({ topics }: { topics: HelpTopic[] }) {
                 <details key={a.id} id={a.id} open={!!q} className="group px-5 py-4">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium text-white [&::-webkit-details-marker]:hidden">
                     {a.q}
-                    <span aria-hidden="true" className="text-slate-500 transition group-open:rotate-45">+</span>
+                    <span aria-hidden="true" className="text-slate-400 transition group-open:rotate-45">+</span>
                   </summary>
                   <div className="mt-3 space-y-2 text-sm leading-relaxed text-slate-300">
                     {a.a.map((p) => <p key={p}>{p}</p>)}

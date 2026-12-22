@@ -11,7 +11,7 @@ export const instant = false;
 
 function Delta({ now, before }: { now: number; before: number }) {
   const pct = change(now, before);
-  if (pct === null) return <span className="text-xs text-slate-500">no earlier data yet</span>;
+  if (pct === null) return <span className="text-xs text-slate-400">no earlier data yet</span>;
   return <span className={`text-xs ${pct >= 0 ? "text-emerald" : "text-red-300"}`}>{pct >= 0 ? "▲" : "▼"} {Math.abs(pct)}% vs same days last month</span>;
 }
 
@@ -85,7 +85,7 @@ export default async function GrowthPage() {
                 <td>{n.visits ? pageLabel(n.topPage) : "—"}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-slate-500">No live sites yet.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-slate-400">No live sites yet.</td></tr>}
           </tbody>
         </table>
       </div>

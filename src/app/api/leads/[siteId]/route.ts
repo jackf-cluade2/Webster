@@ -24,10 +24,10 @@ export async function POST(request: Request, ctx: RouteContext<"/api/leads/[site
   const db = createServiceClient();
   const { data: site } = await db
     .from("sites")
-    .select("id, name, owner_id, brand_kit, status, owner:profiles!sites_owner_id_fkey(email)")
+    .select("id, name, owner_id, brand_kit, status, offline, owner:profiles!sites_owner_id_fkey(email)")
     .eq("id", siteId)
     .maybeSingle();
-  if (!site || site.status !== "live") return NextResponse.json({ error: "Not found" }, { status: 404, headers: cors });
+  if (!site || site.offline || (site.status !== "live" && site.status !== "building")) return NextResponse.json({ error: "Not found" }, { status: 404, headers: cors });
 
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const ipHash = createHash("sha256").update(`${ip}:${siteId}:${process.env.CRON_SECRET ?? "webster"}`).digest("hex").slice(0, 32);

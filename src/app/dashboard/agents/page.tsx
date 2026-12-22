@@ -3,7 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DashboardShell, Notice, card, input, primaryBtn } from "@/components/DashboardShell";
 import { PromptBox } from "@/components/PromptBox";
-import { SubmitButton } from "@/components/SubmitButton";
+import { AgentWorking } from "@/components/AgentWorking";
+import { BusinessPicker } from "@/components/BusinessPicker";
 import { getSkill, SKILLS, TONES } from "@/lib/team";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { renameMyAgent, startThread } from "./actions";
@@ -38,9 +39,9 @@ export default async function AgentPage({ searchParams }: PageProps<"/dashboard/
 
   const name = profile.agent_name;
 
-  // A link like ?skill=scripts puts that skill's ready-made tasks first.
+  // A link like ?skill=scripts opens the agent on that skill, with its ready-made tasks.
   const first = getSkill(str(sp.skill) ?? "");
-  const groups = (first ? [first, ...SKILLS.filter((s) => s.id !== first.id)] : SKILLS).map((s) => ({ label: s.label, starters: s.starters }));
+
 
   return (
     <DashboardShell>
@@ -58,85 +59,58 @@ export default async function AgentPage({ searchParams }: PageProps<"/dashboard/
             <form action={renameMyAgent} className="mt-3 flex flex-wrap items-center gap-2">
               <input name="agent_name" defaultValue={name} maxLength={24} aria-label="New name for your agent" className="w-48 rounded-lg border border-white/10 bg-obsidian px-3 py-1.5 text-white outline-none focus:border-emerald" />
               <button className="rounded-full bg-emerald px-4 py-1.5 text-sm font-medium text-obsidian hover:bg-emerald-dark">Save</button>
-              <span className="text-xs text-slate-500">Any name you like, 2 to 24 characters.</span>
+              <span className="text-xs text-slate-400">Any name you like, 2 to 24 characters.</span>
             </form>
           </details>
           <p className="mt-3 max-w-2xl text-slate-400">
-            One agent for everything. Ask for anything and {name} switches to the right skill on its own: ads, scripts, marketing, SEO or a full growth plan.
+            Ask for ads, scripts, posts, emails or SEO and get text you can copy and use. {name} picks the right skill on its own.
           </p>
         </div>
-        <div className="text-right text-sm text-slate-400">
-          <p>Unlimited requests (fair use)</p>
-        </div>
+        <p className="text-sm text-slate-400">Unlimited requests (fair use)</p>
       </div>
 
       <div className="mt-6">
         <Notice error={str(sp.error)} saved={str(sp.saved)} />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {SKILLS.map((s) => {
-          const on = first?.id === s.id;
-          return (
-            <Link
-              key={s.id}
-              href={on ? "/dashboard/agents" : `/dashboard/agents?skill=${s.id}`}
-              aria-current={on ? "true" : undefined}
-              className={`rounded-xl border p-4 transition ${on ? "border-emerald bg-emerald/10" : "border-white/10 bg-charcoal/40 hover:border-emerald/40"}`}
-            >
-              <p className={`text-sm font-semibold ${on ? "text-emerald" : "text-white"}`}>{s.label}</p>
-              <p className="mt-1 text-xs text-slate-400">{s.tagline}</p>
-            </Link>
-          );
-        })}
-      </div>
-
-      <form action={startThread} className={`${card} mt-6 space-y-5`}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <form key={first?.id ?? "all"} action={startThread} className={`${card} space-y-5`}>
+        <div>
           <h2 className="text-xl font-semibold text-white">{first ? `${first.label}: what do you need?` : "What do you need today?"}</h2>
-          {first && (
-            <p className="text-sm text-slate-400">
-              {name} will focus on {first.label === "SEO" ? "SEO" : first.label.toLowerCase()}.{" "}
-              <Link href="/dashboard/agents" className="text-emerald hover:underline">Use any skill</Link>
-            </p>
-          )}
+          <p className="mt-1 text-sm text-slate-400">
+            {first ? first.tagline : "Type it in your own words, or start from a ready-made task."}
+          </p>
         </div>
         {first && <input type="hidden" name="focus" value={first.id} />}
-        <label className="block text-sm text-slate-300">
-          Which business is this for?
-          {own?.length || clientSites.length ? (
-            <select name="site_id" defaultValue={preselect} className={input}>
-              {own?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              {clientSites.length > 0 && (
-                <optgroup label="Client sites you help with">
-                  {clientSites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </optgroup>
-              )}
-              <option value="">Another business (describe it below)</option>
-            </select>
-          ) : null}
-          <input name="business" className={input} placeholder="If it's not listed: e.g. Rosa's Bakery, family bakery in Austin, custom cakes" />
-        </label>
 
-        <div className="text-sm text-slate-300">
-          <p className="mb-3">Pick a ready-made task, or just type what you need. No special wording needed.</p>
-          <PromptBox groups={groups} placeholder="e.g. Write ads and a short video for our 20% off weekend sale" />
-        </div>
+        <PromptBox
+          required
+          maxLength={6000}
+          label={`What do you need from ${name}?`}
+          starters={first?.starters}
+          groups={first ? undefined : SKILLS.map((s) => ({ label: s.label, starters: s.starters }))}
+          placeholder="For example: write ads and a short video for our 20% off weekend sale"
+        />
 
-        <div className="flex flex-wrap items-end gap-4">
+        <div className="grid gap-4 border-t border-white/10 pt-5 sm:grid-cols-2 lg:grid-cols-3">
+          <BusinessPicker own={own ?? []} clients={clientSites} initial={preselect} inputClass={input} />
           <label className="text-sm text-slate-300">
             Tone
-            <select name="tone" defaultValue="" className={`${input} w-48`}>
+            <select name="tone" defaultValue="" className={input}>
               <option value="">{name} decides</option>
               {TONES.map((t) => <option key={t}>{t}</option>)}
             </select>
           </label>
-          <SubmitButton pendingText={`${name} is working on it… (usually under a minute)`} className={primaryBtn}>
-            Ask {name}
-          </SubmitButton>
         </div>
-        <p className="text-xs text-slate-500">Written by AI. Check facts, prices and offers before you publish or send anything.</p>
+        <div className="flex flex-wrap items-center gap-4">
+          <button className={primaryBtn}>Ask {name}</button>
+          <AgentWorking agentName={name} doing="working on it" usually="about a minute" />
+          <p className="text-sm text-slate-400">Written by AI. Check facts, prices and offers before you use it.</p>
+        </div>
       </form>
+
+      <p className="mt-4 text-sm text-slate-400">
+        Want to change your website instead? <Link href="/dashboard" className="text-emerald hover:underline">Ask from My sites</Link>
+      </p>
 
       <section className={`${card} mt-6`}>
         <h2 className="text-xl font-semibold text-white">Recent work</h2>
@@ -148,7 +122,7 @@ export default async function AgentPage({ searchParams }: PageProps<"/dashboard/
                 <li key={t.id}>
                   <Link href={`/dashboard/agents/${t.id}`} className="flex flex-wrap items-center justify-between gap-3 py-3 hover:text-white">
                     <span className="min-w-0 flex-1 truncate text-slate-200">{t.title}</span>
-                    <span className="flex shrink-0 items-center gap-2 text-xs text-slate-500">
+                    <span className="flex shrink-0 items-center gap-2 text-xs text-slate-400">
                       {last?.skills?.map((k) => (
                         <span key={k} className="rounded-full bg-white/5 px-2 py-0.5 text-slate-300">{getSkill(k)?.label ?? k}</span>
                       ))}
@@ -160,7 +134,7 @@ export default async function AgentPage({ searchParams }: PageProps<"/dashboard/
             })}
           </ul>
         ) : (
-          <p className="mt-2 text-sm text-slate-500">Nothing yet. Pick a ready-made task above; it takes about a minute.</p>
+          <p className="mt-2 text-sm text-slate-400">Nothing yet. Your answers are saved here.</p>
         )}
       </section>
     </DashboardShell>

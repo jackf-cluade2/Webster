@@ -6,7 +6,7 @@ export function HandoverOptions({ canPay }: { canPay: boolean }) {
         <input type="checkbox" name="keep_access" value="1" defaultChecked className="mt-1 shrink-0 self-start accent-emerald" />
         <span>
           Keep access so I can keep helping
-          <span className="block text-xs text-slate-500">
+          <span className="block text-xs text-slate-400">
             You can still update the site, run monthly refreshes and check in with your client. They own it and can remove you any time.
           </span>
         </span>
@@ -17,14 +17,14 @@ export function HandoverOptions({ canPay }: { canPay: boolean }) {
           <input type="radio" name="billing" value="client" defaultChecked className="mt-1 shrink-0 self-start accent-emerald" />
           <span>
             My client
-            <span className="block text-xs text-slate-500">The site stays online for free. They pick their own plan to make changes.</span>
+            <span className="block text-xs text-slate-400">The site stays online for free. They pick their own plan to make changes.</span>
           </span>
         </label>
         <label className={`mt-2 flex gap-3 ${canPay ? "cursor-pointer text-slate-300" : "text-slate-600"}`}>
           <input type="radio" name="billing" value="sender" disabled={!canPay} className="mt-1 shrink-0 self-start accent-emerald" />
           <span>
             I keep paying
-            <span className="block text-xs text-slate-500">
+            <span className="block text-xs text-slate-400">
               {canPay
                 ? "The site stays on your plan, so your client pays Webster nothing. Good for agencies that bill clients themselves. You can stop any time."
                 : "Needs an active plan."}

@@ -72,13 +72,36 @@ export function pinsSummary(pins: Pin[]) {
 }
 
 /**
- * Script added to the dashboard's preview (never to the live site). In comment mode, a click picks a spot
+ * Script added to the dashboard's preview (never to the live site). In edit mode, a click picks the words, link or
+ * picture to change (numbered by editablePage in page-edit.ts). In comment mode, a click picks a spot
  * and the preview tells the dashboard what is there; the dashboard sends back the pins to draw.
  * The preview is sandboxed without same-origin access, so messages are the only link between the two.
  */
 export const PIN_SCRIPT = `<script data-webster-pins>
 (function(){
-  var on=false, layer=null;
+  var on=false, layer=null, editing=false;
+  var EL='data-webster-el';
+  var css=document.createElement('style');
+  css.textContent='html[data-webster-editing] ['+EL+']{cursor:pointer!important}html[data-webster-editing] ['+EL+'].webster-over{outline:2px dashed #10B981!important;outline-offset:3px!important}html[data-webster-editing] ['+EL+'].webster-picked{outline:3px solid #10B981!important;outline-offset:3px!important}';
+  document.head.appendChild(css);
+  // The top-most editable piece under the pointer, looking through overlays and decorations.
+  function pieceAt(e){
+    var list=document.elementsFromPoint(e.clientX,e.clientY);
+    for(var i=0;i<list.length;i++){if(list[i].hasAttribute(EL))return list[i];}
+    return null;
+  }
+  function mark(el,cls){document.querySelectorAll('.'+cls).forEach(function(x){x.classList.remove(cls);});if(el)el.classList.add(cls);}
+  function setWords(el,texts){
+    var ns=[].filter.call(el.childNodes,function(n){return n.nodeType===3&&n.nodeValue.trim();});
+    if(ns.length===texts.length)ns.forEach(function(n,i){n.nodeValue=texts[i]?(/^\\s/.test(n.nodeValue)?' ':'')+texts[i]+(/\\s$/.test(n.nodeValue)?' ':''):'\\u200b ';});
+    else if(texts.length)el.textContent=texts.join(' '); // an effect split the words up: show them plainly
+  }
+  function apply(list){(list||[]).forEach(function(c){
+    var el=document.querySelector('['+EL+'="'+Number(c.id)+'"]');if(!el)return;
+    if(c.texts)setWords(el,c.texts);
+    if(c.src){el.removeAttribute('srcset');if(el.parentElement&&el.parentElement.tagName==='PICTURE')el.parentElement.querySelectorAll('source').forEach(function(s){s.remove();});el.src=c.src;}
+  });}
+  document.addEventListener('mousemove',function(e){if(editing)mark(pieceAt(e),'webster-over');});
   function words(el){return ((el.getAttribute&&el.getAttribute('alt'))||el.innerText||el.textContent||'').replace(/\\s+/g,' ').trim().slice(0,120);}
   function sectionOf(el){
     for(var n=el;n&&n!==document.body;n=n.parentElement){
@@ -103,13 +126,31 @@ export const PIN_SCRIPT = `<script data-webster-pins>
     });
   }
   window.addEventListener('message',function(e){
-    if(e.source!==window.parent||!e.data||e.data.webster!=='pins')return;
+    if(e.source!==window.parent||!e.data)return;
+    if(e.data.webster==='edit'){
+      editing=!!e.data.on;
+      document.documentElement.toggleAttribute('data-webster-editing',editing);
+      if(!editing)mark(null,'webster-over');
+      if(e.data.picked==null)mark(null,'webster-picked');
+      apply(e.data.list);
+      return;
+    }
+    if(e.data.webster!=='pins')return;
     on=!!e.data.on;
     document.documentElement.style.cursor=on?'crosshair':'';
     draw(e.data.list);
   });
   document.addEventListener('click',function(e){
-    if(!on)return;
+    if(editing){
+      e.preventDefault();e.stopPropagation();
+      var piece=pieceAt(e);if(!piece)return;
+      mark(piece,'webster-picked');
+      var link=piece.closest('a['+EL+']');
+      parent.postMessage({webster:'edit-pick',id:Number(piece.getAttribute(EL)),link:link?Number(link.getAttribute(EL)):null},'*');
+      return;
+    }
+    // In the preview, links to other pages would load Webster itself; keep the preview on this page.
+    if(!on){var a=e.target.closest&&e.target.closest('a[href]');if(a&&!/^#/.test(a.getAttribute('href')))e.preventDefault();return;}
     e.preventDefault();e.stopPropagation();
     var el=e.target, doc=document.documentElement, best=null, area=Infinity;
     // A decoration layered on top (like a header's background glow) can catch the click: use the smallest
