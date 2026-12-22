@@ -2,6 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AgentWorking } from "@/components/AgentWorking";
 import { PromptBox } from "@/components/PromptBox";
+import { SubmitButton } from "@/components/SubmitButton";
+import { WordEditor } from "@/components/WordEditor";
+import type { EditItem, PageEdit } from "@/lib/page-edit-types";
 import { MAX_PINS, type Pin } from "@/lib/pins";
 import { SITE_IDEAS } from "@/lib/prompt-ideas";
 
@@ -32,6 +35,14 @@ export function AgentEditor({
   previewHtml,
   tabs,
   toolbar,
+  isDraft,
+  review,
+  canReview,
+  items,
+  version,
+  pages,
+  photos,
+  saveEdits,
   defaultNotes = "",
   inputClass,
   primaryClass,
@@ -46,6 +57,18 @@ export function AgentEditor({
   tabs: React.ReactNode;
   /** Extra buttons beside the preview, like Undo. */
   toolbar?: React.ReactNode;
+  /** The preview shows a draft that visitors can't see yet. */
+  isDraft: boolean;
+  /** Publish or throw away the draft. */
+  review?: React.ReactNode;
+  /** False while a refresh or redesign is already waiting: there's room for one unpublished version. */
+  canReview: boolean;
+  /** Every piece of this page the owner can change by clicking it, and which copy of the page they belong to. */
+  items: EditItem[];
+  version: string;
+  pages: { path: string; label: string }[];
+  photos: { url: string; label: string }[];
+  saveEdits: (form: FormData) => Promise<void>;
   defaultNotes?: string;
   inputClass: string;
   primaryClass: string;
@@ -59,7 +82,14 @@ export function AgentEditor({
   const [draft, setDraft] = useState<Omit<Pin, "comment"> | null>(null);
   const [comment, setComment] = useState("");
   const [loads, setLoads] = useState(0);
+  const [reset, setReset] = useState(0);
   const [device, setDevice] = useState<(typeof DEVICES)[number]["id"]>("computer");
+  const [editing, setEditing] = useState(false);
+  const [picked, setPicked] = useState<{ id: number; link: number | null } | null>(null);
+  const [edits, setEdits] = useState<Record<number, PageEdit>>({});
+  const [showFirst, setShowFirst] = useState(false);
+  const [pane, setPane] = useState<"ask" | "preview">("ask"); // phones show one at a time
+  const changed = Object.values(edits);
   const stage = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
 
@@ -103,6 +133,60 @@ export function AgentEditor({
     } catch {}
   }, [key, pins]);
 
+  // A link to the preview, a finished update or "fix the words" opens the right side on a phone.
+  useEffect(() => {
+    const open = () => {
+      const hash = window.location.hash;
+      if (hash === "#preview" || hash === "#fix-words" || /[?&]saved=(updated|draft|words|undone|redone)/.test(window.location.search)) setPane("preview");
+      if (hash === "#fix-words") {
+        setPinning(false);
+        setDraft(null);
+        setEditing(true);
+      }
+    };
+    const t = setTimeout(open, 0);
+    window.addEventListener("hashchange", open);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("hashchange", open);
+    };
+  }, []);
+
+  // Clicking words or a picture on the preview picks it; changes show there right away.
+  const list = JSON.stringify(changed);
+  const pickedId = picked?.id ?? null;
+  useEffect(() => {
+    frame.current?.contentWindow?.postMessage({ webster: "edit", on: editing, picked: pickedId, list: JSON.parse(list) }, "*");
+  }, [editing, pickedId, list, loads]);
+  useEffect(() => {
+    if (!editing) return;
+    const onPick = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow || e.data?.webster !== "edit-pick") return;
+      const id = Number(e.data.id);
+      const link = e.data.link === null ? null : Number(e.data.link);
+      if (items[id]) setPicked({ id, link: link !== null && items[link] ? link : null });
+    };
+    window.addEventListener("message", onPick);
+    return () => window.removeEventListener("message", onPick);
+  }, [editing, items]);
+  const saving = useRef(false);
+  const dirty = changed.length > 0;
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      if (!saving.current) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  const stopEditing = () => {
+    setEditing(false);
+    setPicked(null);
+    if (dirty) setReset((n) => n + 1); // draws the page again without the unsaved changes
+    setEdits({});
+    window.history.replaceState(window.history.state, "", "#preview");
+  };
+
   // Tell the preview which pins to draw on this page, and whether clicks pick a spot.
   useEffect(() => {
     const send = () =>
@@ -143,11 +227,40 @@ export function AgentEditor({
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] xl:items-start">
+      <div role="group" aria-label="Show" className="grid grid-cols-2 gap-1 rounded-xl bg-charcoal/60 p-1 xl:hidden">
+        {([["ask", `Ask ${agentName}`], ["preview", "Preview and edit"]] as const).map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={pane === k} onClick={() => setPane(k)} className={`rounded-lg px-3 py-2.5 text-sm font-medium ${pane === k ? "bg-white/10 text-white" : "text-slate-400"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {editing && (
+        <form
+          action={saveEdits}
+          onSubmit={() => {
+            saving.current = true;
+          }}
+          className="z-40 space-y-4 border-white/10 bg-charcoal p-5 max-xl:fixed max-xl:inset-x-0 max-xl:bottom-0 max-xl:max-h-[60vh] max-xl:overflow-y-auto max-xl:rounded-t-2xl max-xl:border-t max-xl:shadow-2xl xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto xl:rounded-2xl xl:border"
+          data-edit-panel
+        >
+          <input type="hidden" name="site_id" value={siteId} />
+          <input type="hidden" name="page" value={page} />
+          <input type="hidden" name="version" value={version} />
+          <input type="hidden" name="edits" value={list} />
+          <h2 className="text-lg font-semibold text-white">Edit words and pictures</h2>
+          {!picked && <p className="text-sm text-slate-300">Click any words, button or picture on your page to change it. It&apos;s instant and doesn&apos;t use the AI.</p>}
+          <WordEditor siteId={siteId} items={items} edits={edits} picked={picked} pages={pages} photos={photos} inputClass={inputClass} onClose={() => setPicked(null)} onChange={(e) => setEdits((all) => ({ ...all, [e.id]: e }))} />
+          <div className="flex flex-wrap gap-2">
+            <SubmitButton pendingText="Saving…" disabled={!dirty || !active} className={`${primaryClass} disabled:cursor-not-allowed disabled:opacity-50`}>{isDraft ? "Save to draft" : "Save and publish"}</SubmitButton>
+            <button type="button" onClick={stopEditing} className={ghostClass}>{dirty ? "Cancel" : "Done"}</button>
+          </div>
+        </form>
+      )}
       <form
         id="agent-form"
         action={`/api/sites/${siteId}/build`}
         method="post"
-        className="space-y-4 rounded-2xl border border-white/10 bg-charcoal/60 p-5 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto"
+        className={`${editing ? "hidden" : pane === "ask" ? "" : "max-xl:hidden"} space-y-4 rounded-2xl border border-white/10 bg-charcoal/60 p-5 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto`}
         onSubmit={() => {
           try {
             sessionStorage.removeItem(key);
@@ -208,20 +321,33 @@ export function AgentEditor({
                 </ul>
               </div>
             )}
+            {isDraft ? (
+              <input type="hidden" name="review" value="1" />
+            ) : canReview ? (
+              <label className="flex items-start gap-2 text-sm text-slate-300">
+                <input type="checkbox" name="review" value="1" checked={showFirst} onChange={(e) => setShowFirst(e.target.checked)} className="mt-1 accent-emerald" />
+                Show me first, before it goes live
+              </label>
+            ) : null}
             <button className={`${primaryClass} w-full disabled:cursor-not-allowed disabled:opacity-60`} disabled={!active}>
-              {mode === "edit" ? "Update my site" : "Customize my site"}
+              {isDraft ? "Update my draft" : mode === "edit" ? "Update my site" : "Customize my site"}
             </button>
             <AgentWorking agentName={agentName} doing={mode === "edit" ? "updating your site" : "redesigning your site"} usually="1 to 2 minutes" />
             <p className="text-xs text-slate-400">
               {active
-                ? "Changes go live as soon as they're ready. If you don't like them, press Undo."
+                ? isDraft
+                  ? "You're working on a draft. Visitors see it only after you publish."
+                  : showFirst && canReview
+                    ? "You'll see it here first. Your live site doesn't change until you publish."
+                    : "Changes go live as soon as they're ready. If you don't like them, press Undo."
                 : "Pick a plan to build and update sites."}
             </p>
           </div>
         </PromptBox>
       </form>
 
-      <div id="preview" className="min-w-0 scroll-mt-6">
+      <div id="preview" className={`${pane === "preview" ? "" : "max-xl:hidden"} min-w-0 scroll-mt-6 ${editing ? "max-xl:pb-[45vh]" : ""}`}>
+        {review}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label="Preview size" className="flex gap-1 rounded-xl bg-charcoal/60 p-1">
             {DEVICES.map((d) => (
@@ -239,9 +365,24 @@ export function AgentEditor({
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {toolbar}
+            {!editing && toolbar}
+            {!editing && (
+              <button
+                type="button"
+                disabled={!active}
+                onClick={() => {
+                  setPinning(false);
+                  setDraft(null);
+                  setEditing(true);
+                }}
+                className={`${ghostClass} text-sm disabled:opacity-50`}
+              >
+                Edit words and pictures
+              </button>
+            )}
             <button
               type="button"
+              hidden={editing}
               onClick={() => {
                 setPinning((v) => !v);
                 setDraft(null);
@@ -254,7 +395,7 @@ export function AgentEditor({
             </button>
           </div>
         </div>
-        {tabs}
+        {!editing && tabs}
         {pinning && !draft && (
           <p className="mb-2 rounded-lg bg-emerald/10 p-2 text-sm text-emerald">Click anywhere on your {pageLabel} page below to pin a comment there. {agentName} will see exactly where you mean.</p>
         )}
@@ -286,10 +427,11 @@ export function AgentEditor({
         )}
         <div
           ref={stage}
-          className={`h-[70vh] min-h-[460px] overflow-hidden rounded-xl border xl:h-[calc(100vh-13rem)] ${device === "computer" ? "bg-white" : "bg-charcoal/40"} ${pinning ? "border-emerald ring-2 ring-emerald/40" : "border-white/10"}`}
+          className={`h-[70vh] min-h-[460px] overflow-hidden rounded-xl border xl:h-[calc(100vh-13rem)] ${device === "computer" ? "bg-white" : "bg-charcoal/40"} ${pinning || editing ? "border-emerald ring-2 ring-emerald/40" : "border-white/10"}`}
         >
           {/* sandbox without allow-same-origin: the preview can't touch Webster's cookies. */}
           <iframe
+            key={reset}
             ref={frame}
             onLoad={onFrameLoad}
             title="Site preview"

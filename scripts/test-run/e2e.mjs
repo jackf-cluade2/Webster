@@ -861,6 +861,93 @@ try {
   await page.waitForSelector("[data-home-ask] textarea[name=notes]");
   check((await page.inputValue("[data-home-ask] textarea[name=notes]")) === "close early on friday", "Anything else typed in quick find goes to the agent");
 
+  // Edit words, links and pictures by clicking them: no AI
+  await page.goto(`${APP}/dashboard/sites/${lfId}#fix-words`);
+  await page.waitForLoadState("networkidle");
+  await page.waitForSelector("[data-edit-panel]");
+  const preview = page.frameLocator("iframe[title='Site preview']");
+  const aiCalls = () => mockLog().split("\n").filter((l) => /AGENT|UPDATE|BUILD|CUSTOMIZE/.test(l)).length;
+  const callsBefore = aiCalls();
+  // Clicks inside the scaled preview need real screen coordinates
+  const tap = async (sel) => {
+    const el = preview.locator(sel).first();
+    await el.evaluate((n) => n.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.waitForTimeout(200);
+    const spot = await el.evaluate((n) => { const r = n.getBoundingClientRect(); return { x: r.x + Math.min(r.width / 2, 60), y: r.y + r.height / 2 }; });
+    const frame = await page.locator("iframe[title='Site preview']").evaluate((n) => { const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / n.offsetWidth }; });
+    await page.mouse.click(frame.x + spot.x * frame.k, frame.y + spot.y * frame.k);
+    await page.waitForSelector("[data-word-editor]");
+  };
+  await tap("h1");
+  await page.fill("[data-word-editor] textarea", 'Cakes & "bakes" <worth> the trip');
+  check((await preview.locator("h1").innerText()) === 'Cakes & "bakes" <worth> the trip', "Edited words show on the preview while typing");
+  await tap(".cta a");
+  await page.fill("[data-word-editor] input[list]", "+1 (555) 010-2000");
+  await shot("46-edit-words");
+  await page.click("button:has-text('Save and publish')");
+  await page.waitForURL(/saved=words/);
+  const edited = await (await fetch(`${APP}/s/${lfSlug}`)).text();
+  check(edited.includes("Cakes &amp; \"bakes\" &lt;worth&gt; the trip</h1>") && edited.includes('href="tel:+15550102000"') && !edited.includes("data-webster-el"), "Edited words and links are live, with nothing extra in the page");
+  check(aiCalls() === callsBefore, "Editing words doesn't use the AI");
+  check(sql(`select note from site_versions where site_id='${lfId}' order by created_at desc limit 1`).includes("You changed “"), "Word edits are in the site's history");
+  // An edit made on an old copy of the page is refused
+  await page.goto(`${APP}/dashboard/sites/${lfId}#fix-words`);
+  await page.waitForSelector("[data-edit-panel]");
+  await page.waitForTimeout(500);
+  await tap("h1");
+  await page.fill("[data-word-editor] textarea", "Stale words");
+  sql(`update sites set html=replace(html, 'the trip</h1>', 'a trip</h1>') where id='${lfId}'`);
+  await page.click("button:has-text('Save and publish')");
+  await page.waitForSelector("text=The site changed while you were editing");
+  check(!sql(`select html from sites where id='${lfId}'`).includes("Stale words"), "An edit to an outdated copy of the page is refused");
+
+  // See a change first, then publish it
+  const liveBefore = sql(`select md5(html) from sites where id='${lfId}'`);
+  await page.goto(`${APP}/dashboard/sites/${lfId}`);
+  await page.waitForLoadState("networkidle");
+  await page.fill("textarea[name=notes]", "Make the buttons bigger");
+  await page.check("#agent-form input[name=review]");
+  await page.click("button:has-text('Update my site')");
+  await page.waitForURL(/saved=draft/, { timeout: 60000 });
+  check((await page.locator("[data-draft]").count()) === 1 && sql(`select md5(html) from sites where id='${lfId}'`) === liveBefore, "A change can wait as a draft while the live site stays the same");
+  await shot("47-draft");
+  await page.click("[data-draft] button:has-text('Publish')");
+  await page.waitForURL(/saved=draft-published/);
+  check(sql(`select md5(html) from sites where id='${lfId}'`) !== liveBefore && sql(`select pending_html is null from sites where id='${lfId}'`) === "t", "Publishing the draft puts it live");
+
+  // Google and sharing, sitemap, checkup, offline, old versions
+  await page.goto(`${APP}/dashboard/sites/${lfId}#google`);
+  await page.waitForLoadState("networkidle");
+  await page.fill("#google input[name=title]", "Rosa's Cakes | Custom cakes in Austin");
+  await page.fill("#google textarea[name=description]", "Birthday & wedding cakes, baked to order.");
+  await page.selectOption("#google select[name=image]", photoUrl);
+  await shot("48-google");
+  await page.click("#google button:has-text('Save')");
+  await page.waitForURL(/saved=seo/);
+  const tagged = await (await fetch(`${APP}/s/${lfSlug}`)).text();
+  check(tagged.includes("<title>Rosa's Cakes | Custom cakes in Austin</title>") && tagged.includes('name="description" content="Birthday &amp; wedding cakes, baked to order."') && tagged.includes(`property="og:image" content="${photoUrl}"`) && tagged.match(/<title/g).length === 1, "Google title, description and sharing picture are on the live site");
+  sql(`update sites set custom_domain='rosas-cakes.test' where id='${lfId}'`);
+  const map = await (await fetch(`${APP}/hosted/rosas-cakes.test/sitemap.xml`)).text();
+  const robots = await (await fetch(`${APP}/hosted/rosas-cakes.test/robots.txt`)).text();
+  check(map.includes("<loc>https://rosas-cakes.test/about</loc>") && robots.includes("Sitemap: https://rosas-cakes.test/sitemap.xml"), "Sites on their own domain have a sitemap for Google");
+  sql(`update sites set custom_domain=null where id='${lfId}'`);
+  await page.goto(`${APP}/dashboard/sites/${lfId}`);
+  check(/Fill in what your agent couldn't know/.test((await page.locator("[data-checkup]").textContent()) ?? ""), "The checkup lists details still to fill in");
+  sql(`update sites set status='building' where id='${lfId}'`);
+  check((await fetch(`${APP}/s/${lfSlug}`)).status === 200, "The site stays up while the agent is updating it");
+  sql(`update sites set status='live' where id='${lfId}'`);
+  await page.goto(`${APP}/dashboard/sites/${lfId}#history`);
+  const look = await page.request.get(APP + (await page.locator("a:text-is('Look')").first().getAttribute("href")));
+  check(look.status() === 200 && (await look.text()).includes("</html>") && (await fetch(look.url())).status === 401, "Owner can look at an old version before restoring it, and nobody else can");
+  await page.goto(`${APP}/dashboard/sites/${lfId}#offline`);
+  await page.click("button:has-text('Take offline')");
+  await page.waitForURL(/saved=offline/);
+  check((await fetch(`${APP}/s/${lfSlug}?x=1`)).status === 404 && (await (await fetch(`${APP}/api/bookings/${lfId}`)).json()).services?.length !== 1, "A site taken offline is closed to visitors");
+  await page.goto(`${APP}/dashboard/sites/${lfId}#offline`);
+  await page.click("button:has-text('Put it back online')");
+  await page.waitForURL(/saved=online/);
+  check((await fetch(`${APP}/s/${lfSlug}?x=2`)).status === 200, "One click puts it back");
+
   // Quarterly redesign (Professional and Unlimited)
   sql(`update sites set last_redesigned_at=now()-interval '100 days' where id='${lfId}'`);
   await page.goto(`${APP}/dashboard/sites/${lfId}`);

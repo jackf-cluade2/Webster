@@ -5,11 +5,13 @@ import { attachDomain, detachDomain, isValidDomain, slugify } from "@/lib/domain
 import { getPlan } from "@/lib/plans";
 import { changesFromHtml } from "@/lib/agent";
 import { BRAND_FIELDS, stripChangesNote } from "@/lib/brand";
-import { siteRole, sitesCountedFor } from "@/lib/access";
+import { canBuild, siteRole, sitesCountedFor } from "@/lib/access";
 import { createTransfers, handoverOptions, validEmail } from "@/lib/transfers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { removeMediaFiles } from "@/lib/media";
-import { PAGE_OPTIONS } from "@/lib/pages";
+import { loadMedia, removeMediaFiles } from "@/lib/media";
+import { applyEdits, pageHash, parseEdits } from "@/lib/page-edit";
+import { PAGE_OPTIONS, joinBundle, parseBundle } from "@/lib/pages";
+import { readSeo } from "@/lib/seo";
 import { UNDO_NOTE } from "@/lib/site-status";
 
 async function requireUser() {
@@ -118,16 +120,16 @@ export async function publishRefresh(formData: FormData) {
   const db = createServiceClient();
   const now = new Date().toISOString();
   const html = stripChangesNote(site.pending_html);
-  const redesign = site.pending_kind === "redesign";
+  const kind = site.pending_kind as "refresh" | "redesign" | "edit";
   await db.from("sites").update({ html, pending_html: null, pending_kind: "refresh", pending_created_at: null, updated_at: now }).eq("id", site.id);
-  await db.from("site_versions").insert({ site_id: site.id, html, reason: redesign ? "redesign" : "refresh", note: changesFromHtml(site.pending_html).join(" | ") || (redesign ? "Quarterly redesign" : "Monthly refresh") });
-  back(site.id, redesign ? "saved=redesign-published" : "saved=published");
+  await db.from("site_versions").insert({ site_id: site.id, html, reason: kind, note: changesFromHtml(site.pending_html).join(" | ") || { redesign: "Quarterly redesign", refresh: "Monthly refresh", edit: "Your changes" }[kind] });
+  back(site.id, { redesign: "saved=redesign-published", refresh: "saved=published", edit: "saved=draft-published" }[kind]);
 }
 
 export async function discardRefresh(formData: FormData) {
   const { site } = await workableSite(String(formData.get("site_id")));
   await createServiceClient().from("sites").update({ pending_html: null, pending_kind: "refresh", pending_created_at: null }).eq("id", site.id);
-  back(site.id, "saved=discarded");
+  back(site.id, site.pending_kind === "edit" ? "saved=draft-discarded" : "saved=discarded");
 }
 
 export async function setCustomDomain(formData: FormData) {
@@ -252,4 +254,48 @@ export async function deleteMedia(formData: FormData) {
     }
   }
   back(site.id, "saved=photo-removed#photos");
+}
+
+/** Words, links and pictures the owner changed by clicking them on the preview. No AI involved. */
+export async function savePageEdits(formData: FormData) {
+  const { site, profile } = await workableSite(String(formData.get("site_id")));
+  const page = String(formData.get("page") ?? "/");
+  const fail = (message: string) => back(site.id, `page=${encodeURIComponent(page)}&error=${encodeURIComponent(message)}#preview`);
+  if (!(await canBuild(site as { owner_id: string; billed_to: string | null }, profile))) fail("Pick a plan to update your site.");
+  if (site.status === "building") fail("Your agent is working on this site right now. Try again when it's done.");
+  const draft = site.pending_kind === "edit" && !!site.pending_html;
+  const pages = parseBundle(draft ? site.pending_html : site.html);
+  const target = pages.find((p) => p.path === page);
+  if (!target || pageHash(target.html) !== formData.get("version")) fail("The site changed while you were editing, so nothing was saved. Please make your change again.");
+  const media = await loadMedia(site.id);
+  const result = applyEdits(target!.html, parseEdits(formData.get("edits")), new Set(media.map((m) => m.url)));
+  if ("error" in result) return fail(result.error);
+  if (!result.notes.length) return back(site.id, `page=${encodeURIComponent(page)}#preview`);
+  const html = joinBundle(pages.map((p) => (p === target ? { ...p, html: result.html } : p)));
+  const db = createServiceClient();
+  if (draft) {
+    await db.from("sites").update({ pending_html: html }).eq("id", site.id).eq("pending_html", site.pending_html);
+  } else {
+    await db.from("sites").update({ html, updated_at: new Date().toISOString() }).eq("id", site.id);
+    await db.from("site_versions").insert({ site_id: site.id, html, reason: "edit", note: result.notes.slice(0, 8).join(" | ") });
+  }
+  back(site.id, `saved=${draft ? "draft-edited" : "words"}&page=${encodeURIComponent(page)}#preview`);
+}
+
+/** How the site looks on Google and when its link is shared. */
+export async function saveSeo(formData: FormData) {
+  const { site } = await workableSite(String(formData.get("site_id")));
+  const image = String(formData.get("image") ?? "");
+  const known = image && (await loadMedia(site.id)).some((m) => m.url === image);
+  const seo = readSeo({ title: formData.get("title"), description: formData.get("description"), image: known ? image : "", hidden: formData.get("hidden") === "1" });
+  await createServiceClient().from("sites").update({ seo }).eq("id", site.id);
+  back(site.id, "saved=seo#google");
+}
+
+/** Takes the site offline, or puts it back. Nothing is deleted. */
+export async function setOffline(formData: FormData) {
+  const { site } = await ownedSite(String(formData.get("site_id")));
+  const offline = formData.get("offline") === "1";
+  await createServiceClient().from("sites").update({ offline }).eq("id", site.id);
+  back(site.id, offline ? "saved=offline" : "saved=online");
 }

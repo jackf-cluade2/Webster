@@ -38,7 +38,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
   const [{ data: profile }, { data: sites }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single(),
-    supabase.from("sites").select("id, name, slug, status, custom_domain, updated_at, pending_html, pending_kind").eq("owner_id", user.id).order("created_at", { ascending: false }),
+    supabase.from("sites").select("id, name, slug, status, custom_domain, offline, updated_at, pending_html, pending_kind").eq("owner_id", user.id).order("created_at", { ascending: false }),
   ]);
   const [{ data: helping }, counted] = await Promise.all([
     createServiceClient().from("site_collaborators").select("sites(id, name, pending_kind, status, pending_html)").eq("user_id", user.id),
@@ -65,7 +65,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
   // The few things that need the owner, most urgent first.
   const todo = [
-    ...all.filter((s) => s.pending_html).map((s) => ({ key: `r-${s.id}`, text: s.pending_kind === "redesign" ? `A new design for ${s.name} is ready to review` : `This month's refresh of ${s.name} is ready to review`, action: "Review", href: `/dashboard/sites/${s.id}#refresh` })),
+    ...all.filter((s) => s.pending_html).map((s) => ({ key: `r-${s.id}`, text: s.pending_kind === "redesign" ? `A new design for ${s.name} is ready to review` : s.pending_kind === "edit" ? `Your draft of ${s.name} is waiting to be published` : `This month's refresh of ${s.name} is ready to review`, action: "Review", href: `/dashboard/sites/${s.id}${s.pending_kind === "edit" ? "#preview" : "#refresh"}` })),
     ...(newLeads ? [{ key: "leads", text: newLeads === 1 ? "1 new lead is waiting for a reply" : `${newLeads} new leads are waiting for a reply`, action: "Open leads", href: "/dashboard/leads?status=new" }] : []),
     ...(built.length ? (sites ?? []).filter((s) => s.status === "draft" || s.status === "error").map((s) => ({ key: `b-${s.id}`, text: s.status === "error" ? `${s.name} didn't finish building` : `${s.name} isn't built yet`, action: s.status === "error" ? "Try again" : "Build it", href: `/dashboard/sites/${s.id}` })) : []),
   ];
@@ -170,7 +170,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                 <div className="p-4">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="truncate font-semibold text-white">{s.name}</h3>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${statusOf(s.status).className}`}>{statusOf(s.status).label}</span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${statusOf(s.status, s.offline).className}`}>{statusOf(s.status, s.offline).label}</span>
                   </div>
                   <p className="mt-1 truncate text-sm text-slate-400">{publicSiteUrl(s.slug, s.custom_domain).replace(/^https?:\/\//, "")}</p>
                 </div>

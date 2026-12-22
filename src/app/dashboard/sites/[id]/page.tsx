@@ -23,6 +23,10 @@ import { AgentWorking, RefreshWhileBuilding } from "@/components/AgentWorking";
 import { CopyButton } from "@/components/CopyButton";
 import { AgentEditor } from "@/components/AgentEditor";
 import { withPinScript } from "@/lib/pins";
+import { editablePage, pageHash } from "@/lib/page-edit";
+import { siteCheckup } from "@/lib/site-checkup";
+import { pageSeo, readSeo } from "@/lib/seo";
+import { SeoForm } from "@/components/SeoForm";
 import {
   cancelTransfer,
   deleteSite,
@@ -36,6 +40,9 @@ import {
   saveDetails,
   saveMediaLabel,
   savePages,
+  savePageEdits,
+  saveSeo,
+  setOffline,
   setCustomDomain,
   startTransfer,
   undoLastChange,
@@ -92,7 +99,13 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
   const redesignReady = hasRedesign && redesignAt <= new Date();
   const isRedesign = site.pending_kind === "redesign";
   // Which page of the site the previews show.
-  const paths = pagePaths(site.html);
+  const paths = pagePaths(site.pending_kind === "edit" && site.pending_html ? site.pending_html : site.html);
+  // A change the owner asked to see first. The editor works on it until it's published or thrown away.
+  const draft: string | null = site.pending_kind === "edit" ? site.pending_html : null;
+  const waiting: string | null = draft ? null : site.pending_html; // a refresh or redesign to review
+  const working: string | null = draft ?? site.html;
+  const seo = readSeo(site.seo);
+  const checkup = siteCheckup(working, seo);
   const pendingPaths = pagePaths(site.pending_html);
   const view = str(sp.page) ?? "/";
   const pageName = (p: string) => (p === "/" ? "Home" : PAGE_OPTIONS.find((o) => o.path === p)?.label ?? p.slice(1));
@@ -114,13 +127,34 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
     );
   const shown = (bundle: string | null) => (view === "/" ? homeHtml(bundle) : (pageAt(bundle, view) ?? homeHtml(bundle)));
 
+  const pageHtml = shown(working);
+  const editable = editablePage(pageHtml);
+
   const undone = versions?.[0]?.note === UNDO_NOTE;
   // After an update, say what the agent did, in its own words.
-  const justChanged = str(sp.saved) === "updated" ? (versions?.[0]?.note ?? "").split(" | ").filter((n: string) => n && !/^(You asked|Pinned): /.test(n)) : [];
+  const justChanged = str(sp.saved) === "draft" ? pendingChanges : str(sp.saved) === "updated" ? (versions?.[0]?.note ?? "").split(" | ").filter((n: string) => n && !/^(You asked|Pinned): /.test(n)) : [];
 
   const editTab = site.html ? (
     <>
-      {site.pending_html && (
+      {checkup.length > 0 && (
+        <details className="group mb-6 rounded-xl border border-amber-400/25 bg-amber-400/5" data-checkup>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-white [&::-webkit-details-marker]:hidden">
+            <span>Checkup: {count(checkup.length, "thing", "things")} to improve on your site</span>
+            <span aria-hidden="true" className="text-slate-400 transition group-open:rotate-180">⌄</span>
+          </summary>
+          <ul className="divide-y divide-white/5 border-t border-white/5 px-4">
+            {checkup.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 text-sm text-slate-300">
+                <span className="min-w-0 flex-1 basis-60">{c.text}</span>
+                <a href={c.href ?? `/dashboard/sites/${site.id}?ask=${encodeURIComponent(c.ask!)}#agent-form`} className="text-emerald hover:underline">
+                  {c.href ? (c.id === "blanks" ? "Fill in" : "Open") : `Ask ${profile.agent_name}`}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {waiting && (
         <div id="refresh" className="mb-8 scroll-mt-24 rounded-xl border border-emerald/40 bg-emerald/5 p-4">
           <h2 className="font-semibold text-white">{isRedesign ? "Your new quarterly design is ready" : "This month's refresh is ready"}</h2>
           <p className="mt-1 text-sm text-slate-300">
@@ -135,7 +169,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
           )}
           <div className="mt-3">{tabs(pendingPaths, "#refresh")}</div>
           <div className="overflow-hidden rounded-lg border border-white/10 bg-white">
-            <iframe title={isRedesign ? "New design preview" : "Refresh preview"} srcDoc={shown(site.pending_html)} sandbox="allow-scripts" className="h-[520px] w-full" />
+            <iframe title={isRedesign ? "New design preview" : "Refresh preview"} srcDoc={shown(waiting)} sandbox="allow-scripts" className="h-[520px] w-full" />
           </div>
           <div className="mt-3 flex flex-wrap gap-3">
             <form action={publishRefresh}>
@@ -150,16 +184,41 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
         </div>
       )}
       <AgentEditor
+        key={`${pageHash(pageHtml)} ${str(sp.ask) ?? ""}`}
+        isDraft={!!draft}
+        canReview={!waiting}
+        items={editable.items}
+        version={pageHash(pageHtml)}
+        pages={paths.map((p) => ({ path: p, label: pageName(p) }))}
+        photos={photos.map((m) => ({ url: m.url, label: m.label }))}
+        saveEdits={savePageEdits}
+        review={
+          draft && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/40 bg-amber-400/5 p-3" data-draft>
+              <p className="text-sm text-slate-200"><strong className="text-white">Draft.</strong> Visitors still see your current site.</p>
+              <div className="flex flex-wrap gap-2">
+                <form action={discardRefresh}>
+                  <input type="hidden" name="site_id" value={site.id} />
+                  <SubmitButton pendingText="One moment…" className={`${ghostBtn} text-sm`}>Throw away</SubmitButton>
+                </form>
+                <form action={publishRefresh}>
+                  <input type="hidden" name="site_id" value={site.id} />
+                  <SubmitButton pendingText="Publishing…" className={`${primaryBtn} text-sm`}>Publish</SubmitButton>
+                </form>
+              </div>
+            </div>
+          )
+        }
         siteId={site.id}
         agentName={profile.agent_name}
         active={active}
         page={view}
         pageLabel={pageName(view)}
-        previewHtml={withPinScript(shown(site.html))}
+        previewHtml={withPinScript(editable.html)}
         defaultNotes={str(sp.ask)?.slice(0, 2000) ?? ""}
         tabs={tabs(paths, "#preview")}
         toolbar={
-          (versions?.length ?? 0) > 1 && (
+          !draft && (versions?.length ?? 0) > 1 && (
             <form action={undoLastChange}>
               <input type="hidden" name="site_id" value={site.id} />
               <SubmitButton pendingText="One moment…" className={`${ghostBtn} text-sm`} title={undone ? "Bring back the change you just undid" : "Go back to how the site was before the last change"}>
@@ -357,6 +416,22 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
 
   const settingsTab = (
     <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+      {site.html && (
+        <section id="google" className={`${card} scroll-mt-24 lg:col-span-2`}>
+          <h2 className="font-semibold text-white">Google and sharing</h2>
+          <p className="mt-1 text-sm text-slate-400">What people see before they open your site. Leave a box empty to use what {profile.agent_name} wrote.</p>
+          <SeoForm
+            siteId={site.id}
+            action={saveSeo}
+            address={url.replace(/^https?:\/\//, "")}
+            saved={seo}
+            fallback={{ ...pageSeo(homeHtml(site.html)), title: pageSeo(homeHtml(site.html)).title || site.name }}
+            photos={photos.map((m) => ({ url: m.url, label: m.label }))}
+            inputClass={input}
+            primaryClass={primaryBtn}
+          />
+        </section>
+      )}
       {isOwner && (
         <section id="domain" className={`${card} scroll-mt-24`}>
           <h2 className="font-semibold text-white">Custom domain</h2>
@@ -433,6 +508,19 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
           )}
         </section>
       )}
+      {isOwner && site.html && (
+        <section id="offline" className={`${card} scroll-mt-24`}>
+          <h2 className="font-semibold text-white">{site.offline ? "Your site is offline" : "Take the site offline"}</h2>
+          <p className="mt-1 text-sm text-slate-400">
+            {site.offline ? "Visitors see a short note that it isn't available. Everything is kept." : "Closed for a while? Visitors won't see the site until you put it back. Nothing is deleted."}
+          </p>
+          <form action={setOffline} className="mt-3">
+            <input type="hidden" name="site_id" value={site.id} />
+            <input type="hidden" name="offline" value={site.offline ? "0" : "1"} />
+            <SubmitButton pendingText="One moment…" className={site.offline ? primaryBtn : ghostBtn}>{site.offline ? "Put it back online" : "Take offline"}</SubmitButton>
+          </form>
+        </section>
+      )}
       {isOwner && <details className="text-sm lg:col-span-2">
         <summary className="cursor-pointer text-red-400 hover:underline">Delete this site</summary>
         <form action={deleteSite} className="mt-3 rounded-lg border border-red-500/20 bg-red-500/5 p-4">
@@ -489,7 +577,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
             )}
             , {count(report.leads, "lead", "leads")}, {count(report.bookings + report.orders, "booking or sale", "bookings and sales")}. Most viewed: {pageLabel(report.top_page)}.
           </p>
-          <p className="mt-3 text-sm font-medium text-white">What {profile.agent_name} changed</p>
+          <p className="mt-3 text-sm font-medium text-white">What changed</p>
           {report.changes.length ? (
             <ul className="mt-1 list-inside list-disc text-sm text-slate-300">{report.changes.map((c: string) => <li key={c}>{c}</li>)}</ul>
           ) : (
@@ -525,14 +613,18 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
         <div className="min-w-0">
           <h1 className="flex flex-wrap items-center gap-3 text-3xl font-bold text-white">
             {site.name}
-            <span className={`rounded-full px-3 py-1 text-sm font-normal ${statusOf(site.status).className}`}>{statusOf(site.status).label}</span>
+            <span className={`rounded-full px-3 py-1 text-sm font-normal ${statusOf(site.status, site.offline).className}`}>{statusOf(site.status, site.offline).label}</span>
           </h1>
           {site.html && <p className="mt-1 truncate text-sm text-slate-400">{url.replace(/^https?:\/\//, "")}</p>}
         </div>
         {site.html && (
           <div className="flex items-center gap-2">
             <CopyButton text={url} label="Copy link" />
-            <a href={url} target="_blank" rel="noreferrer" className={`${ghostBtn} text-sm`}>View live site ↗</a>
+            {site.offline ? (
+              <a href="#offline" className={`${ghostBtn} text-sm`}>Put back online</a>
+            ) : (
+              <a href={url} target="_blank" rel="noreferrer" className={`${ghostBtn} text-sm`}>View live site ↗</a>
+            )}
           </div>
         )}
       </div>
@@ -540,7 +632,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
       <div className="mt-6">
         {justChanged.length > 0 && !sp.error ? (
           <div role="status" className="mb-6 rounded-xl bg-emerald/10 p-4 text-sm text-emerald" data-just-changed>
-            <p className="font-medium">Your site is updated and live.</p>
+            <p className="font-medium">{str(sp.saved) === "draft" ? "Your new version is ready below. Visitors still see the old one until you publish it." : site.offline ? "Your site is updated. It's still offline." : "Your site is updated and live."}</p>
             <ul className="mt-1 list-inside list-disc text-slate-200">{justChanged.map((c: string) => <li key={c}>{c}</li>)}</ul>
           </div>
         ) : (
@@ -567,14 +659,14 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
       <Tabs
         label="Site sections"
         tabs={[
-          { id: "edit", label: site.html ? "Edit site" : "Build", badge: site.pending_html ? "Review" : null, anchors: ["refresh", "preview"], content: editTab },
+          { id: "edit", label: site.html ? "Edit site" : "Build", badge: draft ? "Draft" : waiting ? "Review" : null, anchors: ["refresh", "preview", "agent-form", "fix-words"], content: editTab },
           { id: "content", label: "Photos and pages", anchors: ["photos", "pages"], content: contentTab },
           { id: "brand", label: "Business and brand", anchors: ["details", "brand-kit"], content: brandTab },
           { id: "stats", label: "Results", badge: newLeads ? `${newLeads} new` : null, anchors: ["results", "next-refresh"], content: resultsTab },
           { id: "history", label: "History", content: (
             <section className={card}>
               <h2 className="font-semibold text-white">History</h2>
-              <p className="mt-1 text-sm text-slate-400">Every version is saved. Restore any of them and it goes live again.</p>
+              <p className="mt-1 text-sm text-slate-400">Every version is saved. Look at any of them, then restore the one you want and it goes live again.</p>
               <ul className="mt-4 divide-y divide-white/5 text-sm">
                 {versions?.map((v, i) => (
                   <li key={v.id} className="flex items-center justify-between gap-4 py-3 text-slate-300">
@@ -584,11 +676,14 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
                       {i === 0 && <span className="text-emerald"> (current)</span>}
                     </span>
                     {i > 0 && (
+                      <span className="flex shrink-0 items-center gap-3">
+                      <a href={`/api/sites/${site.id}/versions/${v.id}`} target="_blank" rel="noreferrer" className="text-emerald hover:underline">Look</a>
                       <form action={restoreVersion}>
                         <input type="hidden" name="site_id" value={site.id} />
                         <input type="hidden" name="version_id" value={v.id} />
                         <button className={`${ghostBtn} text-sm`}>Restore</button>
                       </form>
+                      </span>
                     )}
                   </li>
                 ))}
@@ -596,7 +691,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
               </ul>
             </section>
           ) },
-          { id: "settings", label: "Settings", anchors: ["domain"], content: settingsTab },
+          { id: "settings", label: "Settings", anchors: ["google", "domain", "offline"], content: settingsTab },
         ]}
       />
     </DashboardShell>

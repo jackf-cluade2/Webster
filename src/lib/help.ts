@@ -37,6 +37,36 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "editing",
+    title: "Changing your site",
+    blurb: "Fix words yourself, see changes first, and look good on Google.",
+    articles: [
+      {
+        id: "edit-words",
+        q: "How do I fix a word, link or picture myself?",
+        a: [
+          "Open the site and press Edit words and pictures above the preview. Click what you want to change, type the new words or pick another photo, then press Save and publish.",
+          "It's instant and doesn't use the AI. For anything bigger, like a new section, ask your agent.",
+        ],
+      },
+      {
+        id: "see-first",
+        q: "Can I see a change before my visitors do?",
+        a: ["Yes. Tick Show me first before you send your request. The new version waits as a draft, and visitors keep seeing your current site until you press Publish."],
+      },
+      {
+        id: "google",
+        q: "How do I change what Google shows?",
+        a: ["Open the site, then Settings, then Google and sharing. Set the title, the description and the picture people see when your link is shared. Google can take a few days to update."],
+      },
+      {
+        id: "offline",
+        q: "Can I take my site offline for a while?",
+        a: ["Yes. Open the site, then Settings, then Take the site offline. Nothing is deleted, and one click puts it back."],
+      },
+    ],
+  },
+  {
     id: "agent",
     title: "Your AI agent",
     blurb: "Name it, ask it anything, and get ready-to-use work.",

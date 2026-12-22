@@ -54,6 +54,9 @@ export function QuickFind({ sites, agentName }: { sites: { id: string; name: str
         ? [
             { label: `${s.name}: photos and pages`, hint: "Site", href: `/dashboard/sites/${s.id}#content`, words: "logo pictures gallery" },
             { label: `${s.name}: business and brand`, hint: "Site", href: `/dashboard/sites/${s.id}#brand`, words: "colors fonts details brand kit" },
+            { label: `${s.name}: words and pictures`, hint: "Site", href: `/dashboard/sites/${s.id}#fix-words`, words: "edit text typo change photo swap link" },
+            { label: `${s.name}: Google and sharing`, hint: "Site", href: `/dashboard/sites/${s.id}#google`, words: "seo search title description social" },
+            { label: `${s.name}: settings`, hint: "Site", href: `/dashboard/sites/${s.id}#settings`, words: "offline unpublish hide delete domain hand over" },
             { label: `${s.name}: history`, hint: "Site", href: `/dashboard/sites/${s.id}#history`, words: "restore undo versions" },
           ]
         : []),

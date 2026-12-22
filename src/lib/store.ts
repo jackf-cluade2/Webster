@@ -25,10 +25,10 @@ export async function publicSite(siteId: string): Promise<Row | null> {
   if (!/^[0-9a-f-]{36}$/i.test(siteId)) return null;
   const { data } = await createServiceClient()
     .from("sites")
-    .select("id, name, slug, custom_domain, owner_id, billed_to, status, store_enabled, store_settings, bookings_enabled, booking_settings, brand_kit, owner:profiles!sites_owner_id_fkey(email, stripe_connect_id, stripe_connect_ready)")
+    .select("id, name, slug, custom_domain, owner_id, billed_to, status, offline, store_enabled, store_settings, bookings_enabled, booking_settings, brand_kit, owner:profiles!sites_owner_id_fkey(email, stripe_connect_id, stripe_connect_ready)")
     .eq("id", siteId)
     .maybeSingle();
-  return data && data.status === "live" ? data : null;
+  return data && !data.offline && (data.status === "live" || data.status === "building") ? data : null;
 }
 
 export const CURRENCIES = ["usd", "eur", "gbp", "cad", "aud", "nzd"];

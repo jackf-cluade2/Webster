@@ -5,7 +5,8 @@ export const SITE_STATUS: Record<string, { label: string; className: string }> =
   error: { label: "Needs attention", className: "bg-red-500/10 text-red-300" },
 };
 
-export function statusOf(status: string) {
+export function statusOf(status: string, offline = false) {
+  if (offline && status === "live") return { label: "Offline", className: "bg-white/10 text-slate-300" };
   return SITE_STATUS[status] ?? SITE_STATUS.draft;
 }
 

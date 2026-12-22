@@ -95,6 +95,14 @@ export const card = "rounded-2xl border border-white/10 bg-charcoal/60 p-6";
 
 const SAVED: Record<string, string> = {
   updated: "Your site is updated and live.",
+  words: "Saved. Your change is live.",
+  draft: "Your new version is ready below. Visitors still see the old one until you publish it.",
+  "draft-edited": "Saved to your draft. Visitors still see the old version until you publish it.",
+  "draft-published": "Published. Your new version is live.",
+  "draft-discarded": "Draft thrown away. Your live site stays as it was.",
+  seo: "Saved. Google can take a few days to show the new wording.",
+  offline: "Your site is offline. Visitors can stop seeing it within about 10 minutes.",
+  online: "Your site is back online.",
   undone: "Undone. Your site is back to how it was before the last change.",
   redone: "The change is back on your site.",
   details: "Business details saved. Your agent uses them the next time you update the site.",

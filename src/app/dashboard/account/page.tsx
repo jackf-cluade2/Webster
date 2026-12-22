@@ -43,7 +43,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
   if (!user) redirect("/login?next=/dashboard/account");
   const [{ data: profile }, { data: sites }, { data: transfers }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single(),
-    supabase.from("sites").select("id, name, html, pending_html, custom_domain").eq("owner_id", user.id).order("name"),
+    supabase.from("sites").select("id, name, html, pending_html, pending_kind, custom_domain").eq("owner_id", user.id).order("name"),
     supabase
       .from("site_transfers")
       .select("id, site_id, site_name, to_email, from_owner, message, token, status, created_at, expires_at, accepted_at")
