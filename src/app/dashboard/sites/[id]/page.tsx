@@ -433,6 +433,11 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
             <div className="mt-4">
               <p className="mb-2 text-sm font-medium text-white">Photos <span className="font-normal text-slate-500">({photos.length})</span></p>
               <PhotoUploader siteId={site.id} label="Add photos" />
+              {photos.some((m) => m.label.startsWith("AI picture:")) && (
+                <p className="mt-2 text-xs text-slate-400" data-ai-pictures>
+                  Pictures labelled &quot;AI picture&quot; were made by AI to set the look. They don&apos;t show your business. Add your own photos and ask {profile.agent_name} to swap them in.
+                </p>
+              )}
               {photos.length > 0 && (
                 <ul className="mt-3 space-y-3">
                   {photos.map((m) => (

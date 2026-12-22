@@ -1,6 +1,7 @@
 // npx tsx --test scripts/site-quality/check.test.mts
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { pictureFiles, picturePath, swapFailedPictures } from "../../src/lib/picture-files";
 import { extractDocument, inventedImages, missingDetails, repairPage } from "../../src/lib/site-check";
 
 test("finds the page in the reply, whatever the doctype's case", () => {
@@ -29,4 +30,20 @@ test("lists what the owner still has to fill in, once each, ignoring code", () =
   const html = "<script>a[Index]</script><p>[Your phone number]</p><a>[your phone number]</a><p>[Your address]</p>";
   assert.deepEqual(missingDetails(html), ["Your phone number", "Your address"]);
   assert.deepEqual(missingDetails(null), []);
+});
+
+test("keeps a srcset made only of given pictures and drops one with a made-up address", () => {
+  const [big, mid, small] = pictureFiles("https://cdn.webster.test/" + picturePath("site", "one", 3840));
+  const given = `${big} (3840w) , ${mid} (1920w) , ${small} (960w) — loaves`;
+  const page = (set: string) => `<!DOCTYPE html><html><head><meta name="viewport" content="x"></head><img src="${mid}" srcset="${set}"></html>`;
+  const good = page(`${small} 960w, ${big} 3840w`);
+  assert.equal(repairPage(good, given), good);
+  assert.ok(!repairPage(page(`${small} 960w, https://images.unsplash.com/x 3840w`), given).includes("srcset"));
+});
+
+test("a picture that failed is swapped for one that worked, in every width", () => {
+  const html = "ai-bad-3840.webp ai-bad-960.webp ai-good-960.webp";
+  assert.equal(swapFailedPictures(html, ["bad"], ["good"]), "ai-good-3840.webp ai-good-960.webp ai-good-960.webp");
+  assert.equal(swapFailedPictures(html, ["bad"], []), html);
+  assert.deepEqual(pictureFiles("https://x.test/site/photo.jpg"), ["https://x.test/site/photo.jpg"]);
 });

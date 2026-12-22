@@ -1,4 +1,4 @@
-// Looks at site files the way visitors do: screenshots on a computer and a phone, plus checks for the
+// Looks at site files the way visitors do: screenshots on a computer, a phone and a 4K screen, plus checks for the
 // mistakes that make a site feel broken. Usage: node scripts/site-quality/look.mjs <folder with .html files>
 import fs from "node:fs";
 import path from "node:path";
@@ -63,7 +63,7 @@ async function look(file, size, viewport) {
 }
 
 await Promise.all(
-  files.flatMap((f) => [look(f, "computer", { width: 1440, height: 900 }), look(f, "phone", { width: 390, height: 844 })]),
+  files.flatMap((f) => [look(f, "computer", { width: 1440, height: 900 }), look(f, "phone", { width: 390, height: 844 }), look(f, "4k", { width: 3840, height: 2160 })]),
 );
 await browser.close();
 process.exitCode = problems ? 1 : 0;

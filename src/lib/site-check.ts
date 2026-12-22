@@ -30,8 +30,11 @@ export function inventedImages(html: string, given: string): string[] {
 export function repairPage(html: string, given: string): string {
   let out = html;
   for (const url of inventedImages(html, given)) out = out.replaceAll(url, EMPTY_IMAGE);
-  // srcset can't be checked link by link, and the browser would prefer it over the repaired src.
-  if (out !== html) out = out.replace(/\ssrcset\s*=\s*(?:"[^"]*"|'[^']*')/gi, (all) => (given.includes(all.trim()) ? all : ""));
+  // The browser prefers srcset over src, so one made-up address in it is enough to drop it.
+  const known = given.replace(/&amp;/g, "&");
+  out = out.replace(/\s(?:image)?srcset\s*=\s*(?:"[^"]*"|'[^']*')/gi, (all) =>
+    [...all.replace(/&amp;/g, "&").matchAll(/https?:\/\/[^\s"',]+/g)].every((m) => known.includes(m[0])) ? all : "",
+  );
   if (!/<meta[^>]+name\s*=\s*["']?viewport/i.test(out)) {
     out = out.replace(/<head[^>]*>/i, (head) => `${head}<meta name="viewport" content="width=device-width,initial-scale=1">`);
   }

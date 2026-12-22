@@ -9,7 +9,7 @@ import { DESIGN_GUIDE } from "@/lib/site-design";
 // The Webster AI agent: builds a full site (a home page plus any extra pages) from a business brief,
 // refreshes it each month, and redesigns it each quarter on Professional and Unlimited.
 
-const MODEL = process.env.WEBSTER_AGENT_MODEL ?? "claude-opus-5-5";
+export const MODEL = process.env.WEBSTER_AGENT_MODEL ?? "claude-opus-5-5";
 // Claude runs at its highest effort ("max"), the agent's best mode, unless WEBSTER_AGENT_EFFORT says otherwise
 // (for example "high" to lower AI cost per site once real costs are known; see /dashboard/admin).
 const EFFORTS = ["low", "medium", "high", "max"] as const;
@@ -21,14 +21,14 @@ const EFFORT: (typeof EFFORTS)[number] = (EFFORTS as readonly string[]).includes
 const OPENAI_MODEL = process.env.WEBSTER_OPENAI_MODEL ?? "gpt-6.3-astra";
 
 let openai: OpenAI | null = null;
-function getOpenAI() {
+export function getOpenAI() {
   if (!process.env.OPENAI_API_KEY) return null;
   openai ??= new OpenAI();
   return openai;
 }
 
 let client: Anthropic | null = null;
-function getClient() {
+export function getClient() {
   if (!process.env.ANTHROPIC_API_KEY) {
     throw new Error("ANTHROPIC_API_KEY is not set. Add it to .env.local (see .env.example).");
   }
@@ -44,7 +44,7 @@ export type SiteBrief = {
   style?: string;
   /** The owner's brand kit, already written as plain text lines (see brandKitText). */
   brand?: string;
-  /** The owner's own uploaded photos, one per line: "URL — what it shows". */
+  /** The owner's uploaded photos and any AI pictures made for the site, one per line: "URL — what it shows". */
   photos?: string;
   /** Extra pages beyond the home page. */
   pages?: PageDef[];
@@ -58,7 +58,7 @@ function brandLines(brief: SiteBrief) {
   const parts: string[] = [];
   if (brief.brand) parts.push(`Brand kit (follow it: use this logo, these colors, fonts and tone, and feature these offers):\n${brief.brand}`);
   if (brief.photos) {
-    parts.push(`The owner's own photos. Use these instead of stock photos wherever they fit, with these exact URLs, and write alt text from the description:\n${brief.photos}`);
+    parts.push(`The owner's own photos, and pictures made for this design (labelled "AI picture"). Let them lead the design, with these exact URLs, and write alt text from the description. Where a line lists several widths of one picture, use them in srcset with sizes. An "AI picture" sets the mood: never caption or describe it as this business's own work, shop, team or customers:\n${brief.photos}`);
   }
   const pages = brief.pages ?? [];
   parts.push(

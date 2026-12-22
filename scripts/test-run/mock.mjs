@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { sampleSite } from "./sample-site.mjs";
 const log = (...a) => fs.appendFileSync(new URL("./mock.log", import.meta.url).pathname, a.join(" ") + "\n");
 let calls = 0;
+const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
@@ -17,6 +18,14 @@ http.createServer((req, res) => {
         usage: { input_tokens: 120, output_tokens: 300, total_tokens: 420 },
         output: [{ type: "message", id: "msg_gpt", role: "assistant", status: "completed", content: [{ type: "output_text", text: "[skills: ads]\n## Ad 1\n2. GPT draft idea", annotations: [] }] }],
       }));
+    }
+    if (req.url.endsWith("/images/generations")) {
+      const j = JSON.parse(body);
+      log("PICTURE model=" + j.model, "size=" + j.size, "quality=" + j.quality, j.prompt.slice(0, 60));
+      // The second picture always fails, so the run covers the swap to one that worked.
+      if (j.prompt.includes("fails")) { res.writeHead(400, { "content-type": "application/json" }); return res.end(JSON.stringify({ error: { message: "mock failure" } })); }
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ created: 0, data: [{ b64_json: PIXEL }], usage: { input_tokens: 90, output_tokens: 3300, total_tokens: 3390, input_tokens_details: { image_tokens: 0, text_tokens: 90 } } }));
     }
     if (req.url.startsWith("/v1/messages")) {
       calls++;
@@ -33,6 +42,11 @@ http.createServer((req, res) => {
         res.end();
       };
       const system = typeof j.system === "string" ? j.system : "";
+      if (system.includes("You are the art director")) {
+        log("PICTURE-PLAN effort=" + j.output_config?.effort);
+        const shot = (shows, prompt, shape) => ({ shows, prompt, shape });
+        return sse(JSON.stringify({ shots: [shot("Loaves on a dark table, calm space on the left", "Loaves on a table", "wide"), shot("Flour on hands", "This one fails", "tall"), shot("Crust up close", "Crust, macro", "wide")] }));
+      }
       if (system.includes("one specific, practical suggestion") || system.includes('"do this next" tip')) {
         const kind = system.includes("do this next") ? "tip" : "report";
         log("ADVICE kind=" + kind, "effort=" + j.output_config?.effort, "facts=" + JSON.stringify(j.messages[0].content.slice(0, 200)));

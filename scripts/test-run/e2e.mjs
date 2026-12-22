@@ -118,6 +118,8 @@ try {
   check(site.startsWith("live|"), "Agent built the site", site);
   check(mockLog().includes("model=claude-opus-5-5") && mockLog().includes('fallbacks="default"'), "Claude called with Opus 5.5 and refusal fallback");
   const slug = site.split("|")[1];
+  check(mockLog().includes("PICTURE model=gpt-image-2.6-sunburst size=3840x2160"), "New site without photos gets 4K pictures made for it");
+  check(sql(`select count(*) from site_media where site_id='${siteId}' and label like 'AI picture:%' and url like '%-3840.webp'`) === "2" && (await page.locator("[data-ai-pictures]").count()) === 1, "Finished pictures are listed for the owner as AI made, and one that failed is left out");
   check((await page.locator("[data-missing-details]").innerText().catch(() => "")).includes("Your phone number"), "Owner sees which details are still missing from the new site");
   const pub = await fetch(`${APP}/s/${slug}`);
   check(pub.status === 200 && (pub.headers.get("content-security-policy") ?? "").includes("sandbox"), "Public site URL works and is sandboxed", `/s/${slug}`);

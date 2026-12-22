@@ -4,6 +4,7 @@ import { withMeter } from "@/lib/ai-meter";
 import { siteBrief, stripChangesNote } from "@/lib/brand";
 import { loadMedia } from "@/lib/media";
 import { PAGE_OPTIONS } from "@/lib/pages";
+import { orderPictures } from "@/lib/pictures";
 import { parsePins, pinsSummary, pinsToNotes } from "@/lib/pins";
 import { redesignDue, type SiteLike } from "@/lib/redesign";
 import { canBuild, siteRole } from "@/lib/access";
@@ -38,7 +39,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
 
   const form = await request.formData().catch(() => null);
   const notes = form ? String(form.get("notes") ?? "").slice(0, 2000) : "";
-  const brief = siteBrief(site, await loadMedia(id));
+  const media = await loadMedia(id);
+  const brief = siteBrief(site, media);
   const db = createServiceClient();
 
   if (form?.get("mode") === "redesign") {
@@ -67,9 +69,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
   await db.from("sites").update({ status: "building" }).eq("id", id);
 
   try {
-    const raw = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: id, kind: reason }, () =>
-      site.html ? refreshSite(profile.agent_name, brief, site.html, agentNotes, customize ? "customize" : "edit") : buildSite(profile.agent_name, brief),
-    );
+    const raw = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: id, kind: reason }, async () => {
+      if (site.html) return refreshSite(profile.agent_name, brief, site.html, agentNotes, customize ? "customize" : "edit");
+      const pictures = await orderPictures(id, brief, media.filter((m) => m.kind === "photo").length);
+      const built = await buildSite(profile.agent_name, pictures ? siteBrief(site, [...media, ...pictures.media]) : brief);
+      return pictures ? pictures.finish(built) : built;
+    });
     const changes = changesFromHtml(raw);
     const html = stripChangesNote(raw);
     const now = new Date().toISOString();
