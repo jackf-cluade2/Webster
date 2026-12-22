@@ -1002,6 +1002,13 @@ try {
     await phonePage.waitForLoadState("networkidle");
     if (await phonePage.evaluate(() => document.documentElement.scrollWidth > 391)) wide.push(hash || "edit");
   }
+  await phonePage.click("button[aria-label='Open menu']");
+  await phonePage.click("button:has-text('Find anything')");
+  await phonePage.keyboard.type("bookings");
+  await phonePage.keyboard.press("Enter");
+  await phonePage.waitForURL(/\/dashboard\/bookings/);
+  await phonePage.waitForSelector("button[aria-label='Open menu'][aria-expanded=false]:visible");
+  check((await phonePage.locator("#sidebar").evaluateAll((all) => Math.max(...all.map((el) => el.getBoundingClientRect().right)))) <= 0, "On a phone, the menu slides in, finds any page and closes again");
   check(!wide.length, "Every part of the site screen fits a phone", wide.join(", "));
 } catch (e) {
   bad("Unexpected error", String(e).slice(0, 500));

@@ -346,7 +346,7 @@ export function AgentEditor({
         </PromptBox>
       </form>
 
-      <div id="preview" className={`${pane === "preview" ? "" : "max-xl:hidden"} min-w-0 scroll-mt-6 ${editing ? "max-xl:pb-[45vh]" : ""}`}>
+      <div id="preview" className={`${pane === "preview" ? "" : "max-xl:hidden"} min-w-0 scroll-mt-20 md:scroll-mt-6 ${editing ? "max-xl:pb-[45vh]" : ""}`}>
         {review}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label="Preview size" className="flex gap-1 rounded-xl bg-charcoal/60 p-1">
