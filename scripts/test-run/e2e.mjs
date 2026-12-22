@@ -136,7 +136,10 @@ try {
     await page.click("button:has-text('Comment on a spot')").catch(() => {}); // retried until the page is ready to respond
     await page.waitForTimeout(500);
   }
-  await page.frameLocator("iframe[title='Site preview']").locator("h1").first().click({ force: true }); // the sample site's header glow sits on top of the heading
+  for (let i = 0; i < 5 && !(await page.locator("[data-pin-draft]").count()); i++) {
+    await page.frameLocator("iframe[title='Site preview']").locator("h1").first().click({ force: true }); // the sample site's header glow sits on top of the heading
+    await page.waitForSelector("[data-pin-draft]", { timeout: 2000 }).catch(() => {}); // retried: on a slow machine the preview may not be listening yet
+  }
   await page.waitForSelector("[data-pin-draft]");
   await page.fill("input[aria-label='Your comment for this spot']", "Make this headline shorter");
   await page.click("button:has-text('Add pin')");
