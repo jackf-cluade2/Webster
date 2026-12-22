@@ -13,6 +13,7 @@ import { statusOf } from "@/lib/site-status";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { SKILLS } from "@/lib/team";
 import { startThread } from "./agents/actions";
+import { InstallBanner } from "@/components/AppInstall";
 
 export const metadata = { title: "Dashboard · Webster" };
 
@@ -86,6 +87,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           Thank you! Your payment went through. Your plan turns on within a few seconds; refresh this page if you don&apos;t see it yet.
         </p>
       )}
+
+      {(active || sp.checkout === "success") && <InstallBanner welcome={sp.checkout === "success"} />}
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>

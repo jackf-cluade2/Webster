@@ -2,13 +2,14 @@ import "server-only";
 import type Stripe from "stripe";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { money } from "@/lib/store";
+import { notifyUser } from "@/lib/push";
 import type { createServiceClient } from "@/lib/supabase/server";
 
 /** Saves a paid store order once, tells the owner, thanks the buyer and adds it to the leads inbox and reports. */
 export async function recordStoreOrder(db: ReturnType<typeof createServiceClient>, s: Stripe.Checkout.Session) {
   const siteId = s.metadata?.site_id;
   if (!siteId) return;
-  const { data: site } = await db.from("sites").select("id, name, owner:profiles!sites_owner_id_fkey(email)").eq("id", siteId).maybeSingle();
+  const { data: site } = await db.from("sites").select("id, name, owner_id, owner:profiles!sites_owner_id_fkey(email)").eq("id", siteId).maybeSingle();
   if (!site) return;
   const { data: product } = await db.from("products").select("id, name").eq("id", s.metadata?.product_id ?? "").maybeSingle();
   const quantity = Math.max(1, Number(s.metadata?.quantity ?? 1));
@@ -50,6 +51,12 @@ export async function recordStoreOrder(db: ReturnType<typeof createServiceClient
     fields: { paid: total, how, ...(address ? { address } : {}) },
     status: "new",
   });
+  await notifyUser(site.owner_id, {
+    title: `New ${how.toLowerCase()} order: ${total}`,
+    body: `${quantity} x ${name}${buyerName ? ` for ${buyerName}` : ""} · ${site.name}`,
+    url: `/dashboard/store?site=${siteId}`,
+    tag: `order-${s.id}`,
+  }).catch(() => 0);
   const ownerEmail = (site.owner as unknown as { email: string | null } | null)?.email;
   const app = process.env.NEXT_PUBLIC_APP_URL ?? "";
   if (ownerEmail) {
