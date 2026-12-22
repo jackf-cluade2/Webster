@@ -2,6 +2,7 @@ import "server-only";
 import { sitesCountedFor } from "@/lib/access";
 import { hasActivePlan, type ProfileBilling } from "@/lib/billing";
 import { blocksFor, getPlan, type Plan } from "@/lib/plans";
+import { reportError } from "@/lib/report-error";
 import { getStripe } from "@/lib/stripe";
 import type { createServiceClient } from "@/lib/supabase/server";
 
@@ -35,24 +36,36 @@ export function switchSummary(from: Plan, to: Plan, activeSites: number, current
   return `You have ${activeSites} active sites. ${included}, so your extra sites change to ${next}${was}. The change is prorated from today.`;
 }
 
-/** Stop billing for extra sites (plan ended, canceled, or nothing extra needed any more). */
-export async function endExtraSites(db: Db, profile: ExtraProfile) {
+/**
+ * Stop billing for extra sites (plan ended, canceled, or nothing extra needed any more).
+ * Returns false when Stripe couldn't cancel it: the subscription id is kept, so Billing still shows it and, once the
+ * plan has ended, the hourly reminders job tries again. Forgetting it here would leave the customer paying unseen.
+ */
+export async function endExtraSites(db: Db, profile: ExtraProfile): Promise<boolean> {
   if (profile.extra_sites_subscription_id) {
     try {
       await getStripe().subscriptions.cancel(profile.extra_sites_subscription_id, { prorate: true });
     } catch (e) {
-      // Already canceled in Stripe: still clear it here so the customer isn't shown it.
-      console.error("Couldn't cancel extra sites subscription", profile.extra_sites_subscription_id, e);
+      // "resource_missing" means it's already canceled in Stripe, so it's safe to clear here.
+      if ((e as { code?: string }).code !== "resource_missing") {
+        console.error("Couldn't cancel extra sites subscription", profile.extra_sites_subscription_id, e);
+        await reportError(e, { kind: "extra-sites-cancel" });
+        return false;
+      }
     }
   }
   await db.from("profiles").update({ extra_sites: 0, extra_sites_subscription_id: null }).eq("id", profile.id);
+  return true;
 }
 
 /** After a plan switch: re-price the extra-sites subscription under the new plan's rules, prorated. */
 export async function moveExtraSites(db: Db, profile: ExtraProfile, to: Plan, activeSites: number) {
   if (!profile.extra_sites_subscription_id) return; // Nothing billed yet; Billing offers extras if they need more.
   const units = unitsNeeded(to, activeSites);
-  if (units === 0) return endExtraSites(db, profile);
+  if (units === 0) {
+    await endExtraSites(db, profile);
+    return;
+  }
   const price = process.env[to.extraSites.stripePriceEnv];
   if (!price) throw new Error(`${to.extraSites.stripePriceEnv} is not set`);
   const stripe = getStripe();

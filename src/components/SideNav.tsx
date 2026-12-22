@@ -4,7 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { SKILLS } from "@/lib/team";
 
-// The app's left sidebar. On phones it becomes a scrollable row under the header.
+// The app's left sidebar. Phones get the same sidebar as a slide-in menu (see SidebarFrame).
 
 const ICONS: Record<string, React.ReactNode> = {
   sites: <path d="M3 5h18v14H3zM3 9h18M7 7h.01" />,
@@ -69,10 +69,10 @@ export function SideNav({ agentName }: { agentName?: string | null }) {
     return exact ? path === base : path === base || path.startsWith(base + "/");
   };
   return (
-    <nav aria-label="Main" className="flex gap-1 overflow-x-auto pb-1 md:flex-col md:gap-6 md:overflow-visible md:pb-0">
+    <nav aria-label="Main" className="flex flex-col gap-6">
       {GROUPS.map((g) => (
-        <div key={g.label} className="flex gap-1 md:flex-col">
-          <p className="hidden px-3 text-xs font-medium uppercase tracking-widest text-slate-500 md:block">{g.label}</p>
+        <div key={g.label} className="flex flex-col gap-1">
+          <p className="px-3 text-xs font-medium uppercase tracking-widest text-slate-500">{g.label}</p>
           {g.items.map((it) => {
             const active = isActive(it.href, it.exact) || (it.href === "/dashboard" && (path.startsWith("/dashboard/sites") || path === "/dashboard/new"));
             const link = (
@@ -106,7 +106,7 @@ export function SideNav({ agentName }: { agentName?: string | null }) {
               </li>
             );
             return (
-              <div key={it.href} className="flex shrink-0 gap-1 md:block">
+              <div key={it.href} className="block">
                 <div className="flex items-center">
                   <div className="flex-1">{link}</div>
                   <button
@@ -115,7 +115,7 @@ export function SideNav({ agentName }: { agentName?: string | null }) {
                     aria-expanded={open}
                     aria-controls="agent-skills"
                     aria-label={open ? "Hide skills" : "Show skills"}
-                    className="hidden rounded-md p-2 text-slate-400 hover:bg-white/5 hover:text-white md:block"
+                    className="rounded-md p-2 text-slate-400 hover:bg-white/5 hover:text-white"
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-4 w-4 fill-none stroke-current stroke-2 transition-transform ${open ? "rotate-90" : ""}`}>
                       <path d="M9 6l6 6-6 6" />
@@ -124,7 +124,7 @@ export function SideNav({ agentName }: { agentName?: string | null }) {
                 </div>
                 <div
                   id="agent-skills"
-                  className={`hidden overflow-hidden transition-all duration-300 md:grid ${open ? "md:grid-rows-[1fr] md:opacity-100" : "md:grid-rows-[0fr] md:opacity-0"}`}
+                  className={`grid overflow-hidden transition-all duration-300 ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
                 >
                   <ul className="ml-5 min-h-0 border-l border-white/10 pl-2">
                     {sub("/dashboard/agents", agentName ? `${agentName} (all skills)` : "All skills", inAgent && path === "/dashboard/agents" && !currentSkill)}

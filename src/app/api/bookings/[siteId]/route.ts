@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
+import { notifyUser } from "@/lib/push";
 import { formatWhen, freeSlots, readSettings, todayIn, addDays } from "@/lib/bookings";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { cors, planHasStore, publicSite } from "@/lib/store";
@@ -127,6 +128,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/bookings/[s
 
   const ownerEmail = (site.owner as { email: string | null } | null)?.email;
   const app = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  await notifyUser((site as { owner_id: string }).owner_id, {
+    title: `New booking: ${what}`,
+    body: `${name}, ${when}${site.name ? ` · ${site.name}` : ""}`,
+    url: `/dashboard/bookings?site=${siteId}`,
+    tag: `booking-${booking.id}`,
+  }).catch(() => 0);
   if (ownerEmail) {
     await sendEmail(
       ownerEmail,
