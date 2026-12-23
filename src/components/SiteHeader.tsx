@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/Logo";
+import { PhoneMenu } from "@/components/PhoneMenu";
 import { createClient } from "@/lib/supabase/server";
 
 const cta = "rounded-full bg-emerald px-4 py-2 font-medium text-obsidian transition hover:bg-emerald-dark";
@@ -36,6 +37,7 @@ export function SiteHeader() {
           <Suspense fallback={<SignedOutLinks />}>
             <AccountLinks />
           </Suspense>
+          <PhoneMenu />
         </nav>
       </div>
     </header>
@@ -47,7 +49,8 @@ export function SiteFooter() {
     <footer className="mt-auto border-t border-white/5">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 py-8 text-sm text-slate-400 sm:flex-row">
         <Logo />
-        <nav className="flex gap-4">
+        <nav className="flex flex-wrap justify-center gap-x-5 gap-y-3" aria-label="Footer">
+          <Link href="/pricing" className="hover:text-white">Pricing</Link>
           <Link href="/app" className="hover:text-white">Get the app</Link>
           <Link href="/help" className="hover:text-white">Help</Link>
           <Link href="/terms" className="hover:text-white">Terms</Link>

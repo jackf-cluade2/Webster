@@ -11,6 +11,7 @@
 }
 
 html {
+  color-scheme: dark;
   scroll-behavior: smooth;
 }
 
@@ -51,4 +52,20 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .working-bar > span { animation: none; width: 100%; opacity: 0.5; }
+}
+
+/* Phones: wide tables become a list of cards, each value next to its column name (data-label). */
+@media (max-width: 639px) {
+  table.stack, table.stack tbody { display: block; }
+  table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.stack tr { display: block; padding-block: 0.75rem; }
+  table.stack td { display: flex; gap: 0.75rem; padding: 0.25rem 0; overflow-wrap: anywhere; }
+  table.stack td[data-label] { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); row-gap: 0; }
+  table.stack td[data-label]::before { content: attr(data-label); color: var(--color-slate-400); grid-row: span 9; }
+  table.stack td[data-label] > * { grid-column: 2; justify-self: start; }
+}
+
+/* iPhones zoom the page when a field with small text is tapped. 16px stops that. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: 16px !important; }
 }

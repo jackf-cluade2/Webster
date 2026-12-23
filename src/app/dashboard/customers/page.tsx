@@ -51,25 +51,25 @@ export default async function CustomersPage() {
         </div>
       </div>
 
-      <div className={`${card} mt-6 overflow-x-auto`}>
+      <div className={`${card} mt-6 sm:overflow-x-auto`}>
         {customers.length ? (
-          <table className="w-full text-left text-sm">
+          <table className="stack w-full text-left text-sm">
             <thead className="text-slate-400">
               <tr><th className="py-2 pr-4">Name</th><th className="pr-4">Contact</th><th className="pr-4">Site</th><th className="pr-4">Orders</th><th className="pr-4">Bookings</th><th className="pr-4">Messages</th><th>Last seen</th></tr>
             </thead>
             <tbody className="text-slate-200">
               {customers.map((c) => (
                 <tr key={c.email} className="border-t border-white/5 align-top">
-                  <td className="py-2 pr-4 text-white">{c.name || "—"}</td>
-                  <td className="pr-4">
+                  <td data-label="Name" className="py-2 pr-4 text-white">{c.name || "—"}</td>
+                  <td data-label="Contact" className="py-2 pr-4">
                     <a href={`mailto:${c.email}`} className="break-all hover:text-emerald">{c.email}</a>
                     {c.phone && <span className="block text-xs text-slate-400">{c.phone}</span>}
                   </td>
-                  <td className="pr-4 text-slate-300">{c.sites.join(", ")}</td>
-                  <td className="pr-4">{c.orders ? `${c.orders} (${money(c.spentCents)})` : "0"}</td>
-                  <td className="pr-4">{c.bookings}</td>
-                  <td className="pr-4">{c.messages}</td>
-                  <td className="whitespace-nowrap text-slate-400">{day(c.lastSeen)}</td>
+                  <td data-label="Site" className="py-2 pr-4 text-slate-300">{c.sites.join(", ")}</td>
+                  <td data-label="Orders" className="py-2 pr-4">{c.orders ? `${c.orders} (${money(c.spentCents)})` : "0"}</td>
+                  <td data-label="Bookings" className="py-2 pr-4">{c.bookings}</td>
+                  <td data-label="Messages" className="py-2 pr-4">{c.messages}</td>
+                  <td data-label="Last seen" className="py-2 whitespace-nowrap text-slate-400">{day(c.lastSeen)}</td>
                 </tr>
               ))}
             </tbody>
