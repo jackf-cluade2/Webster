@@ -1,12 +1,8 @@
 "use server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
-
-function safeNext(value: FormDataEntryValue | null) {
-  const next = String(value ?? "");
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
-}
 
 async function origin() {
   return process.env.NEXT_PUBLIC_APP_URL || (await headers()).get("origin") || "";

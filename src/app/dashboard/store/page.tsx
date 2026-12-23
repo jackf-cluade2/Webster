@@ -50,7 +50,7 @@ export default async function StorePage({ searchParams }: PageProps<"/dashboard/
     <DashboardShell>
       <h1 className="text-3xl font-bold text-white">Online store</h1>
       <p className="mt-2 max-w-2xl text-slate-400">
-        Sell products right on your website. Customers pay by card, the money goes to your own Stripe account and is paid out to your bank. Webster takes no cut.
+        Sell products right on your website. Customers pay by card, the money goes to your own Stripe account and is paid out to your bank. Webster takes no cut; Stripe&apos;s normal card fee applies.
       </p>
       <div className="mt-6"><Notice error={str(sp.error)} saved={str(sp.saved)} /></div>
       {!site ? (
@@ -234,7 +234,7 @@ async function StoreForSite({ site, sites, owner, me }: { site: Record<string, a
                   {owner && (
                     <form action="/api/store/connect" method="post" className="mt-3">
                       <input type="hidden" name="action" value="dashboard" />
-                      <button className={ghostBtn}>Open my Stripe payouts</button>
+                      <button className={ghostBtn}>Open my Stripe account</button>
                     </form>
                   )}
                 </>

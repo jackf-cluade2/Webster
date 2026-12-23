@@ -70,8 +70,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/store/[site
           },
         },
       ],
-      // Destination charge: the customer pays the business; Stripe pays it out to the owner's bank.
-      payment_intent_data: { transfer_data: { destination: store.account }, description: `${store.site.name}: ${product.name} (${delivery ? "delivery" : "pickup"})` },
+      payment_intent_data: { description: `${store.site.name}: ${product.name} (${delivery ? "delivery" : "pickup"})` },
       phone_number_collection: { enabled: true },
       ...(delivery
         ? {
@@ -83,7 +82,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/store/[site
       success_url: `${returnTo}?order=thanks`,
       cancel_url: returnTo,
       metadata: { kind: "store_order", site_id: siteId, product_id: product.id, quantity: String(quantity), fulfillment: delivery ? "delivery" : "pickup" },
-    });
+    },
+    // A direct charge on the business's own Stripe account: it gets the money, pays Stripe's card fee and handles refunds.
+    { stripeAccount: store.account });
     return NextResponse.json({ url: session.url }, { headers: cors });
   } catch (err) {
     console.error("Store checkout failed", siteId, err);

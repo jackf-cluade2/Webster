@@ -16,11 +16,11 @@ Webster builds websites for business owners with an AI agent, then refreshes the
 | Payments | `src/app/api/checkout`, `src/app/api/stripe/webhook` |
 | Hosting customer sites | `src/app/s/[slug]`, `src/app/hosted/[host]`, `src/lib/domains.ts` |
 | Website ownership (handovers) | `src/lib/transfers.ts`, `src/app/dashboard/account` (Website ownership), `src/app/transfer/[token]` |
-| Legal pages (placeholders) | `src/app/terms`, `src/app/privacy`, `src/app/refunds` |
+| Legal pages | `src/content/legal.ts`; company details come from settings (`src/lib/legal-details.ts`) |
 | Checkout tick boxes (auto-renewal, start now) | `src/app/checkout/[plan]`, `src/lib/consent.ts` |
 | Billing and settings: cancel plan, refund request, export | `src/app/dashboard/account`, `src/app/api/account/export` |
 | Customer emails and reminders | `src/lib/emails.ts`, `src/app/api/cron/reminders` |
-| Database schema | `supabase/migrations/0001_init.sql` |
+| Database schema | `supabase/migrations` (run them all, in order) |
 
 ## Plans
 
@@ -42,11 +42,24 @@ Every plan has unlimited AI requests under fair use (no packs, no counters shown
 ## Run it locally
 
 1. `npm install`
-2. Create a Supabase project, then run `supabase/migrations/0001_init.sql` in its SQL editor.
+2. Create a Supabase project, then run every file in `supabase/migrations` in its SQL editor, in number order (0001 to 0009).
 3. In Stripe (test mode) create four products: Standard as a **recurring monthly** $36 price, the other three as **one-time** prices. Copy the price IDs.
 4. `cp .env.example .env.local` and fill in the values.
 5. Forward Stripe webhooks while developing: `stripe listen --forward-to localhost:3000/api/stripe/webhook` and put the printed secret in `STRIPE_WEBHOOK_SECRET`.
 6. `npm run dev` and open http://localhost:3000.
+
+## Going live
+
+Open `/dashboard/admin` as staff (`ADMIN_EMAILS`): **Ready to launch?** lists every setting that is missing and checks each Stripe price against the plan. It can't see these, so do them by hand:
+
+1. **Supabase > Authentication > URL Configuration**: set the Site URL to the real address and add `https://<your domain>/auth/callback**` to the redirect URLs.
+2. **Supabase > Authentication > SMTP**: send through Resend. Supabase's built-in email is for testing only and sends just a few emails an hour.
+3. **Emails from Supabase** (Authentication > Email Templates). Links in this form work on any device; the standard ones only work in the browser that asked for them.
+   - Confirm signup: `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`
+   - Reset password: `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery`
+4. **Stripe webhook** at `/api/stripe/webhook`: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`. Add the second, Connected-accounts webhook described under Online store.
+5. **Stripe > Settings > Billing > Customer portal**: switch it on, or "Update card and see receipts" fails.
+6. **Claude and OpenAI**: set a monthly spending limit in each console.
 
 ## How customer sites are hosted
 
@@ -62,7 +75,7 @@ Pages are served with a CSP sandbox so a site's scripts can't touch Webster's ow
 
 - **Photos and logo**: owners upload straight to the public Supabase Storage bucket `site-media` (8 MB, JPG/PNG/WebP/GIF, 60 per site). The agent gets each photo's URL and the owner's description.
 - **Pages**: About, Services, Gallery, Contact and FAQ, picked per site. Shop and Book pages are added when the store or bookings are on.
-- **Online store** (Professional and Unlimited): products in `products`, payments through Stripe Connect Express destination charges, so the money goes to the owner's own Stripe account and Webster takes no fee. Orders arrive by the `checkout.session.completed` webhook. Enable Connect in the Stripe dashboard and add a Connected-accounts webhook for `account.updated` (secret in `STRIPE_CONNECT_WEBHOOK_SECRET`).
+- **Online store** (Professional and Unlimited): products in `products`, payments are direct charges on the owner's own (Standard) Stripe account, so the owner gets the money and pays Stripe's card fee, and Webster takes no cut. Enable Connect in the Stripe dashboard and add a Connected-accounts webhook for `account.updated`, `account.application.deauthorized`, `checkout.session.completed` and `checkout.session.async_payment_succeeded` (secret in `STRIPE_CONNECT_WEBHOOK_SECRET`).
 - **Bookings** (Professional and Unlimited): services, weekly hours and time zone per site; customers only see free times; double bookings are blocked by a unique index.
 - Customer sites mark where these go with `<div data-webster-store>` and `<div data-webster-booking>`; the served page fills them in.
 
@@ -79,7 +92,7 @@ On Professional and Unlimited, the monthly cron makes a brand-new design instead
 
 ## Monthly refresh
 
-Vercel Cron calls `/api/cron/monthly-refresh` daily. It prepares a refresh for up to 5 live sites that haven't been refreshed in 30 days and whose owner's plan is still active. The refresh is saved as a draft and the owner gets an email; nothing goes live until they press **Publish refresh**. Every published version is saved, so owners can restore an older one.
+Vercel Cron calls `/api/cron/monthly-refresh` every hour. It prepares a refresh for up to 5 live sites that haven't been refreshed in 30 days and whose owner's plan is still active. The refresh is saved as a draft and the owner gets an email; nothing goes live until they press **Publish refresh**. Every published version is saved, so owners can restore an older one.
 
 ## One AI agent with skills
 
@@ -119,9 +132,10 @@ These match the draft Terms, Privacy and Refund policies:
 - **Billing > Cancel plan** cancels online in one step. **Billing > Request a refund** logs the request and emails support.
 - `/api/cron/reminders` (hourly) emails a reminder 24 hours before a trial ends and 14 days before a one-time plan ends. Hourly cron needs a Vercel Pro plan.
 - **Website ownership** in Billing and settings: hand one or many sites to a client's email with a personal note. The client sees a live preview, then accepts (creating a free account if needed) or declines. Links last 7 days, the client gets a reminder 2 days before, and the sender can resend or cancel any time. Pages, version history and domain move with no downtime, and both sides get a receipt.
-- **Settings > Export** downloads all of a customer's data as JSON.
+- **Settings > Your data** downloads all of a customer's data as JSON, or deletes the account: billing is stopped first, then the sites, files and customer lists are removed. Consent records are kept for 3 years.
+- A failed payment, a cancellation and a year on Standard each send the customer an email.
 - The agent is labeled as an AI everywhere it appears, and the site editor reminds owners to check AI-written facts.
 - The agent is told never to invent reviews, testimonials, ratings, awards or statistics.
 - Webster only sets essential cookies; a notice says so. If analytics are added later, this must become an opt-in banner.
 
-Still to do by hand: email customers 7–30 days before any price change, and have a lawyer review the policies before launch.
+Still to do by hand: email customers 7–30 days before any price change.

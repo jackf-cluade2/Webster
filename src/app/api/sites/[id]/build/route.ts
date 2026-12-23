@@ -6,6 +6,7 @@ import { loadMedia } from "@/lib/media";
 import { PAGE_OPTIONS } from "@/lib/pages";
 import { parsePins, pinsSummary, pinsToNotes } from "@/lib/pins";
 import { redesignDue, type SiteLike } from "@/lib/redesign";
+import { BUILD_LIMIT_MS } from "@/lib/site-status";
 import { canBuild, siteRole } from "@/lib/access";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
@@ -72,23 +73,34 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
   }
   const current: string | null = draft ? stripChangesNote(draft) : site.html;
 
-  await db.from("sites").update({ status: "building" }).eq("id", id);
+  // One update at a time: a second one would start from the old version and undo the first. One that was cut off doesn't count.
+  const cutOff = new Date(Date.now() - BUILD_LIMIT_MS).toISOString();
+  const { data: claimed } = await db
+    .from("sites")
+    .update({ status: "building", building_since: new Date().toISOString() })
+    .eq("id", id)
+    .or(`status.neq.building,building_since.is.null,building_since.lt.${cutOff}`)
+    .select("id");
+  if (!claimed?.length) {
+    const message = `${profile.agent_name} is already working on this site. Try again when that's done.`;
+    return NextResponse.redirect(new URL(`/dashboard/sites/${id}?error=${encodeURIComponent(message)}`, request.url), 303);
+  }
 
   try {
     const raw = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: id, kind: reason }, () =>
       current ? refreshSite(profile.agent_name, brief, current, agentNotes, customize ? "customize" : "edit") : buildSite(profile.agent_name, brief),
     );
     if (review) {
-      await db.from("sites").update({ status: "live", pending_html: raw, pending_kind: "edit", pending_created_at: new Date().toISOString() }).eq("id", id);
+      await db.from("sites").update({ status: "live", building_since: null, pending_html: raw, pending_kind: "edit", pending_created_at: new Date().toISOString() }).eq("id", id);
       return NextResponse.redirect(new URL(`/dashboard/sites/${id}?saved=draft`, request.url), 303);
     }
     const changes = changesFromHtml(raw);
     const html = stripChangesNote(raw);
     const now = new Date().toISOString();
-    await db.from("sites").update({ html, status: "live", updated_at: now, last_refreshed_at: now }).eq("id", id);
+    await db.from("sites").update({ html, status: "live", building_since: null, updated_at: now, last_refreshed_at: now }).eq("id", id);
     await db.from("site_versions").insert({ site_id: id, html, reason, note: site.html ? [notes && `You asked: ${notes.replace(/\s+/g, " ").slice(0, 120)}`, ...pinsSummary(pins), ...changes].filter(Boolean).join(" | ") : changes.join(" | ") || "First version of the site" });
   } catch (err) {
-    await db.from("sites").update({ status: site.html ? "live" : "error" }).eq("id", id);
+    await db.from("sites").update({ status: site.html ? "live" : "error", building_since: null }).eq("id", id);
     console.error("Agent build failed", id, err);
     const message = friendlyAgentError(err);
     return NextResponse.redirect(new URL(`/dashboard/sites/${id}?error=${encodeURIComponent(message)}`, request.url), 303);

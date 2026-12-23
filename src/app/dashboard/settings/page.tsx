@@ -6,7 +6,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { displayName } from "@/lib/agent-name";
 import { getPlan } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
-import { saveCompany, saveName } from "./actions";
+import { deleteAccount, saveCompany, saveName } from "./actions";
 import { NotificationSettings } from "@/components/AppInstall";
 
 export const metadata = { title: "Settings · Webster" };
@@ -144,6 +144,19 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
                   <Link href="/refunds" className="text-emerald hover:underline">Refund Policy</Link>
                 </p>
               </div>
+            </div>
+            <div className={row}>
+              <details className="w-full">
+                <summary className="cursor-pointer font-medium text-white">Delete my account</summary>
+                <form action={deleteAccount} className="mt-3 max-w-xl space-y-3 rounded-lg border border-red-500/30 bg-red-500/5 p-4 text-sm text-slate-300">
+                  <p>This takes all your websites offline and deletes them, your customers list and your agent&apos;s conversations. It stops every charge. It can&apos;t be undone, and unused time isn&apos;t refunded, so download your data or hand over your websites first.</p>
+                  <label className="block">
+                    Type DELETE to confirm
+                    <input name="confirm" required autoComplete="off" className={input} />
+                  </label>
+                  <SubmitButton pendingText="Deleting…" className="rounded-full bg-red-500/80 px-4 py-1.5 text-white hover:bg-red-500">Delete my account for good</SubmitButton>
+                </form>
+              </details>
             </div>
           </div>
         </section>

@@ -795,8 +795,10 @@ try {
   const buy = await fetch(`${APP}/api/store/${lfId}`, { method: "POST", body: new URLSearchParams({ product: products.products[0].id, quantity: "2" }) });
   const buyJson = await buy.json();
   check(buy.status === 200 && !!buyJson.url, "Buy now opens a Stripe checkout", JSON.stringify(buyJson).slice(0, 160));
-  await webhook({ id: "evt_order", type: "checkout.session.completed", data: { object: { id: "cs_store_1", object: "checkout.session", mode: "payment", amount_total: 1700, currency: "usd", customer_details: { email: "buyer@example.com", name: "Bea Buyer" }, metadata: { kind: "store_order", site_id: lfId, product_id: products.products[0].id, quantity: "2" } } } });
-  await webhook({ id: "evt_order_again", type: "checkout.session.completed", data: { object: { id: "cs_store_1", object: "checkout.session", mode: "payment", amount_total: 1700, currency: "usd", customer_details: { email: "buyer@example.com", name: "Bea Buyer" }, metadata: { kind: "store_order", site_id: lfId, product_id: products.products[0].id, quantity: "2" } } } });
+  await webhook({ id: "evt_order", type: "checkout.session.completed", account: connectId, data: { object: { id: "cs_store_1", object: "checkout.session", mode: "payment", amount_total: 1700, currency: "usd", customer_details: { email: "buyer@example.com", name: "Bea Buyer" }, metadata: { kind: "store_order", site_id: lfId, product_id: products.products[0].id, quantity: "2" } } } });
+  await webhook({ id: "evt_order_again", type: "checkout.session.completed", account: connectId, data: { object: { id: "cs_store_1", object: "checkout.session", mode: "payment", amount_total: 1700, currency: "usd", customer_details: { email: "buyer@example.com", name: "Bea Buyer" }, metadata: { kind: "store_order", site_id: lfId, product_id: products.products[0].id, quantity: "2" } } } });
+  check(mockLog().includes(`STRIPE /v1/checkout/sessions account=${connectId}`) && !mockLog().includes("transfer_data"), "Shoppers pay on the business's own Stripe account, so its card fees aren't Webster's");
+  await webhook({ id: "evt_order_fake", type: "checkout.session.completed", account: "acct_somebody_else", data: { object: { id: "cs_store_fake", object: "checkout.session", mode: "payment", amount_total: 1700, currency: "usd", metadata: { kind: "store_order", site_id: lfId, quantity: "1" } } } });
   check(sql(`select count(*) from orders where site_id='${lfId}'`) === "1" && sql(`select count(*) from leads where site_id='${lfId}' and kind='order'`) === "1", "Paid order is saved once and lands in Leads");
   check(/to=buyer@example.com/.test(mockLog()), "Buyer gets a receipt email from the business");
   await page.goto(`${APP}/dashboard/store?site=${lfId}`);
@@ -985,6 +987,93 @@ try {
   check(health.status === 200 && (await health.json()).ok === true, "Health check reports the app is up");
   await page.goto(`${APP}/dashboard/admin`);
   check((await page.locator("[data-cost-by-kind]").count()) === 1, "Staff page shows average AI cost per job");
+
+  // 13b. Launch safety: who can write what, payments, and links from emails
+  check((await page.locator("[data-launch-check] li[data-ok=false]:has-text('Policy pages')").count()) === 1 && (await page.locator("[data-launch-check] li:has-text('Stripe takes real payments'):has-text('Test key')").count()) === 1, "Staff page lists what's still missing before launch");
+  await page.locator("[data-launch-check]").scrollIntoViewIfNeeded();
+  await shot("46-launch-check");
+  const settings = Object.fromEntries(fs.readFileSync(".env.local", "utf8").split("\n").filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).replace(/^"|"$/g, "")]));
+  const supa = settings.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = settings.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const auth = (path, body, key = anon) => fetch(`${supa}/auth/v1/${path}`, { method: "POST", headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+  const second = await auth("signup", { email: "second@webster.test", password: "correct-horse-9", data: { terms_accepted_at: new Date().toISOString(), terms_version: "2026-12" } });
+  const secondId = second.user.id;
+  const direct = (method, path, body) => fetch(`${supa}/rest/v1/${path}`, { method, headers: { apikey: anon, authorization: `Bearer ${second.access_token}`, "content-type": "application/json" }, body: body && JSON.stringify(body) }).then((r) => r.status);
+  sql(`insert into sites (owner_id, name, slug, industry, description) values ('${secondId}', 'Second Shop', 'second-shop', 'Test', 'Test')`);
+  const wrote = [
+    await direct("PATCH", `sites?slug=eq.second-shop`, { billed_to: userId, custom_domain: "stolen.example" }),
+    await direct("POST", "sites", { owner_id: secondId, name: "Free", slug: "free-site", industry: "x", description: "x" }),
+    await direct("DELETE", "sites?slug=eq.second-shop"),
+    await direct("PATCH", `profiles?id=eq.${secondId}`, { plan: "unlimited" }),
+    await direct("POST", "rpc/record_plan_purchase", { p_session: "x", p_user: secondId, p_plan: "unlimited", p_months: 12 }),
+  ];
+  check(wrote.every((c) => c >= 400) && sql(`select count(*), count(billed_to), count(custom_domain) from sites where owner_id='${secondId}'`) === "1|0|0" && sql(`select coalesce(plan,'none') from profiles where id='${secondId}'`) === "none", "A signed-in customer can't skip the plan, limit and billing checks by writing to the database", wrote.join(", "));
+  const cronTries = await Promise.all(["monthly-refresh", "monthly-reports", "reminders"].flatMap((c) => [undefined, "Bearer undefined", "Bearer "].map((authorization) => fetch(`${APP}/api/cron/${c}`, { headers: authorization ? { authorization } : {} }).then((r) => r.status))));
+  check(cronTries.every((c) => c === 401), "Only the scheduler can start the daily and hourly jobs");
+
+  // Payments: money that hasn't arrived, other people's Stripe accounts, renewing early, repeats
+  const secondPaid = (id, planId, extra = {}, type = "checkout.session.completed", account) => webhook({ id: "evt_" + id + Math.random(), object: "event", type, ...(account ? { account } : {}), data: { object: { id: "cs_" + id, object: "checkout.session", mode: "payment", metadata: { user_id: secondId, plan: planId }, ...extra } } });
+  const secondPlan = () => sql(`select coalesce(plan,'none') || ' ' || coalesce(round(extract(epoch from plan_expires_at - now()) / 86400)::text, '-') from profiles where id='${secondId}'`);
+  await secondPaid("later", "advanced", { payment_status: "unpaid" });
+  const unpaid = secondPlan();
+  await secondPaid("fake", "unlimited", { payment_status: "paid" }, "checkout.session.completed", connectId);
+  check(unpaid === "none -" && secondPlan() === "none -", "No plan until the money arrives, and never from a customer's own Stripe account");
+  await secondPaid("later", "advanced", { payment_status: "paid" }, "checkout.session.async_payment_succeeded");
+  const first = Number(secondPlan().split(" ")[1]);
+  await secondPaid("renew", "advanced", { payment_status: "paid" });
+  await secondPaid("renew", "advanced", { payment_status: "paid" });
+  const renewed = Number(secondPlan().split(" ")[1]);
+  check(first >= 180 && first <= 185 && renewed >= first + 180 && renewed <= first + 185, "Renewing early adds the new months to the end, once", `${first} then ${renewed} days`);
+  check((await secondPaid("nobody", "advanced", { payment_status: "paid", metadata: { user_id: "00000000-0000-0000-0000-000000000000", plan: "advanced" } })) === 500, "A payment that can't be saved is sent again by Stripe");
+
+  const other = await browser.newContext();
+  const op = await other.newPage();
+  op.setDefaultTimeout(20000);
+  await op.goto(`${APP}/auth/callback?code=not-a-real-code&next=/dashboard`);
+  check(op.url().includes("/login") && (await op.locator("text=If you just confirmed your email").count()) === 1, "A confirmation link opened in another browser explains what to do");
+  const link = await auth("admin/generate_link", { type: "recovery", email: "second@webster.test" }, settings.SUPABASE_SERVICE_ROLE_KEY);
+  await op.goto(`${APP}/auth/callback?token_hash=${link.hashed_token}&type=recovery&next=/dashboard/password`);
+  check(op.url().endsWith("/dashboard/password"), "A password reset link works on any device", op.url());
+  await op.goto(`${APP}/checkout/advanced`);
+  check(/added to the end/.test((await op.locator("[data-plan-change]").textContent()) ?? ""), "Checkout says that renewing early keeps the days you have");
+  await op.goto(`${APP}/checkout/standard`);
+  check((await op.locator("button:has-text('Continue to payment')").count()) === 1 && (await op.locator("text=/after my 3-day free trial/").count()) === 0, "The free trial is for new customers only");
+  sql(`update profiles set plan='standard', plan_status='active', plan_expires_at=null, stripe_subscription_id='sub_second' where id='${secondId}'`);
+  await op.goto(`${APP}/checkout/standard`);
+  const again = await op.request.post(`${APP}/api/checkout`, { form: { plan: "standard", auto_renewal: "on", start_now: "on" }, maxRedirects: 0 });
+  check((await op.locator("[data-already-paying]").count()) === 1 && /\/dashboard\/account\?error=/.test(again.headers().location ?? ""), "Nobody can buy the monthly plan twice", again.headers().location);
+  const guest = await fetch(`${APP}/api/checkout`, { method: "POST", redirect: "manual", body: new URLSearchParams({ plan: "standard", claim: "abcdefgh1234" }) });
+  check(decodeURIComponent(guest.headers.get("location") ?? "").includes("next=/checkout/standard?claim=abcdefgh1234"), "Claiming a preview is remembered while signing up", guest.headers.get("location"));
+
+  // Two updates at once, and a line of ended plans in front of a paying customer
+  sql(`update sites set status='building', building_since=now() where id='${lfId}'`);
+  const busy = await page.request.post(`${APP}/api/sites/${lfId}/build`, { form: { notes: "x" }, maxRedirects: 0 });
+  check(/already%20working/.test(busy.headers().location ?? ""), "A second update waits until the first is done", busy.headers().location);
+  sql(`update sites set building_since=now() - interval '20 minutes' where id='${lfId}'`);
+  await cron("/api/cron/reminders");
+  check(sql(`select status from sites where id='${lfId}'`) === "live", "An update that was cut off doesn't lock the site");
+  sql(`update profiles set plan_status='canceled' where id='${secondId}'`);
+  sql(`insert into sites (owner_id, name, slug, industry, description, status, html, last_refreshed_at) select '${secondId}', 'Ended ' || g, 'ended-' || g, 'Test', 'Test', 'live', '<html></html>', now() - interval '90 days' from generate_series(1, 30) g`);
+  sql(`update sites set pending_html=null, last_refreshed_at=now() - interval '40 days' where id='${lfId}'`);
+  await cron("/api/cron/monthly-refresh");
+  check(sql(`select pending_html is not null from sites where id='${lfId}'`) === "t" && sql(`select count(*) from sites where slug like 'ended-%' and pending_html is not null`) === "0", "Sites with ended plans don't hold up paying customers' monthly refresh");
+  sql(`update sites set pending_html=null where id='${lfId}'`);
+
+  // Deleting an account stops billing and removes everything except the proof of consent
+  sql(`update profiles set stripe_subscription_id='sub_outage' where id='${secondId}'`);
+  const tryDelete = async () => {
+    await op.goto(`${APP}/dashboard/settings`);
+    await op.click("summary:has-text('Delete my account')");
+    await op.fill("input[name=confirm]", "delete");
+    await op.click("button:has-text('Delete my account for good')");
+    await op.waitForURL(/error=|check=deleted/);
+  };
+  await tryDelete();
+  check(op.url().includes("error=") && sql(`select count(*) from profiles where id='${secondId}'`) === "1", "An account isn't deleted while its billing can't be stopped");
+  sql(`update profiles set stripe_subscription_id='sub_second' where id='${secondId}'`);
+  await tryDelete();
+  check(op.url().includes("check=deleted") && sql(`select (select count(*) from auth.users where id='${secondId}') + (select count(*) from sites where owner_id='${secondId}')`) === "0" && sql(`select count(*) > 0 and bool_and(email = 'second@webster.test') from consents where user_id='${secondId}'`) === "t", "Customers can delete their account and all their websites");
+  await other.close();
 
   // 14. Mobile view of the home page
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });

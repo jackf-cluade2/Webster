@@ -11,6 +11,8 @@ import { extractFacts, fetchPage, PreviewError } from "@/lib/preview";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 const ANON_PER_DAY = 2;
+/** Free previews a day for everyone without an account together, so a flood of visitors can't run up the AI bill. */
+const ANON_TOTAL_PER_DAY = Number(process.env.FREE_PREVIEWS_PER_DAY) || 100;
 
 /** Builds a free redesign preview from any public website address. */
 export async function createPreview(formData: FormData) {
@@ -36,6 +38,11 @@ export async function createPreview(formData: FormData) {
     : await db.from("previews").select("id", { count: "exact", head: true }).eq("ip", ip).is("created_by", null).gte("created_at", since);
   if ((count ?? 0) >= limit) {
     fail(user ? `You've made ${limit} previews today. More tomorrow, or upgrade for more.` : "You've used today's free previews. Sign up to make more.");
+  }
+
+  if (!user) {
+    const { count: total } = await db.from("previews").select("id", { count: "exact", head: true }).is("created_by", null).gte("created_at", since);
+    if ((total ?? 0) >= ANON_TOTAL_PER_DAY) fail("Free previews are used up for today. Create an account to make yours now, or come back tomorrow.");
   }
 
   let page: { url: string; html: string };

@@ -6,11 +6,13 @@ import { notifyUser } from "@/lib/push";
 import type { createServiceClient } from "@/lib/supabase/server";
 
 /** Saves a paid store order once, tells the owner, thanks the buyer and adds it to the leads inbox and reports. */
-export async function recordStoreOrder(db: ReturnType<typeof createServiceClient>, s: Stripe.Checkout.Session) {
+export async function recordStoreOrder(db: ReturnType<typeof createServiceClient>, s: Stripe.Checkout.Session, account: string) {
   const siteId = s.metadata?.site_id;
   if (!siteId) return;
-  const { data: site } = await db.from("sites").select("id, name, owner_id, owner:profiles!sites_owner_id_fkey(email)").eq("id", siteId).maybeSingle();
+  const { data: site } = await db.from("sites").select("id, name, owner_id, owner:profiles!sites_owner_id_fkey(email, stripe_connect_id)").eq("id", siteId).maybeSingle();
   if (!site) return;
+  // Only the Stripe account that belongs to this site's owner can add orders to it.
+  if ((site.owner as unknown as { stripe_connect_id: string | null } | null)?.stripe_connect_id !== account) return;
   const { data: product } = await db.from("products").select("id, name").eq("id", s.metadata?.product_id ?? "").maybeSingle();
   const quantity = Math.max(1, Number(s.metadata?.quantity ?? 1));
   const amount = s.amount_total ?? 0;
@@ -38,7 +40,8 @@ export async function recordStoreOrder(db: ReturnType<typeof createServiceClient
     delivery_address: address,
     customer_phone: phone,
   });
-  if (seen) return; // Stripe retried an event we already handled.
+  if (seen?.code === "23505") return; // Stripe retried an event we already handled.
+  if (seen) throw new Error(seen.message);
 
   const total = money(amount, currency);
   await db.from("leads").insert({

@@ -6,6 +6,7 @@ import { sendEmail } from "@/lib/email";
 import { getPlan } from "@/lib/plans";
 import { monthName, monthOf, monthRange, pageLabel, prevMonth, siteStats } from "@/lib/reports";
 import { reportEmailHtml, rollupEmailHtml, type ReportRow } from "@/lib/report-email";
+import { isCron } from "@/lib/cron";
 import { createServiceClient } from "@/lib/supabase/server";
 
 export const maxDuration = 800;
@@ -22,7 +23,7 @@ const covers = (p: Person | null) => !!p && hasActivePlan(p) && getPlan(p.plan ?
 const brandOf = (p: Person | null) => (p && p.company_name && getPlan(p.plan ?? "")?.whiteLabel ? p.company_name : null);
 
 export async function GET(request: Request) {
-  if (request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isCron(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const db = createServiceClient();
@@ -141,12 +142,17 @@ export async function GET(request: Request) {
     .select(fields)
     .in("plan_status", ["active", "trialing"])
     .or(`weekly_tip_at.is.null,weekly_tip_at.lt.${weekAgo}`)
+    .order("weekly_tip_at", { ascending: true, nullsFirst: true })
     .limit(TIPS * 3);
   let tips = 0;
   for (const p of (tipPeople ?? []) as Person[]) {
-    if (tips >= TIPS || !hasActivePlan(p)) continue;
+    if (tips >= TIPS) break;
     const mine = all.filter((s) => s.owner_id === p.id || s.billed_to === p.id || s.helpers.some((h) => h.id === p.id));
-    if (!mine.length) continue;
+    if (!mine.length || !hasActivePlan(p)) {
+      // Nothing to say this week. Move them to the back of the line so they don't keep others from getting a tip.
+      await db.from("profiles").update({ weekly_tip_at: new Date().toISOString() }).eq("id", p.id);
+      continue;
+    }
     const stats = await siteStats(mine.map((s) => s.id), monthOf());
     const facts = mine
       .slice(0, 15)

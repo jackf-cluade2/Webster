@@ -4,6 +4,7 @@ import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { SubmitButton } from "@/components/SubmitButton";
 import { autoRenewalWording, START_NOW_WORDING } from "@/lib/consent";
 import { switchSummaryFor } from "@/lib/extra-sites";
+import { alreadyPaysMonthly, planChangeNote, termsFor, trialDaysFor } from "@/lib/billing";
 import { getPlan } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 
@@ -25,6 +26,8 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   } = await supabase.auth.getUser();
   const { data: profile } = user ? await supabase.from("profiles").select("*").eq("id", user.id).single() : { data: null };
   const switching = profile ? await switchSummaryFor(profile, plan) : null;
+  const trialDays = trialDaysFor(profile, plan);
+  const change = planChangeNote(profile, plan);
 
   return (
     <>
@@ -53,8 +56,15 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
 
           <div className="mt-6 rounded-xl bg-obsidian/60 p-4 text-sm text-slate-300">
             <p className="font-medium text-white">What you&apos;ll pay</p>
-            <p className="mt-1">{plan.terms}</p>
+            <p className="mt-1">{termsFor(plan, trialDays)}</p>
           </div>
+
+          {change && (
+            <div data-plan-change className="mt-4 rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-slate-200">
+              <p className="font-medium text-white">Your plan now</p>
+              <p className="mt-1">{change}</p>
+            </div>
+          )}
 
           {switching && (
             <div data-switch className="mt-4 rounded-xl border border-amber-300/30 bg-amber-300/10 p-4 text-sm text-slate-200">
@@ -67,13 +77,20 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
             <p role="alert" className="mt-6 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">{error}</p>
           )}
 
+          {alreadyPaysMonthly(profile, plan) ? (
+            <div data-already-paying className="mt-6 rounded-xl bg-emerald/10 p-4 text-sm text-slate-200">
+              <p className="font-medium text-white">You already have {plan.name}</p>
+              <p className="mt-1">There&apos;s nothing more to buy. Update your card or cancel in Billing.</p>
+              <Link href="/dashboard/account" className="mt-3 inline-block rounded-full bg-emerald px-5 py-2 font-medium text-obsidian transition hover:bg-emerald-dark">Go to Billing</Link>
+            </div>
+          ) : (
           <form action="/api/checkout" method="post" className="mt-6 space-y-4">
             <input type="hidden" name="plan" value={plan.id} />
             {claimToken && <input type="hidden" name="claim" value={claimToken} />}
             {plan.billing === "monthly" && (
               <label className="flex items-start gap-3 text-sm text-slate-300">
                 <input type="checkbox" name="auto_renewal" required className="mt-1 shrink-0 self-start accent-emerald" />
-                <span>{autoRenewalWording(plan)}</span>
+                <span>{autoRenewalWording({ ...plan, trialDays })}</span>
               </label>
             )}
             <label className="flex items-start gap-3 text-sm text-slate-300">
@@ -84,7 +101,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
               pendingText="Opening secure checkout…"
               className="w-full rounded-full bg-emerald px-4 py-3 font-medium text-obsidian transition hover:bg-emerald-dark"
             >
-              {plan.trialDays ? `Start my ${plan.trialDays}-day free trial` : `Continue to payment`}
+              {trialDays ? `Start my ${trialDays}-day free trial` : `Continue to payment`}
             </SubmitButton>
             <p className="text-center text-xs text-slate-500">
               Payments are processed securely by Stripe. See our{" "}
@@ -93,6 +110,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
               <Link href="/privacy" className="underline hover:text-white">Privacy Policy</Link>.
             </p>
           </form>
+          )}
         </div>
       </main>
       <SiteFooter />

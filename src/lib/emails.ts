@@ -55,3 +55,33 @@ export function sendPlanEndingReminder(to: string, plan: Plan, expires: Date) {
 <p>To keep your sites updating after that date, <a href="${app()}/pricing">choose a plan</a>. You can also <a href="${app()}/dashboard/account">download your data</a> at any time.</p>`),
   );
 }
+
+export function sendPaymentFailed(to: string, plan: Plan) {
+  return sendEmail(
+    to,
+    "Your Webster payment didn't go through",
+    layout(`<h2>We couldn't charge your card</h2>
+<p>The $${plan.price} payment for your ${plan.name} plan didn't go through. Your websites stay online, but your agent's updates are paused until it does.</p>
+<p><a href="${app()}/dashboard/account">Update your card in Billing</a>. We'll try the payment again automatically.</p>`),
+  );
+}
+
+export function sendCancelConfirmation(to: string, plan: Plan, until: Date | null) {
+  return sendEmail(
+    to,
+    `Your Webster ${plan.name} plan is canceled`,
+    layout(`<h2>Your plan is canceled</h2>
+<p>We won't charge you again. ${until ? `You keep full access until <strong>${fmt(until)}</strong>.` : ""}</p>
+<p>Changed your mind? You can keep your plan any time before then in <a href="${app()}/dashboard/account">Billing</a>.</p>`),
+  );
+}
+
+export function sendYearlyRenewalReminder(to: string, plan: Plan) {
+  return sendEmail(
+    to,
+    `A yearly reminder about your Webster ${plan.name} plan`,
+    layout(`<h2>Your plan renews every month</h2>
+<p>Your ${plan.name} plan costs <strong>$${plan.price}</strong> a month and renews until you cancel. There's nothing you need to do to keep it.</p>
+<p>To cancel, open <a href="${app()}/dashboard/account">Billing</a> and choose Cancel plan.</p>`),
+  );
+}
