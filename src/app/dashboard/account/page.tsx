@@ -107,14 +107,16 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
             {!active && (
               <Link href="/pricing" className={primaryBtn}>Choose a plan</Link>
             )}
-            {monthly && active && !profile.cancel_at_period_end && (
+            {monthly && (active || profile.plan_status === "past_due") && !profile.cancel_at_period_end && (
               <details className="w-full">
                 <summary className={`${ghostBtn} inline-block cursor-pointer list-none`}>Cancel plan</summary>
                 <form action={cancelPlan} className="mt-3 rounded-lg border border-white/10 bg-obsidian/60 p-4 text-sm text-slate-300">
                   <p>
                     {trialing
                       ? "You won't be charged. Your trial stays active until it ends."
-                      : `You won't be charged again. You keep full access until ${fmt(profile.current_period_end)}.`}
+                      : active
+                        ? `You won't be charged again. You keep full access until ${fmt(profile.current_period_end)}.`
+                        : "Your plan ends and we won't start another month."}
                   </p>
                   <SubmitButton pendingText="Canceling…" className="mt-3 rounded-full bg-red-500/80 px-4 py-1.5 text-white hover:bg-red-500">
                     Yes, cancel my plan

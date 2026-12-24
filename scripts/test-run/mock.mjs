@@ -100,6 +100,7 @@ http.createServer((req, res) => {
         res.writeHead(500, { "content-type": "application/json" });
         return res.end(JSON.stringify({ error: { type: "api_error", message: "Stripe is having problems" } }));
       }
+      if (req.method === "POST") log("STRIPE", req.url, "account=" + (req.headers["stripe-account"] ?? "none"), "body=" + body.slice(0, 1500));
       const up = http.request({ host: "localhost", port: 12111, path: req.url, method: req.method, headers: req.headers }, (r) => {
         res.writeHead(r.statusCode, r.headers);
         r.pipe(res);

@@ -12,3 +12,6 @@ export function statusOf(status: string, offline = false) {
 
 /** Marks an undo in a site's history, so the button can offer to bring the change back. */
 export const UNDO_NOTE = "Undid the last change";
+
+/** The longest an update can run (the server stops it at 800 seconds). After this, "Building" means it was cut off. */
+export const BUILD_LIMIT_MS = 15 * 60 * 1000;

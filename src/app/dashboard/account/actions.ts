@@ -1,6 +1,8 @@
 "use server";
 import { redirect } from "next/navigation";
 import { escapeHtml, sendEmail } from "@/lib/email";
+import { sendCancelConfirmation } from "@/lib/emails";
+import { getPlan } from "@/lib/plans";
 import { reportError } from "@/lib/report-error";
 import { getStripe } from "@/lib/stripe";
 import { hasActivePlan } from "@/lib/billing";
@@ -26,6 +28,9 @@ export async function cancelPlan() {
   if (!profile.stripe_subscription_id) done("error=" + encodeURIComponent("You don't have a monthly plan to cancel."));
   await getStripe().subscriptions.update(profile.stripe_subscription_id, { cancel_at_period_end: true });
   await createServiceClient().from("profiles").update({ cancel_at_period_end: true }).eq("id", profile.id);
+  const plan = getPlan(profile.plan ?? "");
+  const until = profile.plan_status === "trialing" ? profile.trial_ends_at : profile.current_period_end;
+  if (plan && profile.email) await sendCancelConfirmation(profile.email, plan, until ? new Date(until) : null);
   done("saved=canceled");
 }
 

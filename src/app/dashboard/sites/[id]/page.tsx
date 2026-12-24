@@ -439,7 +439,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
             <>
               <p className="mt-2 text-sm text-slate-300">{site.custom_domain}</p>
               <p className="mt-2 text-xs text-slate-400">
-                At your domain provider, add an A record for @ pointing to 76.76.21.21, or a CNAME for www pointing to cname.vercel-dns.com.
+                At your domain provider, add two records: an A record for @ pointing to 76.76.21.21, and a CNAME for www pointing to cname.vercel-dns.com.
               </p>
               <form action={removeCustomDomain} className="mt-3">
                 <input type="hidden" name="site_id" value={site.id} />

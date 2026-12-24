@@ -227,7 +227,7 @@ try {
 
   // 5. A customer pays for a store order
   const product = sql(`select id from products where site_id='${cakes}' limit 1`);
-  const payload = JSON.stringify({ id: "evt_app_" + crypto.randomUUID(), object: "event", type: "checkout.session.completed", api_version: "2025-01-01", created: 1, livemode: false, pending_webhooks: 0, request: null, data: { object: { id: "cs_app_" + crypto.randomUUID(), object: "checkout.session", mode: "payment", amount_total: 2550, currency: "usd", customer_details: { email: "sam@example.com", name: "Sam Lee" }, metadata: { kind: "store_order", site_id: cakes, product_id: product, quantity: "3", fulfillment: "pickup" } } } });
+  const payload = JSON.stringify({ id: "evt_app_" + crypto.randomUUID(), object: "event", type: "checkout.session.completed", account: sql(`select p.stripe_connect_id from sites s join profiles p on p.id = s.owner_id where s.id='${cakes}'`), api_version: "2025-01-01", created: 1, livemode: false, pending_webhooks: 0, request: null, data: { object: { id: "cs_app_" + crypto.randomUUID(), object: "checkout.session", mode: "payment", amount_total: 2550, currency: "usd", customer_details: { email: "sam@example.com", name: "Sam Lee" }, metadata: { kind: "store_order", site_id: cakes, product_id: product, quantity: "3", fulfillment: "pickup" } } } });
   const wh = await fetch(`${APP}/api/stripe/webhook`, { method: "POST", body: payload, headers: { "stripe-signature": stripe.webhooks.generateTestHeaderString({ payload, secret: "whsec_test_secret" }), "content-type": "application/json" } });
   check(wh.status === 200, "Stripe confirms a paid store order");
   const ordered = await pushCheck(3, "New order", /^New pickup order: \$25\.50/);

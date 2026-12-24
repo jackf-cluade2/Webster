@@ -1,11 +1,15 @@
+import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
+import { fillLegalDetails, missingLegalDetails } from "@/lib/legal-details";
 
-// Renders one of the legal policies from src/content/legal.ts: headings, paragraphs, lists, tables and **bold**.
+// Renders one of the legal policies from src/content/legal.ts: headings, paragraphs, lists, tables, **bold** and [links](/page).
 // Built from plain React elements, so nothing in the text can run as code. [Bracketed] placeholders are highlighted.
 
 function inline(text: string, key = 0): React.ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*|\[[^\]]+\])/g).map((part, i) => {
+  return text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(\/[^)]*\)|\[[^\]]+\])/g).map((part, i) => {
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={`${key}-${i}`} className="font-semibold text-white">{inline(part.slice(2, -2), i)}</strong>;
+    const link = part.match(/^\[([^\]]+)\]\((\/[^)]*)\)$/);
+    if (link) return <Link key={`${key}-${i}`} href={link[2]} className="text-emerald hover:underline">{link[1]}</Link>;
     if (part.startsWith("[") && part.endsWith("]")) return <mark key={`${key}-${i}`} className="rounded bg-amber-400/15 px-1 text-amber-200">{part}</mark>;
     return part;
   });
@@ -73,16 +77,19 @@ function render(md: string) {
   return out;
 }
 
-export function LegalDoc({ title, text }: { title: string; text: string }) {
+export function LegalDoc({ title, text: draft }: { title: string; text: string }) {
+  const text = fillLegalDetails(draft);
   const sections = [...text.matchAll(/^## (.*)$/gm)].map((m) => m[1]);
   return (
     <>
       <SiteHeader />
       <main className="mx-auto w-full max-w-3xl px-6 py-16">
         <h1 className="text-4xl font-bold text-white">{title}</h1>
-        <p className="mt-4 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-amber-200" data-legal-draft>
-          Draft for legal review. Highlighted text in [brackets] is filled in before Webster opens to the public.
-        </p>
+        {missingLegalDetails().length > 0 && (
+          <p className="mt-4 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-amber-200" data-legal-draft>
+            Not final yet. Highlighted text in [brackets] is filled in before Webster opens to the public.
+          </p>
+        )}
         <nav aria-label="On this page" className="mt-8 rounded-2xl border border-white/10 bg-charcoal/40 p-5">
           <p className="text-sm font-semibold text-white">On this page</p>
           <ol className="mt-2 gap-6 space-y-1 text-sm sm:columns-2">

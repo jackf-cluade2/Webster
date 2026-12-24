@@ -1,20 +1,24 @@
 import { NextResponse } from "next/server";
-import { sendPlanEndingReminder, sendTrialReminder } from "@/lib/emails";
+import { sendPlanEndingReminder, sendTrialReminder, sendYearlyRenewalReminder } from "@/lib/emails";
 import { endExtraSites } from "@/lib/extra-sites";
 import { getPlan } from "@/lib/plans";
+import { BUILD_LIMIT_MS } from "@/lib/site-status";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { sendTransferEmail, transferLink } from "@/lib/transfers";
+import { isCron } from "@/lib/cron";
 import { createServiceClient } from "@/lib/supabase/server";
 
 // Runs every hour (see vercel.json). Sends:
 //  - the trial reminder about 24 hours before a Standard free trial ends
 //  - a reminder 14 days before a one-time plan (6 or 12 months) ends
+//  - a yearly reminder that a Standard plan renews every month
 //  - a reminder to the client 2 days before a website handover link expires
 //  - a monthly "time to check in" email to agencies for client sites they still help with
 //  - deletes free previews that nobody claimed within 30 days
+//  - frees sites whose update was cut off
 //  - cancels extra-sites billing once a plan has ended
 export async function GET(request: Request) {
-  if (request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isCron(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -57,6 +61,27 @@ export async function GET(request: Request) {
     if (await sendPlanEndingReminder(p.email, plan, new Date(p.plan_expires_at))) {
       await db.from("profiles").update({ expiry_reminder_sent_at: now.toISOString() }).eq("id", p.id);
       ending++;
+    }
+  }
+
+  // Once a year, remind Standard customers of the price, that it renews, and how to cancel.
+  let yearly = 0;
+  const yearAgo = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: renewing } = await db
+    .from("profiles")
+    .select("id, email, plan")
+    .eq("plan_status", "active")
+    .eq("cancel_at_period_end", false)
+    .not("stripe_subscription_id", "is", null)
+    .lt("created_at", yearAgo)
+    .or(`renewal_reminder_sent_at.is.null,renewal_reminder_sent_at.lt.${yearAgo}`)
+    .limit(100);
+  for (const p of renewing ?? []) {
+    const plan = getPlan(p.plan ?? "");
+    if (!plan || !p.email) continue;
+    if (await sendYearlyRenewalReminder(p.email, plan)) {
+      await db.from("profiles").update({ renewal_reminder_sent_at: now.toISOString() }).eq("id", p.id);
+      yearly++;
     }
   }
 
@@ -122,7 +147,7 @@ export async function GET(request: Request) {
       await sendEmail(
         a.email,
         `Time to check in with ${a.names.length} client${a.names.length > 1 ? "s" : ""}`,
-        `<p>It's been a month. A quick call keeps clients happy and often turns into more work:</p><ul>${list}</ul><p>Ask what's new, show them this month's refresh, and ask if they want anything changed. Your Script writer agent can write the call for you.</p><p><a href="${process.env.NEXT_PUBLIC_APP_URL ?? ""}/dashboard/clients">Open your clients</a></p>`,
+        `<p>It's been a month. A quick call keeps clients happy and often turns into more work:</p><ul>${list}</ul><p>Ask what's new, show them this month's refresh, and ask if they want anything changed. Your AI agent can write the call for you.</p><p><a href="${process.env.NEXT_PUBLIC_APP_URL ?? ""}/dashboard/clients">Open your clients</a></p>`,
       )
     ) {
       await db.from("site_collaborators").update({ checkin_reminded_at: now.toISOString() }).eq("user_id", userId).in("site_id", a.rows.map((r) => r.site_id));
@@ -133,5 +158,10 @@ export async function GET(request: Request) {
   // Unclaimed previews are deleted after 30 days.
   await db.from("previews").delete().is("claimed_site_id", null).lt("created_at", monthAgo);
 
-  return NextResponse.json({ trialReminders: trial, planEndingReminders: ending, handoverReminders: handover, checkinReminders: checkins, extraSitesEnded: extrasEnded });
+  // An update that was cut off (a deploy, a time limit) would leave its site saying "Building" for good.
+  const cutOff = new Date(now.getTime() - BUILD_LIMIT_MS).toISOString();
+  await db.from("sites").update({ status: "live", building_since: null }).eq("status", "building").not("html", "is", null).or(`building_since.is.null,building_since.lt.${cutOff}`);
+  await db.from("sites").update({ status: "error", building_since: null }).eq("status", "building").is("html", null).or(`building_since.is.null,building_since.lt.${cutOff}`);
+
+  return NextResponse.json({ yearlyReminders: yearly, trialReminders: trial, planEndingReminders: ending, handoverReminders: handover, checkinReminders: checkins, extraSitesEnded: extrasEnded });
 }

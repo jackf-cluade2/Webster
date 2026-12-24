@@ -74,7 +74,7 @@ export default async function DomainsPage() {
         <h2 className="font-semibold text-white">How to connect a domain you own</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-slate-300">
           <li>Pick the site above and enter your domain.</li>
-          <li>At your domain provider (GoDaddy, Namecheap, Google and so on), add an A record for @ pointing to 76.76.21.21, or a CNAME for www pointing to cname.vercel-dns.com.</li>
+          <li>At your domain provider (GoDaddy, Namecheap, Google and so on), add two records: an A record for @ pointing to 76.76.21.21, and a CNAME for www pointing to cname.vercel-dns.com.</li>
           <li>Wait up to a day for it to switch over. Your site keeps working on its free address in the meantime.</li>
         </ol>
       </div>

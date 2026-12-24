@@ -43,10 +43,25 @@ async function vercel(path: string, init: RequestInit): Promise<VercelResult> {
   return { ok: true, verification: body?.verification };
 }
 
-export function attachDomain(domain: string) {
-  return vercel("/v10/projects/:project/domains", { method: "POST", body: JSON.stringify({ name: domain }) });
+/** Webster's own addresses can't be connected to a customer's site. */
+export function isWebsterDomain(domain: string) {
+  const app = process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL).hostname.replace(/^www\./, "") : "";
+  return [app, process.env.SITES_ROOT_DOMAIN?.toLowerCase()].some((own) => !!own && (domain === own || domain.endsWith(`.${own}`)));
 }
 
-export function detachDomain(domain: string) {
+/** Connects a domain, and its www. address too (people type both), which forwards to the main one. */
+export async function attachDomain(domain: string) {
+  const add = (body: object) => vercel("/v10/projects/:project/domains", { method: "POST", body: JSON.stringify(body) });
+  const result = await add({ name: domain });
+  if (result.ok) await add({ name: `www.${domain}`, redirect: domain, redirectStatusCode: 308 });
+  return result;
+}
+
+export async function detachDomain(domain: string) {
+  await removeDomain(`www.${domain}`);
+  return removeDomain(domain);
+}
+
+function removeDomain(domain: string) {
   return vercel(`/v9/projects/:project/domains/${encodeURIComponent(domain)}`, { method: "DELETE" });
 }

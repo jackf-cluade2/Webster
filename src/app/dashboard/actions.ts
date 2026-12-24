@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { hasActivePlan, siteLimitFor } from "@/lib/billing";
-import { attachDomain, detachDomain, isValidDomain, slugify } from "@/lib/domains";
+import { attachDomain, detachDomain, isValidDomain, isWebsterDomain, slugify } from "@/lib/domains";
 import { getPlan } from "@/lib/plans";
 import { changesFromHtml } from "@/lib/agent";
 import { BRAND_FIELDS, stripChangesNote } from "@/lib/brand";
@@ -44,7 +44,7 @@ async function workableSite(siteId: string) {
 const back = (id: string, q: string) => redirect(`/dashboard/sites/${id}?${q}`);
 
 export async function createSite(formData: FormData) {
-  const { supabase, user, profile } = await requireUser();
+  const { user, profile } = await requireUser();
   if (!hasActivePlan(profile)) redirect("/pricing");
 
   const limit = siteLimitFor(profile);
@@ -60,7 +60,7 @@ export async function createSite(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
   if (!name) redirect(`/dashboard/new?error=${encodeURIComponent("Give your site a name.")}`);
 
-  const { data: site, error } = await supabase
+  const { data: site, error } = await createServiceClient()
     .from("sites")
     .insert({
       owner_id: user.id,
@@ -79,10 +79,10 @@ export async function createSite(formData: FormData) {
 }
 
 export async function deleteSite(formData: FormData) {
-  const { supabase, site } = await ownedSite(String(formData.get("site_id")));
+  const { site } = await ownedSite(String(formData.get("site_id")));
   if (site.custom_domain) await detachDomain(site.custom_domain);
   const { data: media } = await createServiceClient().from("site_media").select("path").eq("site_id", site.id);
-  await supabase.from("sites").delete().eq("id", site.id);
+  await createServiceClient().from("sites").delete().eq("id", site.id);
   await removeMediaFiles((media ?? []).map((m) => m.path));
   redirect("/dashboard");
 }
@@ -146,9 +146,14 @@ export async function setCustomDomain(formData: FormData) {
   const domain = String(formData.get("domain") ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");
   if (!isValidDomain(domain)) back(site.id, `error=${encodeURIComponent("That doesn't look like a domain, e.g. mybakery.com")}`);
 
+  if (isWebsterDomain(domain)) back(site.id, `error=${encodeURIComponent("That's Webster's own address. Enter a domain you own, e.g. mybakery.com")}`);
+
+  // Check that it's free before touching anything, so a mistake never disconnects the domain the site already has.
+  const db = createServiceClient();
+  const { data: used } = await db.from("sites").select("id").eq("custom_domain", domain).neq("id", site.id).maybeSingle();
+  if (used) back(site.id, `error=${encodeURIComponent("That domain is already used by another site.")}`);
   const result = await attachDomain(domain);
   if (!result.ok) back(site.id, `error=${encodeURIComponent(result.error)}`);
-  const db = createServiceClient();
   if (site.custom_domain && site.custom_domain !== domain) await detachDomain(site.custom_domain);
   const { error } = await db.from("sites").update({ custom_domain: domain }).eq("id", site.id);
   if (error) back(site.id, `error=${encodeURIComponent("That domain is already used by another site.")}`);
