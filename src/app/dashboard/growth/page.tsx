@@ -38,7 +38,7 @@ export default async function GrowthPage() {
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Growth</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Growth</h1>
       <p className="mt-2 text-slate-400">How your websites are doing in {monthName(month)}, across {sites.length} live {sites.length === 1 ? "site" : "sites"}.</p>
 
       <div className={`${card} mt-6 border-emerald/30 bg-emerald/5`} data-tip>
@@ -52,14 +52,14 @@ export default async function GrowthPage() {
         <p className="mt-2 text-xs text-slate-400">From {profile?.agent_name ?? "your agent"}. A new tip every week.</p>
       </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+      <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-4">
         {[
           [total.visits === 1 ? "Visit" : "Visits", total.visits, last.visits],
           [total.leads === 1 ? "Lead" : "Leads", total.leads, last.leads],
           [total.sales === 1 ? "Booking or sale" : "Bookings and sales", total.sales, last.sales],
         ].map(([label, n, b]) => (
-          <div key={label as string} className={card}>
-            <p className="text-sm text-slate-400">{label}</p>
+          <div key={label as string} className={`${card} max-sm:p-2.5`}>
+            <p className="text-sm text-slate-400 max-sm:text-xs max-sm:tracking-tight">{label}</p>
             <p className="mt-1 text-3xl font-bold text-white">{n}</p>
             <Delta now={n as number} before={b as number} />
           </div>
@@ -68,21 +68,21 @@ export default async function GrowthPage() {
 
       <div className={`${card} mt-6 overflow-x-auto`}>
         <h2 className="text-lg font-semibold text-white">By site</h2>
-        <table className="stack mt-3 w-full text-left text-sm">
+        <table className="fit mt-3 w-full text-left text-sm">
           <thead className="text-slate-400">
             <tr><th className="py-2 pr-4">Site</th><th className="pr-4">Visits</th><th className="pr-4">Leads</th><th className="pr-4">Bookings and sales</th><th>Most viewed</th></tr>
           </thead>
           <tbody className="text-slate-200">
             {rows.map(({ site, now: n, before: b }) => (
               <tr key={site.id} className="border-t border-white/5">
-                <td data-label="Site" className="py-2 pr-4">
+                <td className="py-2 pr-4">
                   <Link href={`/dashboard/sites/${site.id}#results`} className="text-white hover:text-emerald">{site.name}</Link>
                   {site.role === "collaborator" && <span className="ml-2 rounded-full bg-white/5 px-2 py-0.5 text-xs text-slate-400">Client</span>}
                 </td>
-                <td data-label="Visits" className="pr-4">{n.visits} <Delta now={n.visits} before={b.visits} /></td>
-                <td data-label="Leads" className="pr-4">{n.leads}</td>
-                <td data-label="Bookings and sales" className="pr-4">{n.bookings + n.orders}</td>
-                <td data-label="Most viewed">{n.visits ? pageLabel(n.topPage) : "—"}</td>
+                <td className="pr-4">{n.visits} <Delta now={n.visits} before={b.visits} /></td>
+                <td className="pr-4">{n.leads}</td>
+                <td className="pr-4">{n.bookings + n.orders}</td>
+                <td>{n.visits ? pageLabel(n.topPage) : "—"}</td>
               </tr>
             ))}
             {rows.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-slate-400">No live sites yet.</td></tr>}

@@ -47,7 +47,7 @@ export function HomeAsk({
   );
 
   return (
-    <section aria-label={`Ask ${agentName}`} className="rounded-2xl border border-emerald/25 bg-charcoal/60 p-5 sm:p-6" data-home-ask>
+    <section aria-label={`Ask ${agentName}`} className="rounded-2xl border border-emerald/25 bg-charcoal/60 p-4 sm:p-6" data-home-ask>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold text-white">What should {agentName} do?</h2>
         <div role="group" aria-label="What kind of help" className="flex gap-1 rounded-xl bg-obsidian p-1 text-sm">

@@ -47,7 +47,7 @@ export default async function AgentPage({ searchParams }: PageProps<"/dashboard/
     <DashboardShell>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="flex flex-wrap items-center gap-3 text-3xl font-bold text-white">
+          <h1 className="flex flex-wrap items-center gap-3 text-2xl sm:text-3xl font-bold text-white">
             {name}
             <span className="rounded-full bg-emerald/15 px-2 py-0.5 text-xs font-medium text-emerald">AI agent</span>
           </h1>
@@ -91,7 +91,7 @@ export default async function AgentPage({ searchParams }: PageProps<"/dashboard/
           placeholder="For example: write ads and a short video for our 20% off weekend sale"
         />
 
-        <div className="grid gap-4 border-t border-white/10 pt-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4 border-t border-white/10 pt-5 lg:grid-cols-3">
           <BusinessPicker own={own ?? []} clients={clientSites} initial={preselect} inputClass={input} />
           <label className="text-sm text-slate-300">
             Tone

@@ -100,7 +100,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
           ))}
         </ul>
       </details>
-      <h1 className="text-3xl font-bold text-white">AI costs</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">AI costs</h1>
       <p className="mt-2 text-slate-400">
         Staff only. What every account&apos;s AI use cost in {month}, at list prices (Claude Opus 5.5 $4/$20, GPT-6.3 Astra $8/$40 per million tokens). Total {usd(grand)}.
       </p>
@@ -117,7 +117,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
         <div className={`${card} mt-6`} data-cost-by-kind>
           <h2 className="font-semibold text-white">Average cost per job</h2>
           <p className="mt-1 text-xs text-slate-400">A site with extra pages makes one AI call per page. Agent effort is set by WEBSTER_AGENT_EFFORT (now {process.env.WEBSTER_AGENT_EFFORT || "max"}).</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-6">
             {kinds.map(([k, v]) => (
               <div key={k} className="rounded-xl bg-obsidian/50 p-3">
                 <p className="text-xs text-slate-400">{KIND_LABELS[k] ?? k}</p>

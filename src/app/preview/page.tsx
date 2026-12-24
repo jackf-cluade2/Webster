@@ -22,16 +22,16 @@ export default async function PreviewPage({ searchParams }: PageProps<"/preview"
         {typeof error === "string" && (
           <p role="alert" className="mt-6 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">{error}</p>
         )}
-        <form action={createPreview} className="mt-8 flex flex-col gap-3 sm:flex-row">
+        <form action={createPreview} className="mt-8 flex flex-wrap gap-2 sm:flex-nowrap sm:gap-3">
           <label className="sr-only" htmlFor="url">Website address</label>
           <input
             id="url"
             name="url"
             required
             placeholder="rosasbakery.com"
-            className="flex-1 rounded-full border border-white/10 bg-obsidian px-5 py-3 text-white outline-none focus:border-emerald"
+            className="min-w-40 flex-1 rounded-full border border-white/10 bg-obsidian px-4 sm:px-5 py-3 text-white outline-none focus:border-emerald"
           />
-          <SubmitButton pendingText="Building your preview… (about 2 minutes)" className="rounded-full bg-emerald px-6 py-3 font-medium text-obsidian hover:bg-emerald-dark">
+          <SubmitButton pendingText="Building your preview… (about 2 minutes)" className="rounded-full bg-emerald px-4 py-3 max-sm:text-sm sm:px-6 font-medium text-obsidian hover:bg-emerald-dark">
             Build my free preview
           </SubmitButton>
         </form>
