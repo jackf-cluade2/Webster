@@ -71,9 +71,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
     if (profile.cancel_at_period_end) {
       summary = `Canceled. You won't be charged again. Access ends on ${fmt(trialing ? profile.trial_ends_at : profile.current_period_end)}.`;
     } else if (trialing) {
-      summary = `Free trial until ${fmt(profile.trial_ends_at)}. After that, $${plan.price} every month until you cancel.`;
+      summary = `Free trial until ${fmt(profile.trial_ends_at)}. After that, $${plan.price} plus any sales tax every month until you cancel.`;
     } else {
-      summary = `$${plan.price} per month. Next charge on ${fmt(profile.current_period_end)}.`;
+      summary = `$${plan.price} per month, plus any sales tax. Next charge on ${fmt(profile.current_period_end)}.`;
     }
   } else if (plan && active) {
     summary = `Paid once. Active until ${fmt(profile.plan_expires_at)}. Doesn't renew automatically.`;
@@ -172,7 +172,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
                     Extra sites you need
                     <input type="number" name="sites" min={0} max={1000} defaultValue={extraSites * plan.extraSites.blockSize} className={`${input} mt-1 w-28`} />
                   </label>
-                  <label className="mt-3 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="auto_renewal" className={tick} />I agree to be charged {extraSitesPrice(plan.extraSites)}{plan.extraSites.blockSize > 1 ? " (rounded up)" : ""} every month until I remove them here. Setting 0 stops the charge.</label>
+                  <label className="mt-3 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="auto_renewal" className={tick} />I agree to be charged {extraSitesPrice(plan.extraSites)}{plan.extraSites.blockSize > 1 ? " (rounded up)" : ""}, plus any sales tax, every month until I remove them here. Setting 0 stops the charge.</label>
                   <label className="mt-2 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="start_now" className={tick} />{EXTRA_SITES_START_WORDING}</label>
                   <button className={`${primaryBtn} mt-4`}>Update extra sites</button>
                 </form>

@@ -39,6 +39,27 @@ export async function launchItems(): Promise<LaunchItem[]> {
     env("Error alerts", ["SENTRY_DSN"], "Set", true),
   ];
 
+  if (key) {
+    items.push(
+      await Promise.all([getStripe().tax.settings.retrieve(), getStripe().tax.registrations.list({ status: "active", limit: 100 })]).then(
+        ([tax, places]): LaunchItem => {
+          const inclusive = tax.defaults?.tax_behavior === "inclusive";
+          const n = places.data.length;
+          const note =
+            tax.status !== "active"
+              ? "Finish Stripe > Settings > Tax. Until then, nobody can pay"
+              : inclusive
+                ? "Stripe takes tax out of the price. Set it to be added on top"
+                : n
+                  ? `Collecting in ${n} ${n === 1 ? "place" : "places"}`
+                  : "On, but collecting nothing yet. Add the places where the business is registered under Stripe > Tax > Registrations";
+          return { label: "Sales tax", ok: tax.status === "active" && !inclusive, note };
+        },
+        (): LaunchItem => ({ label: "Sales tax", ok: false, note: "Couldn't read Stripe Tax. Check that it's switched on" }),
+      ),
+    );
+  }
+
   // A wrong price ID would charge customers the wrong amount, so compare each one with the plan.
   const extras = [...new Map(PLANS.map((p) => [p.extraSites.stripePriceEnv, p.extraSites])).values()];
   const prices = [

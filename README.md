@@ -58,8 +58,9 @@ Open `/dashboard/admin` as staff (`ADMIN_EMAILS`): **Ready to launch?** lists ev
    - Confirm signup: `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`
    - Reset password: `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery`
 4. **Stripe webhook** at `/api/stripe/webhook`: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`. Add the second, Connected-accounts webhook described under Online store.
-5. **Stripe > Settings > Billing > Customer portal**: switch it on, or "Update card and see receipts" fails.
-6. **Claude and OpenAI**: set a monthly spending limit in each console.
+5. **Stripe > Settings > Billing > Customer portal**: switch it on, or "Update card and see receipts" fails. Let customers update their billing address, because sales tax depends on it.
+6. **Stripe > Settings > Tax**: enter the business address, pick "Software as a service (SaaS)" as the default product type, and have tax added on top of prices. Checkout fails until this is done. Then add each state or country where the business is registered for sales tax under **Tax > Registrations**; Stripe collects nothing anywhere else.
+7. **Claude and OpenAI**: set a monthly spending limit in each console.
 
 ## How customer sites are hosted
 

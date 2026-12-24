@@ -20,13 +20,13 @@ export function sendPurchaseConfirmation(to: string, plan: Plan, opts: { trialEn
   const billing = `${app()}/dashboard/account`;
   const lines =
     plan.billing === "monthly" && plan.trialDays === 0
-      ? `<p>Thanks for choosing <strong>${plan.name}</strong>. We've charged <strong>$${plan.price}</strong> today, and we'll charge $${plan.price} every month until you cancel.</p>
+      ? `<p>Thanks for choosing <strong>${plan.name}</strong>. We've charged <strong>$${plan.price}</strong> plus any sales tax today, and we'll charge the same every month until you cancel.</p>
 <p>Cancel any time in <a href="${billing}">Billing</a>.</p>`
       : plan.billing === "monthly"
       ? `<p>Your ${plan.trialDays}-day free trial of <strong>${plan.name}</strong> has started.${opts.trialEnds ? ` It ends on <strong>${fmt(opts.trialEnds)}</strong>.` : ""}</p>
-<p>If you don't cancel before then, we'll charge <strong>$${plan.price}</strong> and then $${plan.price} every month until you cancel. We'll email you a reminder 24 hours before the trial ends.</p>
+<p>If you don't cancel before then, we'll charge <strong>$${plan.price}</strong> plus any sales tax, and then the same every month until you cancel. We'll email you a reminder 24 hours before the trial ends.</p>
 <p>Cancel any time in <a href="${billing}">Billing</a>.</p>`
-      : `<p>Thanks for buying <strong>${plan.name}</strong> ($${plan.price}, one payment). Your plan is active${opts.expires ? ` until <strong>${fmt(opts.expires)}</strong>` : ""} and does not renew automatically.</p>
+      : `<p>Thanks for buying <strong>${plan.name}</strong> ($${plan.price} plus any sales tax, one payment). Your plan is active${opts.expires ? ` until <strong>${fmt(opts.expires)}</strong>` : ""} and does not renew automatically.</p>
 <p>Not the right fit? You can ask for a full refund within 14 days in <a href="${billing}">Billing</a>.</p>`;
   return sendEmail(
     to,
@@ -41,7 +41,7 @@ export function sendTrialReminder(to: string, plan: Plan, trialEnds: Date) {
     to,
     "Your Webster free trial ends tomorrow",
     layout(`<h2>Your free trial ends tomorrow</h2>
-<p>Your ${plan.name} trial ends on <strong>${fmt(trialEnds)}</strong>. Unless you cancel before then, we'll charge <strong>$${plan.price}</strong> to the card on file, and then $${plan.price} every month until you cancel.</p>
+<p>Your ${plan.name} trial ends on <strong>${fmt(trialEnds)}</strong>. Unless you cancel before then, we'll charge <strong>$${plan.price}</strong> plus any sales tax to the card on file, and then the same every month until you cancel.</p>
 <p><a href="${app()}/dashboard/account">Keep my plan or cancel</a></p>`),
   );
 }
@@ -81,7 +81,7 @@ export function sendYearlyRenewalReminder(to: string, plan: Plan) {
     to,
     `A yearly reminder about your Webster ${plan.name} plan`,
     layout(`<h2>Your plan renews every month</h2>
-<p>Your ${plan.name} plan costs <strong>$${plan.price}</strong> a month and renews until you cancel. There's nothing you need to do to keep it.</p>
+<p>Your ${plan.name} plan costs <strong>$${plan.price}</strong> a month plus any sales tax, and renews until you cancel. There's nothing you need to do to keep it.</p>
 <p>To cancel, open <a href="${app()}/dashboard/account">Billing</a> and choose Cancel plan.</p>`),
   );
 }

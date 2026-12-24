@@ -3,7 +3,8 @@ import { alreadyPaysMonthly, termsFor, trialDaysFor } from "@/lib/billing";
 import { autoRenewalWording, START_NOW_WORDING } from "@/lib/consent";
 import { switchSummaryFor } from "@/lib/extra-sites";
 import { getPlan } from "@/lib/plans";
-import { getStripe } from "@/lib/stripe";
+import { reportError } from "@/lib/report-error";
+import { getStripe, SALES_TAX } from "@/lib/stripe";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 // POST /api/checkout  (form field: plan)  -> redirects to Stripe Checkout
@@ -73,6 +74,7 @@ export async function POST(request: Request) {
   }
 
   const session = await stripe.checkout.sessions.create({
+    ...SALES_TAX,
     customer,
     mode: plan.billing === "monthly" ? "subscription" : "payment",
     line_items: [{ price, quantity: 1 }],
@@ -87,7 +89,13 @@ export async function POST(request: Request) {
     allow_promotion_codes: true,
     success_url: claim ? `${origin}/preview/${claim}?paid=1` : `${origin}/dashboard?checkout=success`,
     cancel_url: `${origin}/checkout/${plan.id}?error=${encodeURIComponent("Checkout was canceled and you weren't charged.")}`,
+  }).catch(async (err) => {
+    // For example, Stripe is down or Stripe Tax isn't set up yet.
+    console.error("Couldn't open checkout", err);
+    await reportError(err, { kind: "checkout" });
+    return null;
   });
 
-  return NextResponse.redirect(session.url!, 303);
+  const sorry = encodeURIComponent("We couldn't open the payment page, and you weren't charged. Please try again in a few minutes.");
+  return NextResponse.redirect(session?.url ?? `${origin}/checkout/${plan.id}?error=${sorry}${claim ? `&claim=${claim}` : ""}`, 303);
 }
