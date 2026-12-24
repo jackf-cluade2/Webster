@@ -51,7 +51,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/dashboar
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Clients</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Clients</h1>
       <p className="mt-1 max-w-2xl text-slate-400">
         Win new clients with free previews, then keep them happy: check in every month, show them what&apos;s new, and ask what they want next.
       </p>
@@ -114,7 +114,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/dashboar
                       Owner {ownerEmail(c.site!.owner_id)} · {c.site!.billed_to === user.id ? "you pay for it" : "they pay for it"}
                     </p>
                   </div>
-                  <div className="flex shrink-0 flex-col items-end gap-2 text-xs sm:flex-row">
+                  <div className="flex flex-col items-end text-right gap-2 text-xs sm:flex-row">
                     {due(c.last_checkin_at) ? (
                       <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-amber-300">Check-in due</span>
                     ) : (

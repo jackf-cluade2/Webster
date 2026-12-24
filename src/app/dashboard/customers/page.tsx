@@ -28,7 +28,7 @@ export default async function CustomersPage() {
     <DashboardShell>
       <div className="flex items-end justify-between gap-4 [&>a]:shrink-0">
         <div>
-          <h1 className="text-3xl font-bold text-white">Customers</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">Customers</h1>
           <p className="mt-2 max-w-2xl text-slate-400">
             Everyone who sent a message, bought something or booked a time on your sites, in one list. Download it to use with your email or text marketing.
           </p>

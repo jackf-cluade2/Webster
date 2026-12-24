@@ -92,7 +92,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
       <div className="flex items-end justify-between gap-4 [&>a]:shrink-0">
         <div>
-          <h1 className="text-3xl font-bold text-white">{firstName ? `Welcome, ${firstName}` : "My sites"}</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">{firstName ? `Welcome, ${firstName}` : "My sites"}</h1>
           <p className="mt-1 text-slate-400">
             {active && plan
               ? `${plan.name} plan${profile.plan_status === "trialing" ? " · free trial" : ""} · ${count} of ${limit ?? "unlimited"} sites used`

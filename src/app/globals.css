@@ -60,11 +60,23 @@ body {
   .text-xs { font-size: max(0.75rem, 11px); }
 }
 
+/* Phones keep the sidebar on screen as a slim strip: each icon with its name under it. The menu button opens it in full. */
+@media (max-width: 767px) {
+  #sidebar[data-open="false"] .rail-hide { display: none; }
+  #sidebar[data-open="false"] .rail-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #sidebar[data-open="false"] .rail-stack { flex-direction: column; justify-content: center; gap: 0.5rem; padding-inline: 0; }
+  #sidebar[data-open="false"] .rail-item { flex-direction: column; gap: 2px; padding: 4px 1px; font-size: 9px; line-height: 1.1; text-align: center; white-space: normal; }
+  #sidebar[data-open="false"] .rail-item svg { width: 18px; height: 18px; }
+  #sidebar[data-open="false"] .rail-pad { padding-inline: 3px; }
+  #sidebar[data-open="false"] nav { gap: 0; }
+  #sidebar[data-open="false"] [data-find-button] { margin-bottom: 4px; }
+}
+
 /* Phones and tablets: tables keep their columns in small type. Long words like email addresses break to fit. */
 @media (max-width: 1023px) {
   table.fit { font-size: 11px; line-height: 1.35; }
   table.fit th { font-size: 10px; line-height: 1.2; vertical-align: bottom; }
-  table.fit :is(th, td) { padding-right: 6px; }
+  table.fit :is(th, td) { padding-right: 4px; }
   table.fit th { padding-block: 4px; }
   table.fit :is(th, td):last-child { padding-right: 0; }
   table.fit td { white-space: normal; overflow-wrap: break-word; }

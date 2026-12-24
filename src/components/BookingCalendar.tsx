@@ -40,11 +40,11 @@ export function BookingCalendar({ siteId, settings, monday, bookings }: { siteId
         <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-[repeating-linear-gradient(45deg,#334155_0_3px,transparent_3px_6px)]" /> Closed</span>
       </div>
       <div className="mt-4">
-        <div className="grid grid-cols-[2.25rem_repeat(7,minmax(0,1fr))] gap-x-0.5 sm:grid-cols-[3rem_repeat(7,minmax(0,1fr))] sm:gap-x-1">
+        <div className="grid grid-cols-[2rem_repeat(7,minmax(0,1fr))] gap-x-0.5 sm:grid-cols-[3rem_repeat(7,minmax(0,1fr))] sm:gap-x-1">
           <div />
           {cal.days.map((d) => (
-            <div key={d.date} className={`pb-2 text-center text-xs max-sm:text-[9px] max-sm:leading-tight max-sm:tracking-tight ${d.date === cal.today ? "text-emerald" : "text-slate-400"}`}>
-              <div className="font-semibold">{label(d.date, { weekday: "short" })} {label(d.date, { day: "numeric" })}</div>
+            <div key={d.date} className={`pb-2 text-center text-xs max-sm:text-[9px] max-sm:leading-tight max-sm:tracking-tighter ${d.date === cal.today ? "text-emerald" : "text-slate-400"}`}>
+              <div className="font-semibold">{label(d.date, { weekday: "short" })} <span className="max-sm:block">{label(d.date, { day: "numeric" })}</span></div>
               <div>{d.open ? `${d.bookings.length} booked` : "Closed"}{d.open && !d.past && <><span className="max-sm:hidden"> · </span><span className="max-sm:block">{hrs(d.freeMinutes)} free</span></>}</div>
             </div>
           ))}

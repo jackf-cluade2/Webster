@@ -100,7 +100,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
           ))}
         </ul>
       </details>
-      <h1 className="text-3xl font-bold text-white">AI costs</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">AI costs</h1>
       <p className="mt-2 text-slate-400">
         Staff only. What every account&apos;s AI use cost in {month}, at list prices (Claude Opus 5.5 $4/$20, GPT-6.3 Astra $8/$40 per million tokens). Total {usd(grand)}.
       </p>

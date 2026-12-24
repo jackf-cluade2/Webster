@@ -23,7 +23,7 @@ export default async function DomainsPage() {
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Domains</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Domains</h1>
       <p className="mt-2 max-w-2xl text-slate-400">
         The web address of each of your sites. Every site works on its free Webster address. Connect a domain you own, like mybusiness.com, on Advanced and up.
       </p>

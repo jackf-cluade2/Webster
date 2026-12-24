@@ -32,7 +32,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Settings</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Settings</h1>
       <p className="mt-2 text-slate-400">Your profile, sign-in and data.</p>
       <div className="mt-6">
         <Notice error={str(sp.error)} saved={str(sp.saved)} />

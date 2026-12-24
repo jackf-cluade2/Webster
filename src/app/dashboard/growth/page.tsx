@@ -38,7 +38,7 @@ export default async function GrowthPage() {
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Growth</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Growth</h1>
       <p className="mt-2 text-slate-400">How your websites are doing in {monthName(month)}, across {sites.length} live {sites.length === 1 ? "site" : "sites"}.</p>
 
       <div className={`${card} mt-6 border-emerald/30 bg-emerald/5`} data-tip>

@@ -33,7 +33,7 @@ export default async function NewSite({ searchParams }: PageProps<"/dashboard/ne
   return (
     <DashboardShell>
       <Link href="/dashboard" className="text-sm text-slate-400 hover:text-white">← All sites</Link>
-      <h1 className="mt-3 text-3xl font-bold text-white">New website</h1>
+      <h1 className="mt-3 text-2xl sm:text-3xl font-bold text-white">New website</h1>
       <p className="mt-2 max-w-2xl text-slate-400">
         Tell {profile.agent_name} about the business. Only the first two questions are needed, and you can change every answer later.
       </p>

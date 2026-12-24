@@ -48,7 +48,7 @@ export default async function StorePage({ searchParams }: PageProps<"/dashboard/
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Online store</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Online store</h1>
       <p className="mt-2 max-w-2xl text-slate-400">
         Sell products right on your website. Customers pay by card, the money goes to your own Stripe account and is paid out to your bank. Webster takes no cut; Stripe&apos;s normal card fee applies.
       </p>

@@ -611,7 +611,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
       <Link href="/dashboard" className="text-sm text-slate-400 hover:text-white">← All sites</Link>
       <div className="mt-3 flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-3xl max-sm:text-2xl font-bold text-white">
+          <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl sm:text-3xl font-bold text-white">
             {site.name}
             <span className={`rounded-full px-2 py-0.5 text-sm font-normal max-sm:text-xs sm:px-3 sm:py-1 ${statusOf(site.status, site.offline).className}`}>{statusOf(site.status, site.offline).label}</span>
           </h1>

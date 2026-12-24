@@ -49,7 +49,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/dashboard/
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Leads</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Leads</h1>
       <p className="mt-2 max-w-2xl text-slate-400">
         Every message, booking request and order from your websites&apos; forms lands here. Each person gets an instant thank-you email in your business&apos;s name, and you get an email too.
       </p>
@@ -94,13 +94,13 @@ export default async function LeadsPage({ searchParams }: PageProps<"/dashboard/
                   <form key={s} action={setLeadStatus}>
                     <input type="hidden" name="lead_id" value={l.id} />
                     <input type="hidden" name="status" value={s} />
-                    <SubmitButton pendingText="Saving…" className="rounded-full border border-white/15 px-2 py-1 text-sm text-white hover:bg-white/5 sm:px-3">Mark {STATUS[s].toLowerCase()}</SubmitButton>
+                    <SubmitButton pendingText="Saving…" className="rounded-full border border-white/15 px-2 py-1 text-xs sm:text-sm text-white hover:bg-white/5 sm:px-3">Mark {STATUS[s].toLowerCase()}</SubmitButton>
                   </form>
                 ))}
                 {l.email && !l.review_requested_at && (
                   <form action={askForReview}>
                     <input type="hidden" name="lead_id" value={l.id} />
-                    <SubmitButton pendingText="Sending…" className="rounded-full bg-emerald px-2 py-1 text-sm font-semibold sm:px-3 text-obsidian hover:bg-emerald/90" title={reviewReady ? "Emails them your Google review link" : "Add your Google review link in the site's brand kit first"}>
+                    <SubmitButton pendingText="Sending…" className="rounded-full bg-emerald px-2 py-1 text-xs sm:text-sm font-semibold sm:px-3 text-obsidian hover:bg-emerald/90" title={reviewReady ? "Emails them your Google review link" : "Add your Google review link in the site's brand kit first"}>
                       Ask for a Google review
                     </SubmitButton>
                   </form>

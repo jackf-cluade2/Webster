@@ -80,7 +80,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/dashboa
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Bookings</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Bookings</h1>
       <p className="mt-2 max-w-2xl text-slate-400">
         Let customers book appointments, reservations or phone calls on your website. They pick a free time, and you both get an email. Your calendar shows when you&apos;re open, what&apos;s booked and what&apos;s still free.
       </p>
@@ -189,8 +189,8 @@ async function BookingsForSite({ site, sites, week }: { site: Record<string, any
                       const [from, to] = (settings.hours[d] || "09:00-17:00").split("-");
                       return (
                         <div key={d} className="flex items-center gap-2 sm:gap-3">
-                          <label className="flex w-24 shrink-0 items-center sm:w-32 gap-2 text-sm text-slate-300">
-                            <input type="checkbox" name={`open_${d}`} defaultChecked={!!settings.hours[d]} className="accent-emerald" /> {DAY_LABELS[d]}
+                          <label className="flex w-14 shrink-0 items-center sm:w-32 gap-2 text-sm text-slate-300">
+                            <input type="checkbox" name={`open_${d}`} defaultChecked={!!settings.hours[d]} className="accent-emerald" /> <span className="sm:hidden">{DAY_LABELS[d].slice(0, 3)}</span><span className="max-sm:hidden">{DAY_LABELS[d]}</span>
                           </label>
                           <input type="time" name={`from_${d}`} defaultValue={from} aria-label={`${DAY_LABELS[d]} opens`} className={`${input} !mt-0 min-w-0 flex-1 max-sm:!px-1.5 max-sm:[&::-webkit-calendar-picker-indicator]:hidden sm:!w-36 sm:flex-initial`} />
                           <span className="text-slate-400">to</span>

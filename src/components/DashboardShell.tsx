@@ -36,18 +36,18 @@ async function AccountCard() {
   const name = displayName(profile?.full_name, user.email);
   return (
     <div className="flex items-center gap-3">
-      <Link href="/dashboard/settings" className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 hover:bg-white/5" title="Settings">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald/15 text-emerald">
+      <Link href="/dashboard/settings" className="rail-stack flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 hover:bg-white/5" title="Settings">
+        <span className="flex h-9 w-9 shrink-0 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-emerald/15 text-emerald">
           <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6 8-6s8 2 8 6" />
           </svg>
         </span>
-        <span className="min-w-0">
+        <span className="rail-text min-w-0">
           <span className="block truncate text-base font-semibold text-white">{name}</span>
           <span className="block truncate text-xs text-slate-400">{user.email}</span>
         </span>
       </Link>
-      <form action={signOut}>
+      <form action={signOut} className="rail-hide">
         <button aria-label="Sign out" title="Sign out" className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white">
           <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
@@ -62,7 +62,7 @@ async function AccountCard() {
 /** `wide` gives a page the whole screen, for work beside a preview. */
 export function DashboardShell({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className="flex min-h-screen w-full flex-1 flex-col md:flex-row">
+    <div className="flex min-h-screen w-full flex-1">
       <SidebarFrame
         nav={
           <Suspense fallback={<SideNav />}>
@@ -75,17 +75,17 @@ export function DashboardShell({ children, wide }: { children: React.ReactNode; 
           </Suspense>
         }
       />
-      <main className={`mx-auto w-full min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8 ${wide ? "max-w-[1700px]" : "max-w-6xl md:py-10"}`}>{children}</main>
+      <main className={`mx-auto w-full min-w-0 flex-1 px-3 py-5 sm:px-5 md:px-8 md:py-8 ${wide ? "max-w-[1700px]" : "max-w-6xl md:py-10"}`}>{children}</main>
     </div>
   );
 }
 
 export const input =
-  "mt-1 w-full rounded-lg border border-white/10 bg-obsidian px-3 py-2 text-white outline-none transition placeholder:text-slate-500 focus:border-emerald";
+  "mt-1 w-full rounded-lg border border-white/10 bg-obsidian px-2 py-2 text-white sm:px-3 outline-none transition placeholder:text-slate-500 focus:border-emerald";
 export const primaryBtn =
   "rounded-full bg-emerald px-5 py-2 font-medium text-obsidian transition hover:bg-emerald-dark";
 export const ghostBtn = "rounded-full border border-white/15 px-5 py-2 text-white transition hover:bg-white/5";
-export const card = "rounded-2xl border border-white/10 bg-charcoal/60 p-4 sm:p-6";
+export const card = "rounded-2xl border border-white/10 bg-charcoal/60 p-3 sm:p-6";
 
 const SAVED: Record<string, string> = {
   updated: "Your site is updated and live.",

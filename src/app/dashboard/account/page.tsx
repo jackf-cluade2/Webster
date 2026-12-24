@@ -87,7 +87,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Billing</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Billing</h1>
       <p className="mt-2 text-slate-400">Your plan, extra sites, and handing websites over to clients.</p>
       <div className="mt-6">
         {saved && SAVED[saved] ? (

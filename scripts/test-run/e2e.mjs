@@ -1104,7 +1104,14 @@ try {
   await phonePage.keyboard.press("Enter");
   await phonePage.waitForURL(/\/dashboard\/bookings/);
   await phonePage.waitForSelector("button[aria-label='Open menu'][aria-expanded=false]:visible");
-  check((await phonePage.locator("#sidebar").evaluateAll((all) => Math.max(...all.map((el) => el.getBoundingClientRect().right)))) <= 0, "On a phone, the menu slides in, finds any page and closes again");
+  const strip = await phonePage.locator("#sidebar:visible").evaluate(async (el) => {
+    await Promise.all(el.getAnimations().map((x) => x.finished));
+    return el.getBoundingClientRect().toJSON();
+  });
+  check(strip.left === 0 && strip.width > 40 && strip.width < 70, "On a phone, the menu opens in full, finds any page and shrinks back to the side strip");
+  await phonePage.click("#sidebar:visible a:has-text('Leads')");
+  await phonePage.waitForURL(/\/dashboard\/leads/);
+  ok("On a phone, the sidebar stays on screen and its icons open pages in one tap");
   check(!wide.length, "Every part of the site screen fits a phone", wide.join(", "));
   const cut = [];
   for (const path of ["store", "customers", "growth", "domains", "account"]) {
