@@ -45,7 +45,7 @@ export function Tabs({ tabs, initial, label }: { tabs: Tab[]; initial?: string; 
 
   return (
     <>
-      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex gap-1 overflow-x-auto border-b border-white/10">
+      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex flex-wrap border-b sm:flex-nowrap sm:gap-1 sm:overflow-x-auto border-white/10">
         {tabs.map((t) => {
           const on = t.id === current;
           return (
@@ -58,7 +58,7 @@ export function Tabs({ tabs, initial, label }: { tabs: Tab[]; initial?: string; 
               aria-controls={`panel-${t.id}`}
               tabIndex={on ? 0 : -1}
               onClick={() => pick(t.id)}
-              className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition sm:px-4 ${
+              className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-2.5 py-2.5 text-sm font-medium transition sm:px-4 sm:py-3 ${
                 on ? "border-emerald text-white" : "border-transparent text-slate-400 hover:text-white"
               }`}
             >

@@ -4,13 +4,13 @@ import { PLANS } from "@/lib/plans";
 export function PricingCards({ claim }: { claim?: string | null } = {}) {
   return (
     <>
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-6 lg:grid-cols-4">
         {PLANS.map((plan) => {
           const highlight = plan.badge === "Best value";
           return (
             <div
               key={plan.id}
-              className={`reveal flex flex-col rounded-2xl border p-6 ${
+              className={`reveal flex flex-col rounded-2xl border p-3 sm:p-6 ${
                 highlight ? "border-emerald bg-charcoal shadow-[0_0_40px_-10px] shadow-emerald/40" : "border-white/10 bg-charcoal/60"
               }`}
             >
@@ -32,7 +32,7 @@ export function PricingCards({ claim }: { claim?: string | null } = {}) {
                   <p className="mt-1 text-xs leading-relaxed text-slate-300">{plan.spotlight.text}</p>
                 </div>
               )}
-              <ul className="mt-6 flex-1 space-y-2 text-sm text-slate-300">
+              <ul className="mt-6 flex-1 space-y-2 text-sm text-slate-300 max-sm:mt-4 max-sm:text-xs">
                 {plan.features.map((f) => (
                   <li key={f} className="flex gap-2">
                     <span className="text-emerald">✓</span>
@@ -42,7 +42,7 @@ export function PricingCards({ claim }: { claim?: string | null } = {}) {
               </ul>
               <Link
                 href={`/checkout/${plan.id}${claim ? `?claim=${encodeURIComponent(claim)}` : ""}`}
-                className={`mt-6 block w-full rounded-full px-4 py-2.5 text-center font-medium transition ${
+                className={`mt-6 block w-full rounded-full px-2 py-2.5 text-center font-medium max-sm:text-sm sm:px-4 transition ${
                   highlight ? "bg-emerald text-obsidian hover:bg-emerald-dark" : "bg-white/10 text-white hover:bg-white/20"
                 }`}
               >

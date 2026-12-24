@@ -90,9 +90,9 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
       {(active || sp.checkout === "success") && <InstallBanner welcome={sp.checkout === "success"} />}
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex items-end justify-between gap-4 [&>a]:shrink-0">
         <div>
-          <h1 className="text-3xl font-bold text-white">{firstName ? `Welcome, ${firstName}` : "My sites"}</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">{firstName ? `Welcome, ${firstName}` : "My sites"}</h1>
           <p className="mt-1 text-slate-400">
             {active && plan
               ? `${plan.name} plan${profile.plan_status === "trialing" ? " · free trial" : ""} · ${count} of ${limit ?? "unlimited"} sites used`
@@ -154,7 +154,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           <h2 className="text-xl font-semibold text-white">Needs you</h2>
           <ul className="mt-3 divide-y divide-white/5 rounded-2xl border border-white/10 bg-charcoal/60 px-5">
             {todo.slice(0, 6).map((t) => (
-              <li key={t.key} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <li key={t.key} className="flex items-center justify-between gap-3 py-3 [&>a]:shrink-0">
                 <span className="text-slate-200">{t.text}</span>
                 <Link href={t.href} className="text-sm font-medium text-emerald hover:underline">{t.action}</Link>
               </li>
@@ -166,11 +166,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       {!!sites?.length && (
         <section className="mt-10">
           <h2 className="text-xl font-semibold text-white">Your sites</h2>
-          <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
             {sites.map((s, i) => (
               <Link key={s.id} href={`/dashboard/sites/${s.id}`} className="group overflow-hidden rounded-2xl border border-white/10 bg-charcoal/60 transition hover:border-emerald/50">
                 {i < THUMBS && <SiteThumb html={picture.get(s.id) ?? ""} name={s.name} />}
-                <div className="p-4">
+                <div className="p-3 sm:p-4">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="truncate font-semibold text-white">{s.name}</h3>
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${statusOf(s.status, s.offline).className}`}>{statusOf(s.status, s.offline).label}</span>
@@ -189,7 +189,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
             <h2 className="text-xl font-semibold text-white">Client sites you help with</h2>
             <Link href="/dashboard/clients" className="text-sm text-emerald hover:underline">Check-ins →</Link>
           </div>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
             {clientSites.map((s) => (
               <Link key={s.id} href={`/dashboard/sites/${s.id}`} className="rounded-2xl border border-white/10 bg-charcoal/60 p-4 transition hover:border-emerald/50">
                 <h3 className="font-semibold text-white">{s.name}</h3>

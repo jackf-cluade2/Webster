@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { alreadyPaysMonthly, termsFor, trialDaysFor } from "@/lib/billing";
 import { autoRenewalWording, START_NOW_WORDING } from "@/lib/consent";
 import { switchSummaryFor } from "@/lib/extra-sites";
 import { getPlan } from "@/lib/plans";
-import { getStripe } from "@/lib/stripe";
+import { reportError } from "@/lib/report-error";
+import { getStripe, SALES_TAX } from "@/lib/stripe";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 // POST /api/checkout  (form field: plan)  -> redirects to Stripe Checkout
@@ -20,7 +22,7 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser();
   const origin = new URL(request.url).origin;
   if (!user) {
-    return NextResponse.redirect(`${origin}/login?mode=signup&next=/checkout/${plan.id}`, 303);
+    return NextResponse.redirect(`${origin}/login?mode=signup&next=${encodeURIComponent(`/checkout/${plan.id}${claim ? `?claim=${claim}` : ""}`)}`, 303);
   }
 
   // Both tick boxes are required. Save exactly what the customer agreed to.
@@ -45,6 +47,10 @@ export async function POST(request: Request) {
     .select("*")
     .eq("id", user.id)
     .single();
+  if (alreadyPaysMonthly(profile, plan)) {
+    return NextResponse.redirect(`${origin}/dashboard/account?error=${encodeURIComponent(`You already have ${plan.name}, so there's nothing more to buy.`)}`, 303);
+  }
+  const trialDays = trialDaysFor(profile, plan);
   // Switching plans changes how extra sites are counted and priced. Save what the customer was shown.
   const switching = profile ? await switchSummaryFor(profile, plan) : null;
 
@@ -55,7 +61,7 @@ export async function POST(request: Request) {
     user_agent: request.headers.get("user-agent"),
   };
   await admin.from("consents").insert([
-    ...(needsRenewal ? [{ ...proof, kind: "auto_renewal", wording: autoRenewalWording(plan) }] : []),
+    ...(needsRenewal ? [{ ...proof, kind: "auto_renewal", wording: autoRenewalWording({ ...plan, trialDays }) }] : []),
     { ...proof, kind: "start_now", wording: START_NOW_WORDING },
     ...(switching ? [{ ...proof, kind: "extra_sites_switch", wording: switching }] : []),
   ]);
@@ -68,21 +74,28 @@ export async function POST(request: Request) {
   }
 
   const session = await stripe.checkout.sessions.create({
+    ...SALES_TAX,
     customer,
     mode: plan.billing === "monthly" ? "subscription" : "payment",
     line_items: [{ price, quantity: 1 }],
     client_reference_id: user.id,
     metadata: { user_id: user.id, plan: plan.id },
-    // 3-day free trial on Standard only. The card is collected up front and first charged on day 4.
-    ...(plan.billing === "monthly" && plan.trialDays > 0
-      ? { subscription_data: { trial_period_days: plan.trialDays, metadata: { user_id: user.id, plan: plan.id } } }
+    // 3-day free trial on Standard only, for new customers. The card is collected up front and first charged on day 4.
+    ...(plan.billing === "monthly"
+      ? { subscription_data: { ...(trialDays > 0 ? { trial_period_days: trialDays } : {}), metadata: { user_id: user.id, plan: plan.id } } }
       : {}),
     // Shown right above the pay button so the renewal terms are clear at the moment of purchase.
-    custom_text: { submit: { message: plan.terms } },
+    custom_text: { submit: { message: termsFor(plan, trialDays) } },
     allow_promotion_codes: true,
     success_url: claim ? `${origin}/preview/${claim}?paid=1` : `${origin}/dashboard?checkout=success`,
     cancel_url: `${origin}/checkout/${plan.id}?error=${encodeURIComponent("Checkout was canceled and you weren't charged.")}`,
+  }).catch(async (err) => {
+    // For example, Stripe is down or Stripe Tax isn't set up yet.
+    console.error("Couldn't open checkout", err);
+    await reportError(err, { kind: "checkout" });
+    return null;
   });
 
-  return NextResponse.redirect(session.url!, 303);
+  const sorry = encodeURIComponent("We couldn't open the payment page, and you weren't charged. Please try again in a few minutes.");
+  return NextResponse.redirect(session?.url ?? `${origin}/checkout/${plan.id}?error=${sorry}${claim ? `&claim=${claim}` : ""}`, 303);
 }

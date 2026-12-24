@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/cron/monthly-refresh",
-      "schedule": "0 6 * * *"
+      "schedule": "20 * * * *"
     },
     {
       "path": "/api/cron/monthly-reports",

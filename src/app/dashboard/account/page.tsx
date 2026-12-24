@@ -71,9 +71,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
     if (profile.cancel_at_period_end) {
       summary = `Canceled. You won't be charged again. Access ends on ${fmt(trialing ? profile.trial_ends_at : profile.current_period_end)}.`;
     } else if (trialing) {
-      summary = `Free trial until ${fmt(profile.trial_ends_at)}. After that, $${plan.price} every month until you cancel.`;
+      summary = `Free trial until ${fmt(profile.trial_ends_at)}. After that, $${plan.price} plus any sales tax every month until you cancel.`;
     } else {
-      summary = `$${plan.price} per month. Next charge on ${fmt(profile.current_period_end)}.`;
+      summary = `$${plan.price} per month, plus any sales tax. Next charge on ${fmt(profile.current_period_end)}.`;
     }
   } else if (plan && active) {
     summary = `Paid once. Active until ${fmt(profile.plan_expires_at)}. Doesn't renew automatically.`;
@@ -87,7 +87,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Billing</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Billing</h1>
       <p className="mt-2 text-slate-400">Your plan, extra sites, and handing websites over to clients.</p>
       <div className="mt-6">
         {saved && SAVED[saved] ? (
@@ -107,14 +107,16 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
             {!active && (
               <Link href="/pricing" className={primaryBtn}>Choose a plan</Link>
             )}
-            {monthly && active && !profile.cancel_at_period_end && (
+            {monthly && (active || profile.plan_status === "past_due") && !profile.cancel_at_period_end && (
               <details className="w-full">
                 <summary className={`${ghostBtn} inline-block cursor-pointer list-none`}>Cancel plan</summary>
                 <form action={cancelPlan} className="mt-3 rounded-lg border border-white/10 bg-obsidian/60 p-4 text-sm text-slate-300">
                   <p>
                     {trialing
                       ? "You won't be charged. Your trial stays active until it ends."
-                      : `You won't be charged again. You keep full access until ${fmt(profile.current_period_end)}.`}
+                      : active
+                        ? `You won't be charged again. You keep full access until ${fmt(profile.current_period_end)}.`
+                        : "Your plan ends and we won't start another month."}
                   </p>
                   <SubmitButton pendingText="Canceling…" className="mt-3 rounded-full bg-red-500/80 px-4 py-1.5 text-white hover:bg-red-500">
                     Yes, cancel my plan
@@ -170,7 +172,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
                     Extra sites you need
                     <input type="number" name="sites" min={0} max={1000} defaultValue={extraSites * plan.extraSites.blockSize} className={`${input} mt-1 w-28`} />
                   </label>
-                  <label className="mt-3 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="auto_renewal" className={tick} />I agree to be charged {extraSitesPrice(plan.extraSites)}{plan.extraSites.blockSize > 1 ? " (rounded up)" : ""} every month until I remove them here. Setting 0 stops the charge.</label>
+                  <label className="mt-3 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="auto_renewal" className={tick} />I agree to be charged {extraSitesPrice(plan.extraSites)}{plan.extraSites.blockSize > 1 ? " (rounded up)" : ""}, plus any sales tax, every month until I remove them here. Setting 0 stops the charge.</label>
                   <label className="mt-2 flex gap-2 text-xs text-slate-300"><input type="checkbox" name="start_now" className={tick} />{EXTRA_SITES_START_WORDING}</label>
                   <button className={`${primaryBtn} mt-4`}>Update extra sites</button>
                 </form>
@@ -217,7 +219,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
           <form action={sendHandover} className="space-y-4 lg:col-span-3">
             <h3 className="font-semibold text-white">Hand over websites</h3>
             {sites?.length ? (
-              <fieldset className="max-h-80 space-y-2 overflow-y-auto pr-1">
+              <fieldset className="min-w-0 max-h-80 space-y-2 overflow-y-auto pr-1">
                 <legend className="mb-2 text-sm text-slate-400">Choose one or several. Agencies can hand over a whole client portfolio at once.</legend>
                 {sites.map((site) => (
                   <label key={site.id} className="flex cursor-pointer gap-3 rounded-lg border border-white/10 bg-obsidian/40 p-3 hover:border-emerald/40">
@@ -294,8 +296,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
                 <ul className="mt-3 space-y-1.5 text-sm text-slate-400">
                   {history.map((t) => (
                     <li key={t.id} className="flex justify-between gap-2">
-                      <span className="truncate">{t.site_name} → {t.to_email}</span>
-                      <span className={`shrink-0 ${t.status === "accepted" ? "text-emerald" : ""}`}>
+                      <span className="min-w-0 break-words">{t.site_name} → {t.to_email}</span>
+                      <span className={`shrink-0 text-right ${t.status === "accepted" ? "text-emerald" : ""}`}>
                         {displayStatus(t)} {t.accepted_at ? fmt(t.accepted_at) : ""}
                       </span>
                     </li>

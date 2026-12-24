@@ -15,3 +15,13 @@ export function getStripe(): Stripe {
   );
   return stripe;
 }
+
+/**
+ * For every payment to Webster: Stripe works out sales tax, VAT or GST from the billing address given at checkout and adds
+ * it on top. It charges tax only in places registered under Stripe > Tax > Registrations. Subscriptions keep this setting
+ * for each renewal. Sales in a customer's own store don't use it: that business is the seller.
+ */
+export const SALES_TAX = {
+  automatic_tax: { enabled: true },
+  customer_update: { address: "auto", name: "auto" },
+} satisfies Partial<Stripe.Checkout.SessionCreateParams>;

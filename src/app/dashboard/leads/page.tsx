@@ -49,7 +49,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/dashboard/
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Leads</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Leads</h1>
       <p className="mt-2 max-w-2xl text-slate-400">
         Every message, booking request and order from your websites&apos; forms lands here. Each person gets an instant thank-you email in your business&apos;s name, and you get an email too.
       </p>
@@ -72,7 +72,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/dashboard/
           const extra = Object.entries((l.fields ?? {}) as Record<string, string>);
           return (
             <article key={l.id} className={card} data-lead-row>
-              <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-lg font-semibold text-white">{l.name || l.email || l.phone || "Website visitor"}</p>
                   <p className="text-sm text-slate-400">
@@ -81,26 +81,26 @@ export default async function LeadsPage({ searchParams }: PageProps<"/dashboard/
                     {l.review_requested_at && " · Review requested"}
                   </p>
                 </div>
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${l.status === "new" ? "bg-emerald/15 text-emerald" : "bg-white/5 text-slate-400"}`}>{STATUS[l.status]}</span>
+                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${l.status === "new" ? "bg-emerald/15 text-emerald" : "bg-white/5 text-slate-400"}`}>{STATUS[l.status]}</span>
               </div>
-              <dl className="mt-3 grid gap-1 text-sm text-slate-300 sm:grid-cols-[110px_1fr]">
+              <dl className="mt-3 grid grid-cols-[5rem_1fr] gap-1 text-sm text-slate-300 sm:grid-cols-[110px_1fr]">
                 {l.email && (<><dt className="text-slate-400">Email</dt><dd><a href={`mailto:${l.email}`} className="text-emerald hover:underline">{l.email}</a></dd></>)}
                 {l.phone && (<><dt className="text-slate-400">Phone</dt><dd><a href={`tel:${l.phone}`} className="text-emerald hover:underline">{l.phone}</a></dd></>)}
                 {l.message && (<><dt className="text-slate-400">Message</dt><dd className="whitespace-pre-wrap">{l.message}</dd></>)}
                 {extra.map(([k, v]) => (<Fragment key={k}><dt className="text-slate-400 capitalize">{k.replace(/[_-]/g, " ")}</dt><dd>{v}</dd></Fragment>))}
               </dl>
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap gap-1.5 sm:gap-2">
                 {(["new", "replied", "done"] as const).filter((s) => s !== l.status).map((s) => (
                   <form key={s} action={setLeadStatus}>
                     <input type="hidden" name="lead_id" value={l.id} />
                     <input type="hidden" name="status" value={s} />
-                    <SubmitButton pendingText="Saving…" className="rounded-full border border-white/15 px-3 py-1 text-sm text-white hover:bg-white/5">Mark {STATUS[s].toLowerCase()}</SubmitButton>
+                    <SubmitButton pendingText="Saving…" className="rounded-full border border-white/15 px-2 py-1 text-xs sm:text-sm text-white hover:bg-white/5 sm:px-3">Mark {STATUS[s].toLowerCase()}</SubmitButton>
                   </form>
                 ))}
                 {l.email && !l.review_requested_at && (
                   <form action={askForReview}>
                     <input type="hidden" name="lead_id" value={l.id} />
-                    <SubmitButton pendingText="Sending…" className="rounded-full bg-emerald px-3 py-1 text-sm font-semibold text-obsidian hover:bg-emerald/90" title={reviewReady ? "Emails them your Google review link" : "Add your Google review link in the site's brand kit first"}>
+                    <SubmitButton pendingText="Sending…" className="rounded-full bg-emerald px-2 py-1 text-xs sm:text-sm font-semibold sm:px-3 text-obsidian hover:bg-emerald/90" title={reviewReady ? "Emails them your Google review link" : "Add your Google review link in the site's brand kit first"}>
                       Ask for a Google review
                     </SubmitButton>
                   </form>

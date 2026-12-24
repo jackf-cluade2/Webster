@@ -38,7 +38,7 @@ export default async function GrowthPage() {
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Growth</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Growth</h1>
       <p className="mt-2 text-slate-400">How your websites are doing in {monthName(month)}, across {sites.length} live {sites.length === 1 ? "site" : "sites"}.</p>
 
       <div className={`${card} mt-6 border-emerald/30 bg-emerald/5`} data-tip>
@@ -52,14 +52,14 @@ export default async function GrowthPage() {
         <p className="mt-2 text-xs text-slate-400">From {profile?.agent_name ?? "your agent"}. A new tip every week.</p>
       </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+      <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-4">
         {[
           [total.visits === 1 ? "Visit" : "Visits", total.visits, last.visits],
           [total.leads === 1 ? "Lead" : "Leads", total.leads, last.leads],
           [total.sales === 1 ? "Booking or sale" : "Bookings and sales", total.sales, last.sales],
         ].map(([label, n, b]) => (
-          <div key={label as string} className={card}>
-            <p className="text-sm text-slate-400">{label}</p>
+          <div key={label as string} className={`${card} max-sm:p-2.5`}>
+            <p className="text-sm text-slate-400 max-sm:text-xs max-sm:tracking-tight">{label}</p>
             <p className="mt-1 text-3xl font-bold text-white">{n}</p>
             <Delta now={n as number} before={b as number} />
           </div>
@@ -68,7 +68,7 @@ export default async function GrowthPage() {
 
       <div className={`${card} mt-6 overflow-x-auto`}>
         <h2 className="text-lg font-semibold text-white">By site</h2>
-        <table className="mt-3 w-full text-left text-sm">
+        <table className="fit mt-3 w-full text-left text-sm">
           <thead className="text-slate-400">
             <tr><th className="py-2 pr-4">Site</th><th className="pr-4">Visits</th><th className="pr-4">Leads</th><th className="pr-4">Bookings and sales</th><th>Most viewed</th></tr>
           </thead>

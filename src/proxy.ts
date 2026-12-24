@@ -5,9 +5,9 @@ import { NextResponse, type NextRequest } from "next/server";
 // customer site (a <slug>.<SITES_ROOT_DOMAIN> subdomain or a custom domain).
 function isAppHost(host: string) {
   const appHost = process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL).host : "";
+  const bare = (h: string) => h.replace(/^www\./, "");
   return (
-    host === appHost ||
-    host === `www.${appHost}` ||
+    (!!appHost && bare(host) === bare(appHost)) ||
     host.startsWith("localhost") ||
     host.startsWith("127.0.0.1") ||
     host.endsWith(".vercel.app")
@@ -58,7 +58,7 @@ export async function proxy(request: NextRequest) {
     url.pathname = "/login";
     url.search = "";
     if (path.startsWith("/checkout/")) url.searchParams.set("mode", "signup");
-    url.searchParams.set("next", path);
+    url.searchParams.set("next", path + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
   return response;

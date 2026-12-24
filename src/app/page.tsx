@@ -105,21 +105,21 @@ export default function Home() {
       <main>
         <section className="relative overflow-hidden">
           <div className="pointer-events-none absolute inset-x-0 -top-40 h-[480px] bg-[radial-gradient(closest-side,rgba(16,185,129,0.25),transparent)]" />
-          <div className="relative mx-auto max-w-4xl px-6 pb-24 pt-28 text-center">
+          <div className="relative mx-auto max-w-4xl px-6 pb-14 pt-16 sm:pb-24 sm:pt-28 text-center">
             <p className="inline-block rounded-full border border-emerald/30 bg-emerald/10 px-4 py-1 text-sm text-emerald">
               Business websites, built and updated by AI
             </p>
-            <h1 className="mt-6 text-5xl font-bold tracking-tight text-white sm:text-6xl">
+            <h1 className="mt-6 text-[1.9rem] leading-tight font-bold tracking-tight sm:leading-none text-white sm:text-6xl">
               A professional website in minutes. <span className="text-emerald">Fresh every month.</span>
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-300">
               Tell Webster about your business. Your AI agent designs, writes and publishes your website, then keeps it up to date every month, so you can get back to running your business.
             </p>
-            <div className="mt-10 flex flex-wrap justify-center gap-4">
-              <Link href="/pricing" className="rounded-full bg-emerald px-6 py-3 font-medium text-obsidian transition hover:bg-emerald-dark">
+            <div className="mt-10 flex flex-wrap justify-center gap-2 max-sm:text-xs sm:gap-4">
+              <Link href="/pricing" className="rounded-full bg-emerald px-4 py-3 font-medium text-obsidian sm:px-6 transition hover:bg-emerald-dark">
                 Try it free for 3 days
               </Link>
-              <Link href="/preview" className="rounded-full border border-white/15 px-6 py-3 font-medium text-white transition hover:bg-white/5">
+              <Link href="/preview" className="rounded-full border border-white/15 px-4 py-3 font-medium sm:px-6 text-white transition hover:bg-white/5">
                 Free preview of your website
               </Link>
             </div>
@@ -145,10 +145,10 @@ export default function Home() {
           <p className="mt-3 text-center text-xs text-slate-500">Example for a made-up bakery. Details in [brackets] are filled in by the owner.</p>
         </section>
 
-        <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-20">
+        <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-12 sm:py-20">
           <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">How it works</p>
           <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">From idea to live website in three steps</h2>
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
+          <div className="mt-8 grid sm:mt-12 gap-6 md:grid-cols-3">
             {steps.map((s) => (
               <div key={s.n} className="reveal rounded-2xl border border-white/10 bg-charcoal/60 p-6">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald/15 font-semibold text-emerald">{s.n}</span>
@@ -159,26 +159,26 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-6 py-20">
+        <section className="mx-auto max-w-6xl px-6 py-12 sm:py-20">
           <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">What you get</p>
           <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">Everything your website needs, handled for you</h2>
-          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid sm:mt-12 grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
             {features.map((f) => (
-              <div key={f.title} className="reveal rounded-2xl border border-white/10 bg-charcoal/40 p-6">
+              <div key={f.title} className="reveal rounded-2xl border border-white/10 bg-charcoal/40 p-4 sm:p-6">
                 <h3 className="font-semibold text-white">{f.title}</h3>
-                <p className="mt-2 text-slate-400">{f.body}</p>
+                <p className="mt-2 text-slate-400 max-sm:text-sm">{f.body}</p>
               </div>
             ))}
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-6 py-20">
+        <section className="mx-auto max-w-6xl px-6 py-12 sm:py-20">
           <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">One agent, every skill</p>
           <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">Your agent does more than websites</h2>
           <p className="reveal mx-auto mt-3 max-w-2xl text-center text-slate-400">
             Name your agent anything you like. Ask it for ads, a video script or this month&apos;s posts, and it switches to the right skill on its own. You get work you can copy and use.
           </p>
-          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-8 grid sm:mt-12 grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-5">
             {SKILLS.map((s) => (
               <div key={s.id} className="reveal rounded-2xl border border-white/10 bg-charcoal/40 p-5">
                 <h3 className="font-semibold text-white">{s.label}</h3>
@@ -189,10 +189,10 @@ export default function Home() {
           <p className="reveal mt-4 text-center text-xs text-slate-500">Your agent is an AI. Always check facts and offers before you publish.</p>
         </section>
 
-        <section className="mx-auto max-w-6xl px-6 py-20">
+        <section className="mx-auto max-w-6xl px-6 py-12 sm:py-20">
           <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">Who it&apos;s for</p>
           <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">Run your own website, or your clients&apos;</h2>
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
+          <div className="mt-8 grid sm:mt-12 gap-6 md:grid-cols-3">
             {audiences.map((a) => (
               <div key={a.title} className="reveal flex flex-col rounded-2xl border border-white/10 bg-charcoal/60 p-6">
                 <h3 className="text-lg font-semibold text-white">{a.title}</h3>
@@ -210,10 +210,10 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-6 py-20">
+        <section className="mx-auto max-w-6xl px-6 py-12 sm:py-20">
           <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">Why Webster</p>
           <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">A better way to get a website</h2>
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
+          <div className="mt-8 grid sm:mt-12 gap-6 md:grid-cols-3">
             {compare.map((c) => (
               <div
                 key={c.label}
@@ -233,7 +233,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="app" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-20">
+        <section id="app" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-12 sm:py-20">
           <div className="reveal flex flex-col items-center text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/icons/apple-touch-icon.png" alt="Webster app icon" className="h-20 w-20 rounded-[22%] shadow-lg shadow-emerald/10 ring-1 ring-white/10" />
@@ -248,7 +248,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="pricing" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-20">
+        <section id="pricing" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-12 sm:py-20">
           <p className="reveal text-center text-sm font-medium uppercase tracking-widest text-emerald">Pricing</p>
           <h2 className="reveal mt-2 text-center text-3xl font-bold text-white">Simple plans, no surprises</h2>
           <p className="reveal mt-3 text-center text-slate-400">Every plan includes unlimited updates while it&apos;s active.</p>
@@ -257,7 +257,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-3xl px-6 py-20">
+        <section className="mx-auto max-w-3xl px-6 py-12 sm:py-20">
           <h2 className="reveal text-center text-3xl font-bold text-white">Common questions</h2>
           <div className="mt-10 space-y-3">
             {faqs.map((f) => (
@@ -276,7 +276,7 @@ export default function Home() {
           <div className="reveal rounded-3xl border border-emerald/30 bg-charcoal p-12">
             <h2 className="text-3xl font-bold text-white">Your next customer is looking you up right now</h2>
             <p className="mx-auto mt-3 max-w-xl text-slate-400">Give them a website that shows your business at its best, and let your agent keep it that way.</p>
-            <Link href="/pricing" className="mt-8 inline-block rounded-full bg-emerald px-6 py-3 font-medium text-obsidian transition hover:bg-emerald-dark">
+            <Link href="/pricing" className="mt-8 inline-block rounded-full bg-emerald px-4 py-3 font-medium text-obsidian sm:px-6 transition hover:bg-emerald-dark">
               Try it free for 3 days
             </Link>
           </div>

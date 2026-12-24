@@ -155,13 +155,15 @@ export function InstallBanner({ welcome = false }: { welcome?: boolean }) {
   }, [welcome]);
   if (!d || d.installed || hidden) return null;
   return (
-    <section data-testid="install-banner" className={`mb-8 rounded-2xl border p-6 ${welcome ? "border-emerald/50 bg-emerald/5" : "border-white/10 bg-charcoal/60"}`}>
+    <section data-testid="install-banner" className={`mb-8 rounded-2xl border ${welcome ? "p-6" : "p-5"} ${welcome ? "border-emerald/50 bg-emerald/5" : "border-white/10 bg-charcoal/60"}`}>
       <div className="flex items-start gap-4">
-        <AppIcon className="h-14 w-14 shrink-0" />
+        <AppIcon className={`${welcome ? "h-14 w-14" : "h-11 w-11"} shrink-0`} />
         <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-semibold text-white">{welcome ? "One more step: put Webster on your Home Screen" : "Get the Webster app"}</h2>
-          <p className="mt-1 text-slate-400">
-            It gets the Webster icon, opens full-screen like a real app, and pings you the moment someone books or buys. It&apos;s free and takes 10 seconds.
+          <h2 className={`${welcome ? "text-xl" : ""} font-semibold text-white`}>{welcome ? "One more step: put Webster on your Home Screen" : "Get the Webster app"}</h2>
+          <p className={`mt-1 text-slate-400 ${welcome ? "" : "text-sm"}`}>
+            {welcome
+              ? "It gets the Webster icon, opens full-screen like a real app, and pings you the moment someone books or buys. It's free and takes 10 seconds."
+              : "Get a ping the moment someone books or buys. Free, takes 10 seconds."}
           </p>
         </div>
         {!welcome && (
@@ -180,7 +182,9 @@ export function InstallBanner({ welcome = false }: { welcome?: boolean }) {
           </button>
         )}
       </div>
-      <div className="mt-5">
+      <details open={welcome} className="mt-4">
+        <summary className={welcome ? "hidden" : "w-fit text-sm font-medium text-emerald hover:underline"}>Show me how</summary>
+        <div className="mt-4">
         {d.platform === "ios" && !d.safari && (
           <p className="mb-3 rounded-lg bg-white/5 p-3 text-sm text-slate-300">On iPhone, open this page in Safari first, then follow these steps.</p>
         )}
@@ -192,7 +196,8 @@ export function InstallBanner({ welcome = false }: { welcome?: boolean }) {
             Directions for other devices
           </a>
         </div>
-      </div>
+        </div>
+      </details>
     </section>
   );
 }

@@ -37,6 +37,14 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             Almost done. We sent you an email: click the link inside to confirm your account.
           </p>
         )}
+        {sp.check === "link" && (
+          <p className="mt-4 rounded-lg bg-emerald/10 p-3 text-sm text-emerald">
+            If you just confirmed your email, you&apos;re ready: sign in below. If that doesn&apos;t work, the link has expired, so create your account again to get a new one.
+          </p>
+        )}
+        {sp.check === "deleted" && (
+          <p role="status" className="mt-4 rounded-lg bg-emerald/10 p-3 text-sm text-emerald">Your account is deleted, and you won&apos;t be charged again.</p>
+        )}
         {sp.check === "reset" && (
           <p className="mt-4 rounded-lg bg-emerald/10 p-3 text-sm text-emerald">
             If that email has a Webster account, a reset link is on its way.

@@ -6,7 +6,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { displayName } from "@/lib/agent-name";
 import { getPlan } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
-import { saveCompany, saveName } from "./actions";
+import { deleteAccount, saveCompany, saveName } from "./actions";
 import { NotificationSettings } from "@/components/AppInstall";
 
 export const metadata = { title: "Settings · Webster" };
@@ -28,11 +28,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
   if (!profile) redirect("/login");
   const plan = getPlan(profile.plan ?? "");
   const name = displayName(profile.full_name, user.email);
-  const row = "flex flex-wrap items-center justify-between gap-4 border-t border-white/5 py-5 first:border-t-0 first:pt-0 last:pb-0";
+  const row = "flex items-center justify-between gap-4 border-t [&>a]:shrink-0 border-white/5 py-5 first:border-t-0 first:pt-0 last:pb-0";
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Settings</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Settings</h1>
       <p className="mt-2 text-slate-400">Your profile, sign-in and data.</p>
       <div className="mt-6">
         <Notice error={str(sp.error)} saved={str(sp.saved)} />
@@ -52,7 +52,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
               <p className="truncate text-sm text-slate-400">{user.email}</p>
             </div>
           </div>
-          <form action={saveName} className="mt-6 flex flex-wrap items-end gap-3">
+          <form action={saveName} className="mt-6 flex items-end gap-3 [&>button]:shrink-0">
             <label className="block w-full max-w-sm text-sm text-slate-300">
               Your name
               <input name="full_name" defaultValue={profile.full_name ?? ""} required maxLength={60} autoComplete="name" className={input} />
@@ -60,7 +60,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
             <SubmitButton pendingText="Saving…" className="rounded-full bg-emerald px-5 py-2 font-medium text-obsidian transition hover:bg-emerald-dark">Save name</SubmitButton>
           </form>
           <p className="mt-3 text-xs text-slate-400">Shown in your sidebar and in emails we send to clients when you hand a site over.</p>
-          <form id="company" action={saveCompany} className="mt-6 flex scroll-mt-24 flex-wrap items-end gap-3 border-t border-white/10 pt-6">
+          <form id="company" action={saveCompany} className="mt-6 flex scroll-mt-24 items-end gap-3 [&>button]:shrink-0 border-t border-white/10 pt-6">
             <label className="block w-full max-w-sm text-sm text-slate-300">
               Company or agency name
               <input name="company_name" defaultValue={profile.company_name ?? ""} maxLength={60} autoComplete="organization" className={input} />
@@ -144,6 +144,19 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
                   <Link href="/refunds" className="text-emerald hover:underline">Refund Policy</Link>
                 </p>
               </div>
+            </div>
+            <div className={row}>
+              <details className="w-full">
+                <summary className="cursor-pointer font-medium text-white">Delete my account</summary>
+                <form action={deleteAccount} className="mt-3 max-w-xl space-y-3 rounded-lg border border-red-500/30 bg-red-500/5 p-4 text-sm text-slate-300">
+                  <p>This takes all your websites offline and deletes them, your customers list and your agent&apos;s conversations. It stops every charge. It can&apos;t be undone, and unused time isn&apos;t refunded, so download your data or hand over your websites first.</p>
+                  <label className="block">
+                    Type DELETE to confirm
+                    <input name="confirm" required autoComplete="off" className={input} />
+                  </label>
+                  <SubmitButton pendingText="Deleting…" className="rounded-full bg-red-500/80 px-4 py-1.5 text-white hover:bg-red-500">Delete my account for good</SubmitButton>
+                </form>
+              </details>
             </div>
           </div>
         </section>

@@ -23,7 +23,7 @@ export default async function DomainsPage() {
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">Domains</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">Domains</h1>
       <p className="mt-2 max-w-2xl text-slate-400">
         The web address of each of your sites. Every site works on its free Webster address. Connect a domain you own, like mybusiness.com, on Advanced and up.
       </p>
@@ -33,7 +33,7 @@ export default async function DomainsPage() {
           {connected} of {sites.length} {sites.length === 1 ? "site uses" : "sites use"} a custom domain
         </p>
         {sites.length ? (
-          <table className="mt-3 w-full text-left text-sm">
+          <table className="fit mt-3 w-full text-left text-sm">
             <thead className="text-slate-400">
               <tr><th className="py-2 pr-4">Site</th><th className="pr-4">Address</th><th className="pr-4">Domain</th><th /></tr>
             </thead>
@@ -50,7 +50,7 @@ export default async function DomainsPage() {
                       {s.custom_domain ? (
                         <span className="rounded-full bg-emerald/15 px-2 py-0.5 text-xs text-emerald">Connected</span>
                       ) : (
-                        <span className="rounded-full bg-white/5 px-2 py-0.5 text-xs text-slate-400">Free address</span>
+                        <span className="rounded-full bg-white/5 px-2 py-0.5 text-xs whitespace-nowrap text-slate-400">Free address</span>
                       )}
                     </td>
                     <td className="text-right">
@@ -74,7 +74,7 @@ export default async function DomainsPage() {
         <h2 className="font-semibold text-white">How to connect a domain you own</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-slate-300">
           <li>Pick the site above and enter your domain.</li>
-          <li>At your domain provider (GoDaddy, Namecheap, Google and so on), add an A record for @ pointing to 76.76.21.21, or a CNAME for www pointing to cname.vercel-dns.com.</li>
+          <li>At your domain provider (GoDaddy, Namecheap, Google and so on), add two records: an A record for @ pointing to 76.76.21.21, and a CNAME for www pointing to cname.vercel-dns.com.</li>
           <li>Wait up to a day for it to switch over. Your site keeps working on its free address in the meantime.</li>
         </ol>
       </div>

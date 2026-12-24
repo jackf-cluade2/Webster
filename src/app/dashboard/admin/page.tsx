@@ -2,10 +2,11 @@ import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import { DashboardShell, card } from "@/components/DashboardShell";
 import { isAdmin } from "@/lib/admin";
+import { launchItems } from "@/lib/launch-check";
 import { getPlan } from "@/lib/plans";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "AI costs · Webster" };
+export const metadata = { title: "Staff · Webster" };
 export const instant = false;
 
 const usd = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n).toFixed(Math.abs(n) < 10 ? 2 : 0)}`;
@@ -26,6 +27,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
   const end = new Date(start);
   end.setUTCMonth(end.getUTCMonth() + 1);
 
+  const launch = await launchItems();
+  const todo = launch.filter((i) => !i.ok && !i.optional).length;
   const db = createServiceClient();
   const { data: rows } = await db
     .from("ai_usage")
@@ -80,7 +83,24 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
 
   return (
     <DashboardShell>
-      <h1 className="text-3xl font-bold text-white">AI costs</h1>
+      <details className={`${card} mb-8`} open={todo > 0} data-launch-check>
+        <summary className="cursor-pointer text-xl font-semibold text-white">
+          Ready to launch? <span className={todo ? "text-amber-300" : "text-emerald"}>{todo ? `${todo} ${todo === 1 ? "thing" : "things"} left` : "Everything is set up"}</span>
+        </summary>
+        <p className="mt-2 text-sm text-slate-400">Staff only. Checks Webster&apos;s own settings and Stripe prices each time you open this page.</p>
+        <ul className="mt-4 grid gap-2 md:grid-cols-2">
+          {[...launch].sort((a, b) => Number(a.ok) - Number(b.ok) || Number(!!a.optional) - Number(!!b.optional)).map((i) => (
+            <li key={i.label} className="flex gap-3 rounded-xl bg-obsidian/50 p-3 text-sm" data-ok={i.ok}>
+              <span aria-hidden="true" className={i.ok ? "text-emerald" : i.optional ? "text-slate-500" : "text-amber-300"}>{i.ok ? "✓" : "○"}</span>
+              <span className="min-w-0">
+                <span className="block font-medium text-white">{i.label}{i.optional && !i.ok && <span className="font-normal text-slate-400"> (optional)</span>}</span>
+                <span className="block break-words text-slate-400">{i.note}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <h1 className="text-2xl sm:text-3xl font-bold text-white">AI costs</h1>
       <p className="mt-2 text-slate-400">
         Staff only. What every account&apos;s AI use cost in {month}, at list prices (Claude Opus 5.5 $4/$20, GPT-6.3 Astra $8/$40 per million tokens). Total {usd(grand)}.
       </p>
@@ -97,7 +117,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
         <div className={`${card} mt-6`} data-cost-by-kind>
           <h2 className="font-semibold text-white">Average cost per job</h2>
           <p className="mt-1 text-xs text-slate-400">A site with extra pages makes one AI call per page. Agent effort is set by WEBSTER_AGENT_EFFORT (now {process.env.WEBSTER_AGENT_EFFORT || "high, medium for small edits"}).</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-6">
             {kinds.map(([k, v]) => (
               <div key={k} className="rounded-xl bg-obsidian/50 p-3">
                 <p className="text-xs text-slate-400">{KIND_LABELS[k] ?? k}</p>

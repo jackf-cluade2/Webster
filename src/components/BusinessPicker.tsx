@@ -22,7 +22,7 @@ export function BusinessPicker({ own, clients, initial, inputClass }: { own: { i
         </label>
       )}
       {(!any || id === "") && (
-        <label className="text-sm text-slate-300 sm:col-span-2">
+        <label className="text-sm text-slate-300 col-span-2">
           Describe the business
           <input name="business" className={inputClass} placeholder="Rosa's Bakery, family bakery in Austin, custom cakes" />
         </label>

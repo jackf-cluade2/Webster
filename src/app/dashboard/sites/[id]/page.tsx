@@ -373,7 +373,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
       <section id="details" className={`${card} scroll-mt-24`}>
         <h2 className="font-semibold text-white">Business details</h2>
         <p className="mt-1 text-sm text-slate-400">What {profile.agent_name} knows about this business. Changes show on the site the next time you update it.</p>
-        <form action={saveDetails} className="mt-4 grid gap-4 sm:grid-cols-2">
+        <form action={saveDetails} className="mt-4 grid grid-cols-2 gap-3 sm:gap-4">
           <input type="hidden" name="site_id" value={site.id} />
           <label className="block text-sm text-slate-300">
             Business name
@@ -383,7 +383,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
             Industry
             <input name="industry" maxLength={80} defaultValue={site.industry ?? ""} className={input} />
           </label>
-          <label className="block text-sm text-slate-300 sm:col-span-2">
+          <label className="block text-sm text-slate-300 col-span-2">
             What you do
             <textarea name="description" rows={5} maxLength={2000} defaultValue={site.description ?? ""} className={input} placeholder="What you sell, where you are, opening hours, phone and email" />
           </label>
@@ -395,16 +395,16 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
             Look and feel
             <input name="style" maxLength={500} defaultValue={site.style ?? ""} className={input} placeholder="Warm, modern" />
           </label>
-          <div className="sm:col-span-2"><SubmitButton pendingText="Saving…" className={primaryBtn}>Save details</SubmitButton></div>
+          <div className="col-span-2"><SubmitButton pendingText="Saving…" className={primaryBtn}>Save details</SubmitButton></div>
         </form>
       </section>
       <section id="brand-kit" className={`${card} scroll-mt-24`}>
         <h2 className="font-semibold text-white">Brand kit</h2>
         <p className="mt-1 text-sm text-slate-400">{profile.agent_name} follows this on every build, refresh and request for this site.</p>
-        <form action={saveBrandKit} className="mt-4 grid gap-4 sm:grid-cols-2">
+        <form action={saveBrandKit} className="mt-4 grid grid-cols-2 gap-3 sm:gap-4">
           <input type="hidden" name="site_id" value={site.id} />
           {BRAND_FIELDS.map((f) => (
-            <label key={f.key} className={`block text-sm text-slate-300 ${f.long ? "sm:col-span-2" : ""}`}>
+            <label key={f.key} className={`block text-sm text-slate-300 ${f.long ? "col-span-2" : ""}`}>
               {f.label}
               {f.long ? (
                 <textarea name={f.key} rows={2} defaultValue={kit[f.key] ?? ""} placeholder={f.hint} className={`${input} mt-1`} />
@@ -413,7 +413,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
               )}
             </label>
           ))}
-          <div className="sm:col-span-2"><SubmitButton pendingText="Saving…" className={primaryBtn}>Save brand kit</SubmitButton></div>
+          <div className="col-span-2"><SubmitButton pendingText="Saving…" className={primaryBtn}>Save brand kit</SubmitButton></div>
         </form>
       </section>
     </div>
@@ -444,7 +444,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
             <>
               <p className="mt-2 text-sm text-slate-300">{site.custom_domain}</p>
               <p className="mt-2 text-xs text-slate-400">
-                At your domain provider, add an A record for @ pointing to 76.76.21.21, or a CNAME for www pointing to cname.vercel-dns.com.
+                At your domain provider, add two records: an A record for @ pointing to 76.76.21.21, and a CNAME for www pointing to cname.vercel-dns.com.
               </p>
               <form action={removeCustomDomain} className="mt-3">
                 <input type="hidden" name="site_id" value={site.id} />
@@ -546,7 +546,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
         </Link>
       </div>
       <p className="mt-1 text-sm text-slate-400">So far in {monthName(monthOf())}</p>
-      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mt-3 grid grid-cols-4 gap-2 sm:gap-3">
         {[
           ["Visits", live.visits],
           ["Leads", live.leads],
@@ -614,21 +614,21 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
   return (
     <DashboardShell wide>
       <Link href="/dashboard" className="text-sm text-slate-400 hover:text-white">← All sites</Link>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
+      <div className="mt-3 flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="flex flex-wrap items-center gap-3 text-3xl font-bold text-white">
+          <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl sm:text-3xl font-bold text-white">
             {site.name}
-            <span className={`rounded-full px-3 py-1 text-sm font-normal ${statusOf(site.status, site.offline).className}`}>{statusOf(site.status, site.offline).label}</span>
+            <span className={`rounded-full px-2 py-0.5 text-sm font-normal max-sm:text-xs sm:px-3 sm:py-1 ${statusOf(site.status, site.offline).className}`}>{statusOf(site.status, site.offline).label}</span>
           </h1>
           {site.html && <p className="mt-1 truncate text-sm text-slate-400">{url.replace(/^https?:\/\//, "")}</p>}
         </div>
         {site.html && (
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <CopyButton text={url} label="Copy link" />
             {site.offline ? (
-              <a href="#offline" className={`${ghostBtn} text-sm`}>Put back online</a>
+              <a href="#offline" className={`${ghostBtn} text-sm max-sm:px-3 max-sm:py-1.5 max-sm:text-xs`}>Put back online</a>
             ) : (
-              <a href={url} target="_blank" rel="noreferrer" className={`${ghostBtn} text-sm`}>View live site ↗</a>
+              <a href={url} target="_blank" rel="noreferrer" className={`${ghostBtn} text-sm max-sm:px-3 max-sm:py-1.5 max-sm:text-xs`}>View live site ↗</a>
             )}
           </div>
         )}

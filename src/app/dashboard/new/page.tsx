@@ -33,7 +33,7 @@ export default async function NewSite({ searchParams }: PageProps<"/dashboard/ne
   return (
     <DashboardShell>
       <Link href="/dashboard" className="text-sm text-slate-400 hover:text-white">← All sites</Link>
-      <h1 className="mt-3 text-3xl font-bold text-white">New website</h1>
+      <h1 className="mt-3 text-2xl sm:text-3xl font-bold text-white">New website</h1>
       <p className="mt-2 max-w-2xl text-slate-400">
         Tell {profile.agent_name} about the business. Only the first two questions are needed, and you can change every answer later.
       </p>
@@ -102,7 +102,7 @@ export default async function NewSite({ searchParams }: PageProps<"/dashboard/ne
             />
             <fieldset>
               <legend className="font-medium text-white">Pages besides the home page</legend>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <div className="mt-2 grid grid-cols-2 gap-2">
                 {PAGE_OPTIONS.filter((p) => p.id !== "shop" && p.id !== "book").map((p) => (
                   <label key={p.id} className="flex items-start gap-3 rounded-xl border border-white/10 p-3 text-sm transition hover:border-white/20 has-[:checked]:border-emerald has-[:checked]:bg-emerald/10">
                     <input type="checkbox" name="pages" value={p.id} className="mt-0.5 h-4 w-4 accent-emerald" />

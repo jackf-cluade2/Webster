@@ -5,7 +5,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 // POST /api/store/connect  (form: action=setup|dashboard)
 // setup: creates the owner's own Stripe account (once) and sends them to Stripe to finish it.
 //        Store payments are paid out from it straight to their bank.
-// dashboard: opens their Stripe Express dashboard (payouts, refunds).
+// dashboard: opens their Stripe dashboard (payouts, refunds).
 export async function POST(request: Request) {
   const supabase = await createClient();
   const {
@@ -21,15 +21,14 @@ export async function POST(request: Request) {
 
   try {
     if (form?.get("action") === "dashboard" && profile?.stripe_connect_id) {
-      const link = await stripe.accounts.createLoginLink(profile.stripe_connect_id);
-      return NextResponse.redirect(link.url, 303);
+      return NextResponse.redirect("https://dashboard.stripe.com/", 303);
     }
     let account = profile?.stripe_connect_id ?? null;
     if (!account) {
       const created = await stripe.accounts.create({
-        type: "express",
+        // A full Stripe account of their own: they see every payment, and Stripe's fees and disputes are theirs, not Webster's.
+        type: "standard",
         email: profile?.email ?? undefined,
-        capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
         metadata: { user_id: user.id },
       });
       account = created.id;
