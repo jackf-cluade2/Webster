@@ -11,6 +11,7 @@ export const AI_PRICES: Record<string, { input: number; output: number }> = {
   "claude-opus-5": { input: 5, output: 25 },
   "claude-opus-4-8": { input: 5, output: 25 },
   "gpt-6.3-astra": { input: 8, output: 40 },
+  "gpt-image-2.6-sunburst": { input: 5, output: 30 },
 };
 
 export type Meter = { userId: string | null; siteId?: string | null; kind: string };

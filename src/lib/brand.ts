@@ -1,5 +1,6 @@
 import type { SiteBrief } from "@/lib/agent";
 import { wantedPages } from "@/lib/pages";
+import { PICTURE_WIDTHS, pictureFiles } from "@/lib/picture-files";
 
 /** The owner's brand kit for one site. The agent reads it on every build, refresh and skill request. */
 export type BrandKit = {
@@ -51,12 +52,18 @@ type SiteRow = Record<string, any>;
 
 export type MediaRow = { url: string; label: string; kind: string };
 
+/** A photo's address, with its smaller sizes when it has them, so the agent can write a srcset. */
+function photoAddress(url: string) {
+  const files = pictureFiles(url);
+  return files.length > 1 ? files.map((f, i) => `${f} (${PICTURE_WIDTHS[i]}w)`).join(" , ") : url;
+}
+
 /** Everything the agent needs about a site. Pass the site's uploaded photos (see loadSiteBrief in media.ts). */
 export function siteBrief(site: SiteRow, media: MediaRow[] = []): SiteBrief {
   const photos = media
     .filter((m) => m.kind === "photo")
     .slice(0, 40)
-    .map((m) => `${m.url} — ${m.label.replace(/\s+/g, " ").slice(0, 160) || "a photo of the business"}`)
+    .map((m) => `${photoAddress(m.url)} — ${m.label.replace(/\s+/g, " ").slice(0, 160) || "a photo of the business"}`)
     .join("\n");
   return {
     businessName: site.name,

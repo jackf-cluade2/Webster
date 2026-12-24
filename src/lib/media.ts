@@ -1,6 +1,7 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { MediaRow } from "@/lib/brand";
+import { pictureFiles } from "@/lib/picture-files";
 
 // Owners' own photos and logos, stored in the public "site-media" bucket (see migration 0005).
 export const MEDIA_BUCKET = "site-media";
@@ -37,5 +38,5 @@ export function publicUrl(path: string) {
 }
 
 export async function removeMediaFiles(paths: string[]) {
-  if (paths.length) await createServiceClient().storage.from(MEDIA_BUCKET).remove(paths);
+  if (paths.length) await createServiceClient().storage.from(MEDIA_BUCKET).remove(paths.flatMap(pictureFiles));
 }

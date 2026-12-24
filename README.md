@@ -12,6 +12,8 @@ Webster builds websites for business owners with an AI agent, then refreshes the
 | Sign up / sign in | `src/app/login`, `src/app/auth/callback`, `src/proxy.ts` |
 | Dashboard: sites, agent name | `src/app/dashboard` |
 | AI agent (build + refresh) | `src/lib/agent.ts`, `src/app/api/sites/[id]/build` |
+| Design rules the agent follows | `src/lib/site-design.ts` (see real results with `scripts/site-quality`) |
+| Animations the agent can build | `src/lib/motion.ts` (see them all with `scripts/site-quality/motion.mts`) |
 | Monthly refresh job | `src/app/api/cron/monthly-refresh`, `vercel.json` |
 | Payments | `src/app/api/checkout`, `src/app/api/stripe/webhook` |
 | Hosting customer sites | `src/app/s/[slug]`, `src/app/hosted/[host]`, `src/lib/domains.ts` |
@@ -103,10 +105,12 @@ mix them). The page at `/dashboard/agents` has one ask box with ready-made tasks
 one-click follow-ups ("Shorter", "More versions"), so nobody has to write a long prompt. Each answer shows which
 skills the agent used. Skills and their prompts live in `src/lib/team.ts`.
 
-Models: Claude (`claude-opus-5-5`) runs at its highest effort (`max`) on every plan. On Webster Unlimited only (`mixedModels` in `plans.ts`), when `OPENAI_API_KEY` is set, OpenAI's
-GPT-6.3 Astra (`gpt-6.3-astra`, reasoning effort `max`) drafts each skill request at the same time, and Claude merges
+Models: Claude (`claude-opus-5-5`) runs at `high` effort on every plan (`medium` for small site edits, so they finish sooner). On Webster Unlimited only (`mixedModels` in `plans.ts`), when `OPENAI_API_KEY` is set, OpenAI's
+GPT-6.3 Astra (`gpt-6.3-astra`, reasoning effort `high`) drafts each skill request at the same time, and Claude merges
 the two drafts into one reply, so customers still see one agent. If GPT is off or fails, Claude answers alone. A
-Claude refusal is final; the app never retries a refused request on GPT. Website builds and refreshes use Claude only.
+Claude refusal is final; the app never retries a refused request on GPT. Website builds and refreshes are written by Claude only.
+When `OPENAI_API_KEY` is set, a new site whose owner uploaded fewer than 3 photos also gets four photo-style 4K pictures (`src/lib/pictures.ts`,
+about $0.40 per site). They are saved with the owner's photos, labelled "AI picture"; `WEBSTER_IMAGE_MODEL=off` turns them off.
 Every plan has unlimited agent requests under fair use; see `spendOneRequest` in `src/app/dashboard/agents/actions.ts` for the burst slow-down.
 
 ## Agency tools (Webster Unlimited is the plan made for agencies)

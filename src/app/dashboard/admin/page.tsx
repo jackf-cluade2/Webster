@@ -116,7 +116,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/dashboard/
       {kinds.length > 0 && (
         <div className={`${card} mt-6`} data-cost-by-kind>
           <h2 className="font-semibold text-white">Average cost per job</h2>
-          <p className="mt-1 text-xs text-slate-400">A site with extra pages makes one AI call per page. Agent effort is set by WEBSTER_AGENT_EFFORT (now {process.env.WEBSTER_AGENT_EFFORT || "max"}).</p>
+          <p className="mt-1 text-xs text-slate-400">A site with extra pages makes one AI call per page. Agent effort is set by WEBSTER_AGENT_EFFORT (now {process.env.WEBSTER_AGENT_EFFORT || "high, medium for small edits"}).</p>
           <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-6">
             {kinds.map(([k, v]) => (
               <div key={k} className="rounded-xl bg-obsidian/50 p-3">

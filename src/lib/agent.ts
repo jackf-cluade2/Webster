@@ -3,30 +3,34 @@ import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { recordUsage } from "@/lib/ai-meter";
 import { joinBundle, parseBundle, type Page, type PageDef } from "@/lib/pages";
+import { extractDocument, repairPage } from "@/lib/site-check";
+import { MOTION_GUIDE } from "@/lib/motion";
+import { DESIGN_GUIDE } from "@/lib/site-design";
 
 // The Webster AI agent: builds a full site (a home page plus any extra pages) from a business brief,
 // refreshes it each month, and redesigns it each quarter on Professional and Unlimited.
 
-const MODEL = process.env.WEBSTER_AGENT_MODEL ?? "claude-opus-5-5";
-// Claude runs at its highest effort ("max"), the agent's best mode, unless WEBSTER_AGENT_EFFORT says otherwise
-// (for example "high" to lower AI cost per site once real costs are known; see /dashboard/admin).
+export const MODEL = process.env.WEBSTER_AGENT_MODEL ?? "claude-opus-5-5";
+// How hard the agent thinks. "high" keeps the quality and answers much sooner than "max"; small edits only touch a
+// few details, so they run on "medium". WEBSTER_AGENT_EFFORT overrides both (see /dashboard/admin for cost per job).
 const EFFORTS = ["low", "medium", "high", "max"] as const;
-const EFFORT: (typeof EFFORTS)[number] = (EFFORTS as readonly string[]).includes(process.env.WEBSTER_AGENT_EFFORT ?? "")
-  ? (process.env.WEBSTER_AGENT_EFFORT as (typeof EFFORTS)[number])
-  : "max";
+type Effort = (typeof EFFORTS)[number];
+const SET_EFFORT = EFFORTS.find((e) => e === process.env.WEBSTER_AGENT_EFFORT);
+const EFFORT: Effort = SET_EFFORT ?? "high";
+const EDIT_EFFORT: Effort = SET_EFFORT ?? "medium";
 // A second model mixed in for the agent's skills (ads, scripts, marketing, SEO) on Webster Unlimited.
 // Only used when OPENAI_API_KEY is set; every other plan, and any time GPT is off, runs on Claude alone.
 const OPENAI_MODEL = process.env.WEBSTER_OPENAI_MODEL ?? "gpt-6.3-astra";
 
 let openai: OpenAI | null = null;
-function getOpenAI() {
+export function getOpenAI() {
   if (!process.env.OPENAI_API_KEY) return null;
   openai ??= new OpenAI();
   return openai;
 }
 
 let client: Anthropic | null = null;
-function getClient() {
+export function getClient() {
   if (!process.env.ANTHROPIC_API_KEY) {
     throw new Error("ANTHROPIC_API_KEY is not set. Add it to .env.local (see .env.example).");
   }
@@ -42,7 +46,7 @@ export type SiteBrief = {
   style?: string;
   /** The owner's brand kit, already written as plain text lines (see brandKitText). */
   brand?: string;
-  /** The owner's own uploaded photos, one per line: "URL — what it shows". */
+  /** The owner's uploaded photos and any AI pictures made for the site, one per line: "URL — what it shows". */
   photos?: string;
   /** Extra pages beyond the home page. */
   pages?: PageDef[];
@@ -56,7 +60,7 @@ function brandLines(brief: SiteBrief) {
   const parts: string[] = [];
   if (brief.brand) parts.push(`Brand kit (follow it: use this logo, these colors, fonts and tone, and feature these offers):\n${brief.brand}`);
   if (brief.photos) {
-    parts.push(`The owner's own photos. Use these instead of stock photos wherever they fit, with these exact URLs, and write alt text from the description:\n${brief.photos}`);
+    parts.push(`The owner's own photos, and pictures made for this design (labelled "AI picture"). Let them lead the design, with these exact URLs, and write alt text from the description. Where a line lists several widths of one picture, use them in srcset with sizes. An "AI picture" sets the mood: never caption or describe it as this business's own work, shop, team or customers:\n${brief.photos}`);
   }
   const pages = brief.pages ?? [];
   parts.push(
@@ -78,21 +82,28 @@ function systemPrompt(agentName: string) {
 
 Output one complete, self-contained HTML document (inline CSS and JS, no external build step) and nothing else: start with <!DOCTYPE html> and end with </html>.
 
-The site should look modern and premium: strong typography, generous spacing, tasteful scroll-triggered animations (IntersectionObserver), smooth hover states, and a responsive layout that works well on phones. Respect prefers-reduced-motion. Use semantic HTML, alt text and good color contrast. Write real, specific copy for this business; never lorem ipsum. Use placeholder images from https://images.unsplash.com only when an image clearly helps.
+Your work is judged against sites from a good design studio. Use semantic HTML, alt text and strong color contrast. Write real, specific copy for this business; never lorem ipsum.
+
+${DESIGN_GUIDE}
+
+${MOTION_GUIDE}
+
+When you are given an existing site to change, its design comes first: use the design direction above only for the parts you were asked to change or add.
 
 Keep the site honest and safe for the business to publish:
 - Use only facts the owner gave you. Never invent customer reviews, testimonials, ratings, awards, certifications, client logos, years in business, statistics or guarantees.
-- Where a detail is missing (phone, email, address, opening hours, prices), show a clearly marked placeholder such as "[Your phone number]" so the owner can fill it in.
+- Where a detail is missing (phone, email, address, opening hours, prices), show a clearly marked placeholder such as "[Your phone number]" so the owner can fill it in. Put the attribute data-webster-todo on the element that holds the placeholder together with its label or button (for example the whole "Phone" row): visitors don't see that element until the owner fills it in, so the layout must still look finished without it. Use each placeholder once, only for details customers really need (phone, address, hours, prices); never put one in a headline, and never use one to stand in for a whole paragraph. When the owner gives you the detail, put it in and remove the attribute.
 - Don't make medical, legal or financial promises, and don't claim to be "the best" or "number one" unless the owner said so.
 - Forms: give every contact, booking or order form the attribute data-lead="contact", data-lead="booking" or data-lead="order", no action attribute, and named fields (name, email, phone, message, plus any others the form needs). Webster delivers these to the owner's leads inbox and replies to the visitor; don't add your own submit script.
 - Add a simple footer with the business name and a © line.
-- In :root, set the CSS variable --webster-accent to the site's main accent color (Webster's store and booking widgets use it).`;
+- In :root, set the CSS variable --webster-accent to the site's main accent color (Webster's store and booking widgets use it for buttons with white text, so pick a shade that white text is easy to read on).`;
 }
 
-async function runAgent(agentName: string, userPrompt: string, effort: (typeof EFFORTS)[number] = EFFORT): Promise<string> {
+async function runAgent(agentName: string, userPrompt: string, effort: Effort = EFFORT): Promise<string> {
   const stream = getClient().beta.messages.stream({
     model: MODEL,
-    max_tokens: 64000,
+    // The model's full output limit. Its thinking counts too, so a lower cap can cut a site off.
+    max_tokens: 128000,
     thinking: { type: "adaptive" },
     output_config: { effort },
     betas: ["server-side-fallback-2026-07-01"],
@@ -114,10 +125,9 @@ async function runAgent(agentName: string, userPrompt: string, effort: (typeof E
     .flatMap((b) => (b.type === "text" ? [b.text] : []))
     .join("")
     .trim();
-  const start = text.indexOf("<!DOCTYPE html>");
-  const end = text.lastIndexOf("</html>");
-  if (start === -1 || end === -1) throw new Error("Your agent's draft came back incomplete. Please try again.");
-  return text.slice(start, end + "</html>".length);
+  const html = extractDocument(text);
+  if (!html) throw new Error("Your agent's draft came back incomplete. Please try again.");
+  return repairPage(html, userPrompt);
 }
 
 function briefText(brief: SiteBrief) {
@@ -142,7 +152,7 @@ ${homePage}
   );
 }
 
-async function withPages(agentName: string, brief: SiteBrief, home: string, existing: Page[], notes: string | undefined, mode: "build" | "update") {
+async function withPages(agentName: string, brief: SiteBrief, home: string, existing: Page[], notes: string | undefined, mode: "build" | "update", effort: Effort = EFFORT) {
   const extra = brief.pages ?? [];
   const built = await Promise.all(
     extra.map(async (p): Promise<Page> => {
@@ -162,6 +172,7 @@ ${home}
 <current_page>
 ${old.html}
 </current_page>`,
+              effort,
             )
           : await buildPage(agentName, brief, p, home, notes);
       return { path: p.path, html };
@@ -179,7 +190,7 @@ export async function buildSite(agentName: string, brief: SiteBrief, extra?: str
 export type UpdateMode = "edit" | "customize" | "refresh" | "redesign";
 
 const UPDATE_ASK: Record<UpdateMode, string> = {
-  edit: "The owner asked for a small update to their website. Change only the details in their notes (and at the spots they pinned, if any) and keep the design, layout and everything else exactly as it is.",
+  edit: "The owner asked for a small update to their website. Do exactly what their notes ask (at the spots they pinned, if any), and keep the design, layout and everything else as it is.",
   customize:
     "The owner wants to customize their whole website. Rework the look across the site to match their notes: layout, section designs, colors, fonts, imagery and animations can all change, while keeping all of the business's content and facts.",
   refresh:
@@ -190,11 +201,12 @@ const UPDATE_ASK: Record<UpdateMode, string> = {
 
 /** Updates an existing site: the owner's edits, the monthly refresh or the quarterly redesign. Every page follows the home page. */
 export async function refreshSite(agentName: string, brief: SiteBrief, currentBundle: string, notes?: string, mode: UpdateMode = "refresh") {
+  const effort = mode === "edit" ? EDIT_EFFORT : EFFORT;
   const pages = parseBundle(currentBundle);
   const currentHome = pages[0]?.html ?? currentBundle;
   const home = await runAgent(
     agentName,
-    `${UPDATE_ASK[mode]} Keep every fact the owner has filled in (contact details, prices, hours) exactly as it is.${notes ? `\n\nOwner's notes: ${notes}` : ""}
+    `${UPDATE_ASK[mode]} Keep every fact the owner has filled in (contact details, prices, hours) exactly as it is unless their notes change it.${notes ? `\n\nOwner's notes: ${notes}` : ""}
 
 ${briefText(brief)}
 
@@ -203,8 +215,9 @@ Right after <!DOCTYPE html>, add one HTML comment that lists what you changed, i
 <current_site${brief.pages?.length ? "_home_page" : ""}>
 ${currentHome}
 </current_site${brief.pages?.length ? "_home_page" : ""}>`,
+    effort,
   );
-  return brief.pages?.length ? withPages(agentName, brief, home, pages, notes, "update") : home;
+  return brief.pages?.length ? withPages(agentName, brief, home, pages, notes, "update", effort) : home;
 }
 
 // ---- Free preview from an existing website ----
@@ -295,7 +308,7 @@ Write the final reply to the customer's last message.`;
   }
 }
 
-async function claudeText(system: string, messages: ChatMessage[], maxTokens: number, effort: "low" | "medium" | "high" | "max") {
+async function claudeText(system: string, messages: ChatMessage[], maxTokens: number, effort: Effort) {
   const stream = getClient().beta.messages.stream({
     model: MODEL,
     max_tokens: maxTokens,

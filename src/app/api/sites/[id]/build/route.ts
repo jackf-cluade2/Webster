@@ -4,6 +4,7 @@ import { withMeter } from "@/lib/ai-meter";
 import { siteBrief, stripChangesNote } from "@/lib/brand";
 import { loadMedia } from "@/lib/media";
 import { PAGE_OPTIONS } from "@/lib/pages";
+import { orderPictures } from "@/lib/pictures";
 import { parsePins, pinsSummary, pinsToNotes } from "@/lib/pins";
 import { redesignDue, type SiteLike } from "@/lib/redesign";
 import { BUILD_LIMIT_MS } from "@/lib/site-status";
@@ -40,7 +41,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
 
   const form = await request.formData().catch(() => null);
   const notes = form ? String(form.get("notes") ?? "").slice(0, 2000) : "";
-  const brief = siteBrief(site, await loadMedia(id));
+  const media = await loadMedia(id);
+  const brief = siteBrief(site, media);
   const db = createServiceClient();
 
   if (form?.get("mode") === "redesign") {
@@ -87,9 +89,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sites/[id]/
   }
 
   try {
-    const raw = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: id, kind: reason }, () =>
-      current ? refreshSite(profile.agent_name, brief, current, agentNotes, customize ? "customize" : "edit") : buildSite(profile.agent_name, brief),
-    );
+    const raw = await withMeter({ userId: site.billed_to ?? site.owner_id, siteId: id, kind: reason }, async () => {
+      if (current) return refreshSite(profile.agent_name, brief, current, agentNotes, customize ? "customize" : "edit");
+      const pictures = await orderPictures(id, brief, media.filter((m) => m.kind === "photo").length);
+      const built = await buildSite(profile.agent_name, pictures ? siteBrief(site, [...media, ...pictures.media]) : brief);
+      return pictures ? pictures.finish(built) : built;
+    });
     if (review) {
       await db.from("sites").update({ status: "live", building_since: null, pending_html: raw, pending_kind: "edit", pending_created_at: new Date().toISOString() }).eq("id", id);
       return NextResponse.redirect(new URL(`/dashboard/sites/${id}?saved=draft`, request.url), 303);

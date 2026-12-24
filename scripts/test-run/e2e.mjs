@@ -128,6 +128,8 @@ try {
   check(site.startsWith("live|"), "Agent built the site", site);
   check(mockLog().includes("model=claude-opus-5-5") && mockLog().includes('fallbacks="default"'), "Claude called with Opus 5.5 and refusal fallback");
   const slug = site.split("|")[1];
+  check(mockLog().includes("PICTURE model=gpt-image-2.6-sunburst size=3840x2160"), "New site without photos gets 4K pictures made for it");
+  check(sql(`select count(*) from site_media where site_id='${siteId}' and label like 'AI picture:%' and url like '%-3840.webp'`) === "2" && (await page.locator("[data-ai-pictures]").count()) === 1, "Finished pictures are listed for the owner as AI made, and one that failed is left out");
   const pub = await fetch(`${APP}/s/${slug}`);
   check(pub.status === 200 && (pub.headers.get("content-security-policy") ?? "").includes("sandbox"), "Public site URL works and is sandboxed", `/s/${slug}`);
   check((await page.locator("text=check that names, prices").count()) > 0, "AI fact-check reminder shown");
@@ -148,7 +150,7 @@ try {
   await page.click("button:has-text('Update my site')");
   await page.waitForTimeout(3000);
   check(sql(`select count(*) from site_versions where site_id='${siteId}'`) === "2", "Change request creates a new version");
-  check(mockLog().includes("SMALL-UPDATE"), "Update anytime keeps the design and changes only the details");
+  check(/effort=medium refresh[^\n]*\n(?:[^\n]*\n)*?SMALL-UPDATE/.test(mockLog()), "Update anytime keeps the design and changes only the details");
   check((await page.locator("[data-just-changed] li").count()) === 3, "After an update the owner sees what changed");
   const [vNew, vOld] = sql(`select md5(html) from site_versions where site_id='${siteId}' order by created_at desc limit 2`).split("\n");
   await page.click("button:text-is('Undo')");
@@ -227,7 +229,7 @@ try {
   await page.waitForURL(/\/dashboard\/agents\/[0-9a-f-]{36}/, { timeout: 60000 });
   await shot("15-ai-answer");
   check(/TEAM role="Sparky" biz="Name: Rosa's Bakery"/.test(mockLog()) && sql(`select (messages->0->>'content') like '%Tone:%' from agent_threads order by created_at limit 1`) === "t", "Agent gets the business details and picked tone");
-  check(/TEAM role="Sparky".*effort=max/.test(mockLog()) && !mockLog().slice(logStart).includes("GPT model=") && (await page.locator("text=GPT draft idea").count()) === 0, "Standard plan: agent runs on Claude alone at max effort");
+  check(/TEAM role="Sparky".*effort=high/.test(mockLog()) && !mockLog().slice(logStart).includes("GPT model=") && (await page.locator("text=GPT draft idea").count()) === 0, "Standard plan: agent runs on Claude alone at high effort");
   check((await page.locator("text=used Ads + Scripts").count()) === 1 && (await page.locator("text=[skills:").count()) === 0, "Answer shows which skills the agent picked on its own");
   check((await page.locator("h3:has-text('Ad 1')").count()) === 1 && (await page.locator("ol li").count()) === 2, "Answer is formatted (headings, lists)");
   check(!dialogFired && (await page.locator("text=<script>alert(1)</script>").count()) === 1, "Agent output can't run code on the page");
@@ -236,7 +238,7 @@ try {
   await page.click("button:has-text('Shorter')");
   await page.click("button:has-text('Send')");
   await page.waitForSelector("text=(turn 3)", { timeout: 60000 });
-  check(/GPT model=gpt-6\.3-astra effort=max inputs=3/.test(mockLog()) && /MERGE effort=high hasA=true hasB=true/.test(mockLog()) && (await page.locator("text=GPT draft idea").count()) === 1, "Webster Unlimited: Claude and GPT-6.3 Astra both draft, then merge into one answer");
+  check(/GPT model=gpt-6\.3-astra effort=high inputs=3/.test(mockLog()) && /MERGE effort=high hasA=true hasB=true/.test(mockLog()) && (await page.locator("text=GPT draft idea").count()) === 1, "Webster Unlimited: Claude and GPT-6.3 Astra both draft, then merge into one answer");
   sql(`update profiles set plan='${planBefore}' where id='${userId}'`);
   check(mockLog().includes("turns=3") && (await page.locator("text=Copy").count()) >= 2, "Follow-up keeps the conversation");
   check(sql(`select agent_tasks_used from profiles where id='${userId}'`) === "2", "AI agent requests are counted");
@@ -408,6 +410,7 @@ try {
   const sp = await shopper.newPage();
   await sp.goto(`${APP}/s/${slug}`);
   await sp.waitForTimeout(1500);
+  check((await sp.locator("[data-webster-todo]").count()) > 0 && !(await sp.locator("text=[Your address]").first().isVisible()), "Visitors don't see details the owner hasn't filled in");
   check(Number(sql(`select coalesce(sum(count),0) from site_visits where site_id='${siteId}'`)) >= 1, "Visits to a published site are counted");
   await sp.fill("form[data-lead] input[name=name]", "Maya Lopez");
   await sp.fill("form[data-lead] input[name=email]", "maya@example.com");
@@ -599,7 +602,7 @@ try {
 
   // 10e. Client removes the agency's access
   await cp.goto(`${APP}/dashboard/sites/${siteId}#settings`);
-  await cp.click("button:text-is('Remove')");
+  await cp.click("form:has(input[name=user_id]) button:text-is('Remove')");
   await cp.waitForURL(/saved=access-removed/);
   check(sql(`select count(*) from site_collaborators where site_id='${siteId}'`) === "0", "Owner can remove the agency's access");
 
