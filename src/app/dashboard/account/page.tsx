@@ -295,9 +295,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
               {history.length ? (
                 <ul className="mt-3 space-y-1.5 text-sm text-slate-400">
                   {history.map((t) => (
-                    <li key={t.id} className="flex flex-col justify-between sm:flex-row sm:gap-2">
+                    <li key={t.id} className="flex justify-between gap-2">
                       <span className="min-w-0 break-words">{t.site_name} → {t.to_email}</span>
-                      <span className={`shrink-0 sm:text-right ${t.status === "accepted" ? "text-emerald" : ""}`}>
+                      <span className={`shrink-0 text-right ${t.status === "accepted" ? "text-emerald" : ""}`}>
                         {displayStatus(t)} {t.accepted_at ? fmt(t.accepted_at) : ""}
                       </span>
                     </li>

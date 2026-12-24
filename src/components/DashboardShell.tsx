@@ -75,7 +75,7 @@ export function DashboardShell({ children, wide }: { children: React.ReactNode; 
           </Suspense>
         }
       />
-      <main className={`mx-auto w-full min-w-0 flex-1 px-5 py-8 md:px-8 ${wide ? "max-w-[1700px]" : "max-w-6xl md:py-10"}`}>{children}</main>
+      <main className={`mx-auto w-full min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8 ${wide ? "max-w-[1700px]" : "max-w-6xl md:py-10"}`}>{children}</main>
     </div>
   );
 }
@@ -85,7 +85,7 @@ export const input =
 export const primaryBtn =
   "rounded-full bg-emerald px-5 py-2 font-medium text-obsidian transition hover:bg-emerald-dark";
 export const ghostBtn = "rounded-full border border-white/15 px-5 py-2 text-white transition hover:bg-white/5";
-export const card = "rounded-2xl border border-white/10 bg-charcoal/60 p-6";
+export const card = "rounded-2xl border border-white/10 bg-charcoal/60 p-4 sm:p-6";
 
 const SAVED: Record<string, string> = {
   updated: "Your site is updated and live.",

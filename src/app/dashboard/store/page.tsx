@@ -80,7 +80,7 @@ async function StoreForSite({ site, sites, owner, me }: { site: Record<string, a
     <>
       <input type="hidden" name="site_id" value={site.id} />
       {p && <input type="hidden" name="product_id" value={String(p.id)} />}
-      <div className="grid gap-3 sm:grid-cols-[1fr_9rem_6rem]">
+      <div className="grid grid-cols-[1fr_5rem_5.5rem] gap-3 sm:grid-cols-[1fr_9rem_6rem]">
         <label className="block text-sm text-slate-300">Name<input name="name" required defaultValue={String(p?.name ?? "")} placeholder="Sourdough loaf" className={input} /></label>
         <label className="block text-sm text-slate-300">Price<input name="price" required inputMode="decimal" defaultValue={p ? (Number(p.price_cents) / 100).toFixed(2) : ""} placeholder="8.50" className={input} /></label>
         <label className="block text-sm text-slate-300">Currency
@@ -166,12 +166,12 @@ async function StoreForSite({ site, sites, owner, me }: { site: Record<string, a
               <p className="mt-1 text-sm text-slate-400">Customers choose at checkout. Delivery orders ask for their address and phone number, and every order emails you right away with what to do.</p>
               <form action={saveStoreSettings} className="mt-4 space-y-4">
                 <input type="hidden" name="site_id" value={site.id} />
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <fieldset className="space-y-2 rounded-xl border border-white/10 p-4">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                  <fieldset className="space-y-2 rounded-xl border border-white/10 p-3 sm:p-4">
                     <label className="flex items-center gap-2 font-medium text-white"><input type="checkbox" name="pickup" defaultChecked={how.pickup} className="accent-emerald" /> Pickup</label>
                     <label className="block text-sm text-slate-300">Where and when (shown at checkout)<input name="pickup_note" defaultValue={how.pickup_note} placeholder="12 Main St, ready in 30 minutes" className={input} /></label>
                   </fieldset>
-                  <fieldset className="space-y-2 rounded-xl border border-white/10 p-4">
+                  <fieldset className="space-y-2 rounded-xl border border-white/10 p-3 sm:p-4">
                     <label className="flex items-center gap-2 font-medium text-white"><input type="checkbox" name="delivery" defaultChecked={how.delivery} className="accent-emerald" /> Delivery</label>
                     <div className="grid grid-cols-2 gap-2">
                       <label className="block text-sm text-slate-300">Fee<input name="delivery_fee" inputMode="decimal" defaultValue={(how.delivery_fee_cents / 100).toFixed(2)} className={input} /></label>
@@ -190,28 +190,28 @@ async function StoreForSite({ site, sites, owner, me }: { site: Record<string, a
               <h2 className="text-xl font-semibold text-white">Orders</h2>
               {orders?.length ? (
                 <div className="mt-4 overflow-x-auto">
-                  <table className="stack w-full text-left text-sm">
+                  <table className="fit w-full text-left text-sm">
                     <thead className="text-slate-400">
                       <tr><th className="py-2 pr-4 font-medium">When</th><th className="py-2 pr-4 font-medium">Customer</th><th className="py-2 pr-4 font-medium">Item</th><th className="py-2 pr-4 font-medium">Paid</th><th className="py-2 font-medium">Status</th></tr>
                     </thead>
                     <tbody className="text-slate-200">
                       {orders.map((o) => (
                         <tr key={o.id} className="border-t border-white/5" data-order-row>
-                          <td data-label="When" className="py-2 pr-4 whitespace-nowrap">{when(o.created_at)}</td>
-                          <td data-label="Customer" className="py-2 pr-4">{o.customer_name || "—"}<span className="block text-xs text-slate-400">{o.customer_email}</span>{o.customer_phone && <a href={`tel:${o.customer_phone}`} className="block text-xs text-emerald hover:underline">{o.customer_phone}</a>}</td>
-                          <td data-label="Item" className="py-2 pr-4">
+                          <td className="py-2 pr-4 whitespace-nowrap max-lg:min-w-16">{when(o.created_at)}</td>
+                          <td className="py-2 pr-4">{o.customer_name || "—"}<span className="block text-xs break-all text-slate-400">{o.customer_email}</span>{o.customer_phone && <a href={`tel:${o.customer_phone}`} className="block text-xs text-emerald hover:underline">{o.customer_phone}</a>}</td>
+                          <td className="py-2 pr-4">
                             {o.quantity} × {o.product_name}
                             {o.fulfillment && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${o.fulfillment === "delivery" ? "bg-sky-400/15 text-sky-200" : "bg-white/10 text-slate-200"}`}>{o.fulfillment === "delivery" ? "Delivery" : "Pickup"}</span>}
                             {o.delivery_address && <span className="block text-xs text-slate-400">{o.delivery_address}</span>}
                           </td>
-                          <td data-label="Paid" className="py-2 pr-4">{money(o.amount_cents, o.currency)}</td>
-                          <td data-label="Status" className="py-2">
+                          <td className="py-2 pr-4">{money(o.amount_cents, o.currency)}</td>
+                          <td className="py-2">
                             <form action={markOrder} className="flex flex-wrap items-center gap-2">
                               <input type="hidden" name="site_id" value={site.id} />
                               <input type="hidden" name="order_id" value={o.id} />
                               <input type="hidden" name="status" value={o.status === "fulfilled" ? "paid" : "fulfilled"} />
                               <span className={o.status === "fulfilled" ? "text-emerald" : "text-amber-200"}>{o.status === "fulfilled" ? (o.fulfillment === "pickup" ? "Picked up" : o.fulfillment === "delivery" ? "Delivered" : "Sent") : o.fulfillment === "pickup" ? "To get ready" : o.fulfillment === "delivery" ? "To deliver" : "To send"}</span>
-                              <button className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/5">{o.status === "fulfilled" ? "Undo" : o.fulfillment === "pickup" ? "Mark picked up" : o.fulfillment === "delivery" ? "Mark delivered" : "Mark sent"}</button>
+                              <button className="rounded-full border border-white/15 px-2 py-1.5 text-xs text-slate-200 sm:px-3 hover:bg-white/5">{o.status === "fulfilled" ? "Undo" : o.fulfillment === "pickup" ? "Mark picked up" : o.fulfillment === "delivery" ? "Mark delivered" : "Mark sent"}</button>
                             </form>
                           </td>
                         </tr>

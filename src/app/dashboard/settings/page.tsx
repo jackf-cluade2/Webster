@@ -28,7 +28,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
   if (!profile) redirect("/login");
   const plan = getPlan(profile.plan ?? "");
   const name = displayName(profile.full_name, user.email);
-  const row = "flex flex-wrap items-center justify-between gap-4 border-t border-white/5 py-5 first:border-t-0 first:pt-0 last:pb-0";
+  const row = "flex items-center justify-between gap-4 border-t [&>a]:shrink-0 border-white/5 py-5 first:border-t-0 first:pt-0 last:pb-0";
 
   return (
     <DashboardShell>
@@ -52,7 +52,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
               <p className="truncate text-sm text-slate-400">{user.email}</p>
             </div>
           </div>
-          <form action={saveName} className="mt-6 flex flex-wrap items-end gap-3">
+          <form action={saveName} className="mt-6 flex items-end gap-3 [&>button]:shrink-0">
             <label className="block w-full max-w-sm text-sm text-slate-300">
               Your name
               <input name="full_name" defaultValue={profile.full_name ?? ""} required maxLength={60} autoComplete="name" className={input} />
@@ -60,7 +60,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
             <SubmitButton pendingText="Saving…" className="rounded-full bg-emerald px-5 py-2 font-medium text-obsidian transition hover:bg-emerald-dark">Save name</SubmitButton>
           </form>
           <p className="mt-3 text-xs text-slate-400">Shown in your sidebar and in emails we send to clients when you hand a site over.</p>
-          <form id="company" action={saveCompany} className="mt-6 flex scroll-mt-24 flex-wrap items-end gap-3 border-t border-white/10 pt-6">
+          <form id="company" action={saveCompany} className="mt-6 flex scroll-mt-24 items-end gap-3 [&>button]:shrink-0 border-t border-white/10 pt-6">
             <label className="block w-full max-w-sm text-sm text-slate-300">
               Company or agency name
               <input name="company_name" defaultValue={profile.company_name ?? ""} maxLength={60} autoComplete="organization" className={input} />

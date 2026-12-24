@@ -182,26 +182,26 @@ async function BookingsForSite({ site, sites, week }: { site: Record<string, any
                     </details>
                   </div>
                 </fieldset>
-                <fieldset>
+                <fieldset className="min-w-0">
                   <legend className="text-sm font-medium text-white">Opening hours</legend>
                   <div className="mt-2 space-y-2">
                     {WEEK.map((d) => {
                       const [from, to] = (settings.hours[d] || "09:00-17:00").split("-");
                       return (
-                        <div key={d} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <label className="flex w-full sm:w-32 items-center gap-2 text-sm text-slate-300">
+                        <div key={d} className="flex items-center gap-2 sm:gap-3">
+                          <label className="flex w-24 shrink-0 items-center sm:w-32 gap-2 text-sm text-slate-300">
                             <input type="checkbox" name={`open_${d}`} defaultChecked={!!settings.hours[d]} className="accent-emerald" /> {DAY_LABELS[d]}
                           </label>
-                          <input type="time" name={`from_${d}`} defaultValue={from} aria-label={`${DAY_LABELS[d]} opens`} className={`${input} !mt-0 min-w-0 flex-1 max-sm:!px-2 max-sm:[&::-webkit-calendar-picker-indicator]:hidden sm:!w-36 sm:flex-none`} />
+                          <input type="time" name={`from_${d}`} defaultValue={from} aria-label={`${DAY_LABELS[d]} opens`} className={`${input} !mt-0 min-w-0 flex-1 max-sm:!px-1.5 max-sm:[&::-webkit-calendar-picker-indicator]:hidden sm:!w-36 sm:flex-initial`} />
                           <span className="text-slate-400">to</span>
-                          <input type="time" name={`to_${d}`} defaultValue={to} aria-label={`${DAY_LABELS[d]} closes`} className={`${input} !mt-0 min-w-0 flex-1 max-sm:!px-2 max-sm:[&::-webkit-calendar-picker-indicator]:hidden sm:!w-36 sm:flex-none`} />
+                          <input type="time" name={`to_${d}`} defaultValue={to} aria-label={`${DAY_LABELS[d]} closes`} className={`${input} !mt-0 min-w-0 flex-1 max-sm:!px-1.5 max-sm:[&::-webkit-calendar-picker-indicator]:hidden sm:!w-36 sm:flex-initial`} />
                         </div>
                       );
                     })}
                   </div>
                 </fieldset>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <label className="block text-sm text-slate-300">Time zone
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <label className="block text-sm text-slate-300 max-sm:col-span-2">Time zone
                     <select name="timezone" defaultValue={settings.timezone} className={input}>
                       {zones(settings.timezone).map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}
                     </select>

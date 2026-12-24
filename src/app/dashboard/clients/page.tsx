@@ -64,9 +64,9 @@ export default async function ClientsPage({ searchParams }: PageProps<"/dashboar
         <p className="mt-1 text-sm text-slate-400">
           Paste a business&apos;s current web address. Webster builds a modern version in about two minutes, with a private link you can send before or during your call.
         </p>
-        <form action={createPreview} className="mt-4 flex flex-col gap-3 sm:flex-row">
+        <form action={createPreview} className="mt-4 flex flex-wrap gap-2 sm:flex-nowrap sm:gap-3">
           <input type="hidden" name="from" value="clients" />
-          <input name="url" required placeholder="theirbusiness.com" className={`${input} mt-0 flex-1`} aria-label="Website address" />
+          <input name="url" required placeholder="theirbusiness.com" className={`${input} mt-0 min-w-36 flex-1`} aria-label="Website address" />
           <SubmitButton pendingText="Building preview… (about 2 minutes)" className={primaryBtn}>Build preview</SubmitButton>
         </form>
         {previews?.length ? (
@@ -107,14 +107,14 @@ export default async function ClientsPage({ searchParams }: PageProps<"/dashboar
           <ul className="mt-5 space-y-3">
             {clients.map((c) => (
               <li key={c.site_id} className="rounded-xl border border-white/10 bg-obsidian/40 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-3">
                   <div>
                     <Link href={`/dashboard/sites/${c.site!.id}`} className="font-semibold text-white hover:underline">{c.site!.name}</Link>
                     <p className="text-xs text-slate-400">
                       Owner {ownerEmail(c.site!.owner_id)} · {c.site!.billed_to === user.id ? "you pay for it" : "they pay for it"}
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2 text-xs">
+                  <div className="flex shrink-0 flex-col items-end gap-2 text-xs sm:flex-row">
                     {due(c.last_checkin_at) ? (
                       <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-amber-300">Check-in due</span>
                     ) : (
@@ -124,9 +124,9 @@ export default async function ClientsPage({ searchParams }: PageProps<"/dashboar
                   </div>
                 </div>
                 {c.checkin_note && <p className="mt-2 text-sm text-slate-400">Last note: {c.checkin_note}</p>}
-                <form action={logCheckin} className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <form action={logCheckin} className="mt-3 flex gap-2">
                   <input type="hidden" name="site_id" value={c.site_id} />
-                  <input name="note" className={`${input} mt-0 flex-1`} placeholder="What did they say? e.g. wants a holiday banner, happy with the refresh" />
+                  <input name="note" className={`${input} mt-0 min-w-0 flex-1`} placeholder="What did they say? e.g. wants a holiday banner, happy with the refresh" />
                   <SubmitButton pendingText="Saving…" className={primaryBtn}>Log check-in</SubmitButton>
                 </form>
                 <div className="mt-3 flex flex-wrap gap-4 text-xs">

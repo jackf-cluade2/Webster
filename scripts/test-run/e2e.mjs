@@ -655,6 +655,8 @@ try {
   await page.waitForURL(/\/dashboard/);
   await page.click("aside >> text=AI agent");
   await page.waitForURL(/\/dashboard\/agents/);
+  // The menu shows first, and the agent's own name loads into it a moment later.
+  await page.waitForSelector("#agent-skills a:has-text('Sparky')", { timeout: 10_000 }).catch(() => {});
   await shot("19-sidebar");
   check((await page.locator("aside a[aria-current=page]:visible").first().textContent()).includes("AI agent"), "Left sidebar navigates and highlights the current page");
   check((await page.locator("#agent-skills a:visible").count()) === 6 && (await page.locator("#agent-skills a:visible").first().textContent()).includes("Sparky"), "AI agent slides open in the sidebar: the agent, then each skill");
@@ -1115,6 +1117,22 @@ try {
     if (n) cut.push(path);
   }
   check(!cut.length, "On a phone, orders, customers, growth, domains and billing show in full", cut.join(", "));
+  // The phone keeps the computer's layout: tables with their columns, number boxes side by side, the whole week at once.
+  const sameRow = (selector) => phonePage.locator(selector).evaluateAll((all) => all.length > 1 && new Set(all.map((el) => Math.round(el.getBoundingClientRect().top))).size === 1);
+  const stacked = [];
+  for (const [path, selectors] of [
+    ["customers", ["main table tbody tr:first-child > td:visible", "main .grid > div"]],
+    ["growth", ["main table thead th", "main .grid > div"]],
+    ["domains", ["main table tbody tr:first-child > td"]],
+    ["store", ["#orders thead th", "#products form[action]:not(details form) > .grid > label"]],
+  ]) {
+    await phonePage.goto(`${APP}/dashboard/${path}`);
+    for (const s of selectors) if (!(await sameRow(s))) stacked.push(`${path}: ${s}`);
+  }
+  await phonePage.goto(`${APP}/dashboard/bookings`);
+  const lastDay = await phonePage.locator("main .grid > .text-center").last().evaluate((el) => el.getBoundingClientRect().right);
+  if (lastDay > 390) stacked.push("bookings calendar");
+  check(!stacked.length, "On a phone, tables, number boxes and the calendar keep the computer's layout", stacked.join(", "));
   await phonePage.goto(`${APP}/pricing`);
   await phonePage.click("header summary[aria-label='Menu']");
   await phonePage.click("header details a:text-is('Help')");
