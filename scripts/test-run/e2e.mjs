@@ -72,6 +72,8 @@ try {
   await page.click("button:has-text('Start my 3-day free trial')");
   await page.waitForTimeout(2500);
   check(!!stripeUrl, "Redirects to Stripe Checkout", stripeUrl ?? page.url());
+  check(/STRIPE \/v1\/checkout\/sessions .*automatic_tax(\[|%5B)enabled(\]|%5D)=true/.test(mockLog()) && /customer_update(\[|%5B)address(\]|%5D)=auto/.test(mockLog()), "Checkout adds sales tax from the billing address");
+  check(sql("select wording like '%, plus any sales tax, every month%' from consents where kind='auto_renewal'") === "t", "Customers agree to sales tax before paying");
   const consents = sql("select kind from consents where kind<>'terms' order by kind");
   check(consents === "auto_renewal\nstart_now", "Auto-renewal and start-now consents saved", consents.replace("\n", ", "));
 
@@ -1042,6 +1044,9 @@ try {
   await op.goto(`${APP}/checkout/standard`);
   const again = await op.request.post(`${APP}/api/checkout`, { form: { plan: "standard", auto_renewal: "on", start_now: "on" }, maxRedirects: 0 });
   check((await op.locator("[data-already-paying]").count()) === 1 && /\/dashboard\/account\?error=/.test(again.headers().location ?? ""), "Nobody can buy the monthly plan twice", again.headers().location);
+  sql(`update profiles set stripe_customer_id='cus_outage' where id='${secondId}'`);
+  const down = await op.request.post(`${APP}/api/checkout`, { form: { plan: "advanced", start_now: "on" }, maxRedirects: 0 });
+  check(/\/checkout\/advanced\?error=/.test(down.headers().location ?? ""), "If the payment page can't open, customers are told they weren't charged", down.headers().location);
   const guest = await fetch(`${APP}/api/checkout`, { method: "POST", redirect: "manual", body: new URLSearchParams({ plan: "standard", claim: "abcdefgh1234" }) });
   check(decodeURIComponent(guest.headers.get("location") ?? "").includes("next=/checkout/standard?claim=abcdefgh1234"), "Claiming a preview is remembered while signing up", guest.headers.get("location"));
 

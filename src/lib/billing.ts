@@ -47,4 +47,4 @@ export function planChangeNote(p: (ProfileBilling & { stripe_subscription_id?: s
 
 /** The payment terms shown before paying, with or without the free trial. */
 export const termsFor = (plan: Plan, trialDays: number) =>
-  plan.billing === "monthly" && trialDays === 0 ? `$${plan.price} today, then $${plan.price} every month until you cancel. Cancel any time in your dashboard.` : plan.terms;
+  plan.billing === "monthly" && trialDays === 0 ? `$${plan.price} today, then $${plan.price} every month until you cancel. Cancel any time in your dashboard. Plus sales tax where it applies.` : plan.terms;

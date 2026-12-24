@@ -95,7 +95,7 @@ http.createServer((req, res) => {
     }
     if (req.url.startsWith("/v1/")) {
       // Everything else under /v1 is Stripe: pass it to stripe-mock, except ids with "outage", which fail like a Stripe outage.
-      if (req.url.includes("outage")) {
+      if ((req.url + body).includes("outage")) {
         log("STRIPE-OUTAGE", req.method, req.url);
         res.writeHead(500, { "content-type": "application/json" });
         return res.end(JSON.stringify({ error: { type: "api_error", message: "Stripe is having problems" } }));

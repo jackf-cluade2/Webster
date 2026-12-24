@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { EXTRA_SITES_START_WORDING, extraSitesWording } from "@/lib/consent";
 import { hasActivePlan } from "@/lib/billing";
 import { blocksFor, getPlan } from "@/lib/plans";
-import { getStripe } from "@/lib/stripe";
+import { reportError } from "@/lib/report-error";
+import { getStripe, SALES_TAX } from "@/lib/stripe";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 // POST /api/billing/addons  (form fields: kind = extra_sites, sites = how many extra sites, tick boxes)
@@ -80,6 +81,7 @@ export async function POST(request: Request) {
 
   const metadata = { user_id: user.id, kind, quantity: String(quantity), plan: plan.id };
   const session = await stripe.checkout.sessions.create({
+    ...SALES_TAX,
     customer,
     mode: "subscription",
     line_items: [{ price, quantity }],
@@ -89,6 +91,11 @@ export async function POST(request: Request) {
     custom_text: { submit: { message: wording } },
     success_url: `${origin}/dashboard/account?saved=addon-paid#add-ons`,
     cancel_url: `${origin}/dashboard/account?error=${encodeURIComponent("Checkout was canceled and you weren't charged.")}#add-ons`,
+  }).catch(async (err) => {
+    console.error("Couldn't open extra-sites checkout", err);
+    await reportError(err, { kind: "checkout" });
+    return null;
   });
-  return NextResponse.redirect(session.url!, 303);
+  if (!session?.url) return back("We couldn't open the payment page, and you weren't charged. Please try again in a few minutes.");
+  return NextResponse.redirect(session.url, 303);
 }

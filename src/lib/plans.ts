@@ -74,7 +74,7 @@ export const PLANS: Plan[] = [
       "A fresh design every month",
       "Hand sites to clients for free",
     ],
-    terms: "Free for 3 days, then $36 every month until you cancel. Card required. Cancel any time in your dashboard.",
+    terms: "Free for 3 days, then $36 every month until you cancel. Card required. Cancel any time in your dashboard. Plus sales tax where it applies.",
     stripePriceEnv: "STRIPE_PRICE_STANDARD",
   },
   {
@@ -96,7 +96,7 @@ export const PLANS: Plan[] = [
       "Use your own domain",
       "Monthly growth report",
     ],
-    terms: "One payment of $192 for 6 months. Does not renew automatically.",
+    terms: "One payment of $192 for 6 months. Does not renew automatically. Plus sales tax where it applies.",
     stripePriceEnv: "STRIPE_PRICE_ADVANCED",
   },
   {
@@ -124,7 +124,7 @@ export const PLANS: Plan[] = [
       "Online bookings with email confirmations",
       "A brand-new design every 3 months",
     ],
-    terms: "One payment of $348 for 12 months. Does not renew automatically.",
+    terms: "One payment of $348 for 12 months. Does not renew automatically. Plus sales tax where it applies.",
     stripePriceEnv: "STRIPE_PRICE_PROFESSIONAL",
   },
   {
@@ -158,7 +158,7 @@ export const PLANS: Plan[] = [
       "Choose who pays: you or your client",
       "Monthly client check-ins with reminders",
     ],
-    terms: "One payment of $650 for 12 months. Does not renew automatically. Includes 10 active sites; extra sites you add are $25 a month per 10 sites (rounded up), billed monthly until you remove them.",
+    terms: "One payment of $650 for 12 months. Does not renew automatically. Includes 10 active sites; extra sites you add are $25 a month per 10 sites (rounded up), billed monthly until you remove them. Plus sales tax where it applies.",
     stripePriceEnv: "STRIPE_PRICE_UNLIMITED",
   },
 ];
