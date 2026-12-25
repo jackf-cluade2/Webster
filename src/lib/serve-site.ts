@@ -1,5 +1,7 @@
 import "server-only";
 import { pageAt, pagePaths, prefixPageLinks } from "@/lib/pages";
+import type { BrandKit } from "@/lib/brand";
+import { withContactBar } from "@/lib/contact-bar";
 import { applySeo, type Seo } from "@/lib/seo";
 
 // Customer sites are AI-written HTML served from Webster's own servers. The CSP
@@ -108,7 +110,7 @@ box.appendChild(wrap);load();}).catch(function(){});});
 })(${cfg});</script>`;
 }
 
-export function servePage(bundle: string | null, opts: { request: Request; siteId: string; prefix?: string; path?: string; name?: string; url?: string; seo?: Seo; logo?: string }) {
+export function servePage(bundle: string | null, opts: { request: Request; siteId: string; prefix?: string; path?: string; name?: string; url?: string; seo?: Seo; kit?: BrandKit }) {
   if (!bundle) return siteResponse(null);
   const path = opts.path ?? "/";
   const html = pageAt(bundle, path);
@@ -116,8 +118,9 @@ export function servePage(bundle: string | null, opts: { request: Request; siteI
     return new Response("Page not found.", { status: 404, headers: { "Content-Type": "text/plain" } });
   }
   const clean = path.replace(/\/+$/, "") || "/";
-  const tagged = opts.url ? applySeo(html, { seo: opts.seo ?? {}, path: clean, name: opts.name ?? "", url: opts.url + (clean === "/" ? "" : clean), logo: opts.logo }) : html;
-  const linked = opts.prefix ? prefixPageLinks(tagged, opts.prefix, pagePaths(bundle)) : tagged;
+  const tagged = opts.url ? applySeo(html, { seo: opts.seo ?? {}, path: clean, name: opts.name ?? "", url: opts.url + (clean === "/" ? "" : clean), logo: opts.kit?.logo_url }) : html;
+  const complete = opts.kit ? withContactBar(tagged, opts.kit) : tagged;
+  const linked = opts.prefix ? prefixPageLinks(complete, opts.prefix, pagePaths(bundle)) : complete;
   return siteResponse(linked, opts);
 }
 

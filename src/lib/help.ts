@@ -138,6 +138,14 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        id: "phone-and-reviews",
+        q: "How do I add my phone number and a review button?",
+        a: [
+          "Open the site, pick Business and brand, and fill in Phone number and Google review link in the brand kit. Your site shows a Call button and a Leave a review button within about 10 minutes.",
+          "To get your review link, open your Google Business Profile, choose Ask for reviews and copy the link. Reviews are written on Google, so everyone who looks you up there can see them.",
+        ],
+      },
+      {
         id: "brand-kit",
         q: "What is the brand kit?",
         a: ["Each site has a brand kit: your logo, colors, fonts, tone of voice and current offers. Your agent follows it every time it builds, refreshes or writes anything for that business. Open the site and pick Business and brand."],

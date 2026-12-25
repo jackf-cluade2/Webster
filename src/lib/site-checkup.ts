@@ -1,5 +1,6 @@
 import "server-only";
 import { parse, type DefaultTreeAdapterTypes as T } from "parse5";
+import type { BrandKit } from "@/lib/brand";
 import { parseBundle } from "@/lib/pages";
 import { pageSeo, type Seo } from "@/lib/seo";
 
@@ -10,7 +11,7 @@ export type CheckupItem = { id: string; text: string; ask?: string; href?: strin
  * Looks over the whole site for the things that quietly cost a business customers.
  * It reads the page only: no AI, so it's free and instant.
  */
-export function siteCheckup(bundle: string | null, seo: Seo): CheckupItem[] {
+export function siteCheckup(bundle: string | null, seo: Seo, kit: BrandKit): CheckupItem[] {
   const pages = parseBundle(bundle);
   if (!pages.length || !pages[0].html) return [];
   const paths = new Set(pages.map((p) => p.path));
@@ -60,7 +61,9 @@ export function siteCheckup(bundle: string | null, seo: Seo): CheckupItem[] {
   const items: CheckupItem[] = [];
   if (blanks.size)
     items.push({ id: "blanks", text: `Fill in what your agent couldn't know: ${[...blanks].slice(0, 4).map((b) => `[${b.length > 32 ? `${b.slice(0, 32).trim()}…` : b}]`).join(", ")}${blanks.size > 4 ? ` and ${blanks.size - 4} more` : ""}`, href: "#fix-words" });
-  if (!contact)
+  if (!kit.phone) items.push({ id: "phone", text: "Add your phone number, so customers can call you in one tap", href: "#brand-kit" });
+  if (!kit.google_review_url) items.push({ id: "review", text: "Add your Google review link, so customers can leave you a review from your site", href: "#brand-kit" });
+  if (!contact && !kit.phone)
     items.push({ id: "contact", text: "Visitors have no way to reach you from the site", ask: "Add a contact form, and make our phone number and email easy to tap. Use the details from my business description." });
   if (dead.size) items.push({ id: "links", text: `${dead.size === 1 ? "One link goes" : `${dead.size} links go`} nowhere: ${list(dead)}`, ask: `Fix the links that go nowhere: ${list(dead)}. Point each one to the right page or section, or remove it.` });
   if (!pictures) items.push({ id: "photos", text: "The site doesn't show any photos yet. Real photos of your work build trust", href: "#photos" });

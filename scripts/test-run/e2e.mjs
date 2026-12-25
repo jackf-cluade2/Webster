@@ -114,9 +114,11 @@ try {
   await page.click("button:text-is('Sell products')");
   check((await page.inputValue("input[name=industry]")) === "Bakery" && (await page.inputValue("input[name=goals]")) === "Take bookings, Sell products", "One-tap suggestions fill the new-website form");
   await page.fill("textarea[name=description]", "Family bakery in Austin. Sourdough and custom cakes.");
+  await page.fill("input[name=phone]", "(512) 555-0142");
   await page.click("button:has-text('Create site')");
   await page.waitForURL(/\/dashboard\/sites\//);
   const siteId = page.url().split("/sites/")[1].split("?")[0];
+  check(sql(`select brand_kit->>'phone' from sites where id='${siteId}'`) === "(512) 555-0142", "The phone number from the new-website form is saved");
   ok("Site created", siteId);
 
   // 6. Agent builds the site
@@ -394,6 +396,18 @@ try {
   await page.fill("input[name=tone]", "Warm and a little playful");
   await page.fill("textarea[name=offers]", "Free cookie with every cake order");
   await page.fill("input[name=google_review_url]", "https://g.page/r/rosas-bakery/review");
+  await page.fill("input[name=phone]", "call me");
+  await page.click("button:has-text('Save brand kit')");
+  await page.waitForURL(/error=.*phone/);
+  ok("A phone number that can't be called is refused");
+  await page.goto(`${APP}/dashboard/sites/${siteId}`);
+  await page.goto(`${APP}/dashboard/sites/${siteId}#brand-kit`);
+  await page.click("role=tab[name='Business and brand']");
+  await page.fill("input[name=colors]", "Deep green #0F5132 and cream #FFF8E7");
+  await page.fill("input[name=tone]", "Warm and a little playful");
+  await page.fill("textarea[name=offers]", "Free cookie with every cake order");
+  await page.fill("input[name=google_review_url]", "https://g.page/r/rosas-bakery/review");
+  await page.fill("input[name=phone]", "(512) 555-0142");
   await page.fill("textarea[name=auto_reply]", "Thanks for your pre-order! Rosa will confirm your pickup time today.");
   await page.click("button:has-text('Save brand kit')");
   await page.waitForURL(/saved=brand/);
@@ -409,6 +423,13 @@ try {
   await sp.goto(`${APP}/s/${slug}`);
   await sp.waitForTimeout(1500);
   check(Number(sql(`select coalesce(sum(count),0) from site_visits where site_id='${siteId}'`)) >= 1, "Visits to a published site are counted");
+  check((await sp.locator(".wbc a[href='tel:5125550142']:visible").count()) === 1 && (await sp.locator(".wbc a[href='https://g.page/r/rosas-bakery/review'][target=_blank]:visible").count()) === 1, "Customer site has a tap-to-call number and a Leave a review button");
+  check(!(await sp.locator("body").innerText()).includes("[Your phone number]") && (await sp.locator("body").innerText()).includes("(512) 555-0142"), "The saved phone number fills the agent's blank");
+  await sp.setViewportSize({ width: 390, height: 844 });
+  check(await sp.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Phone and review buttons fit a phone screen");
+  await sp.locator(".wbc").scrollIntoViewIfNeeded();
+  await sp.screenshot({ path: `${SHOTS}/26-phone-and-review.png` });
+  await sp.setViewportSize({ width: 1280, height: 720 });
   await sp.fill("form[data-lead] input[name=name]", "Maya Lopez");
   await sp.fill("form[data-lead] input[name=email]", "maya@example.com");
   await sp.fill("form[data-lead] input[name=pickup_day]", "Saturday");

@@ -84,6 +84,7 @@ Keep the site honest and safe for the business to publish:
 - Use only facts the owner gave you. Never invent customer reviews, testimonials, ratings, awards, certifications, client logos, years in business, statistics or guarantees.
 - Where a detail is missing (phone, email, address, opening hours, prices), show a clearly marked placeholder such as "[Your phone number]" so the owner can fill it in.
 - Don't make medical, legal or financial promises, and don't claim to be "the best" or "number one" unless the owner said so.
+- When the brand kit has a phone number, show it as a tap-to-call link (href="tel:...") in the navigation bar or first screen and in the footer. When it has a Google review link, add a "Leave a review" link to that exact address, with target="_blank" rel="noopener". Without a review link, leave that button out.
 - Forms: give every contact, booking or order form the attribute data-lead="contact", data-lead="booking" or data-lead="order", no action attribute, and named fields (name, email, phone, message, plus any others the form needs). Webster delivers these to the owner's leads inbox and replies to the visitor; don't add your own submit script.
 - Add a simple footer with the business name and a © line.
 - In :root, set the CSS variable --webster-accent to the site's main accent color (Webster's store and booking widgets use it).`;
