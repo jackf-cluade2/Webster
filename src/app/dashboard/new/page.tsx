@@ -60,7 +60,7 @@ export default async function NewSite({ searchParams }: PageProps<"/dashboard/ne
             <label className="block font-medium text-white">
               What do you do?
               <span className="mt-0.5 block text-sm font-normal text-slate-400">
-                Write it like you&apos;d tell a new customer. Good to include: what you sell, where you are, opening hours, phone and email.
+                Write it like you&apos;d tell a new customer. Good to include: what you sell, where you are, opening hours and email.
               </span>
               <textarea
                 name="description"
@@ -78,6 +78,18 @@ export default async function NewSite({ searchParams }: PageProps<"/dashboard/ne
               placeholder="Bakery"
               suggestions={["Restaurant", "Bakery", "Salon", "Home services", "Auto", "Clinic", "Gym", "Shop", "Real estate"]}
             />
+            <div className="grid gap-6 sm:grid-cols-2">
+              <label className="block font-medium text-white">
+                Phone number <span className="font-normal text-slate-400">(optional)</span>
+                <span className="mt-0.5 block text-sm font-normal text-slate-400">Customers tap it on your site to call you.</span>
+                <input name="phone" type="tel" maxLength={30} pattern="\+?[0-9\s\(\)\.\-]{6,30}" title="Digits, like (512) 555-0142" className={`${input} mt-2 font-normal`} placeholder="(512) 555-0142" />
+              </label>
+              <label className="block font-medium text-white">
+                Google review link <span className="font-normal text-slate-400">(optional)</span>
+                <span className="mt-0.5 block text-sm font-normal text-slate-400">Adds a Leave a review button to your site.</span>
+                <input name="google_review_url" type="url" maxLength={1000} pattern="https://.+" title="A link starting with https://" className={`${input} mt-2 font-normal`} placeholder="https://g.page/r/..." />
+              </label>
+            </div>
           </section>
 
           <section className={`${card} space-y-6`}>

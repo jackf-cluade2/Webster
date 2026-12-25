@@ -22,7 +22,7 @@ function serve(request: Request, site: Site | null, path: string, prefix?: strin
     name: site.name,
     url: publicSiteUrl(site.slug, site.custom_domain).replace(/\/$/, ""),
     seo: readSeo(site.seo),
-    logo: readBrandKit(site.brand_kit).logo_url,
+    kit: readBrandKit(site.brand_kit),
   });
 }
 

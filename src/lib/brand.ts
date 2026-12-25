@@ -8,6 +8,7 @@ export type BrandKit = {
   fonts?: string;
   tone?: string;
   offers?: string;
+  phone?: string;
   google_review_url?: string;
   auto_reply?: string;
 };
@@ -18,7 +19,8 @@ export const BRAND_FIELDS: { key: keyof BrandKit; label: string; hint: string; l
   { key: "fonts", label: "Fonts", hint: "For example: Playfair Display for headings, Inter for text" },
   { key: "tone", label: "Tone of voice", hint: "For example: warm, friendly, a little playful" },
   { key: "offers", label: "Current offers", hint: "One per line. For example: 10% off first order", long: true },
-  { key: "google_review_url", label: "Google review link", hint: "Used when you ask a customer for a review" },
+  { key: "phone", label: "Phone number", hint: "Shown on your site with a tap-to-call button" },
+  { key: "google_review_url", label: "Google review link", hint: "For the Leave a review button on your site" },
   { key: "auto_reply", label: "Instant reply to new leads", hint: "Sent right away to anyone who fills in a form on your site", long: true },
 ];
 
@@ -32,7 +34,7 @@ export function readBrandKit(value: unknown): BrandKit {
   return out;
 }
 
-/** Plain text lines for the agent. The review link and auto-reply are for emails, not the site. */
+/** Plain text lines for the agent. The auto-reply is for emails, not the site. */
 export function brandKitText(value: unknown): string {
   const kit = readBrandKit(value);
   return [
@@ -41,6 +43,8 @@ export function brandKitText(value: unknown): string {
     kit.fonts && `Fonts: ${kit.fonts}`,
     kit.tone && `Tone of voice: ${kit.tone}`,
     kit.offers && `Current offers: ${kit.offers.replace(/\n+/g, "; ")}`,
+    kit.phone && `Phone number: ${kit.phone}`,
+    kit.google_review_url && `Google review link: ${kit.google_review_url}`,
   ]
     .filter(Boolean)
     .join("\n");

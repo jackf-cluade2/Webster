@@ -8,6 +8,7 @@ import { publicSiteUrl } from "@/lib/domains";
 import { UNDO_NOTE, statusOf } from "@/lib/site-status";
 import { changesFromHtml } from "@/lib/agent";
 import { BRAND_FIELDS, readBrandKit } from "@/lib/brand";
+import { fillPhone, withContactBar } from "@/lib/contact-bar";
 import { change, count, monthName, monthOf, pageLabel, siteStats } from "@/lib/reports";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { removeAccess } from "../../account/actions";
@@ -105,7 +106,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
   const waiting: string | null = draft ? null : site.pending_html; // a refresh or redesign to review
   const working: string | null = draft ?? site.html;
   const seo = readSeo(site.seo);
-  const checkup = siteCheckup(working, seo);
+  const checkup = siteCheckup(working && fillPhone(working, kit), seo, kit);
   const pendingPaths = pagePaths(site.pending_html);
   const view = str(sp.page) ?? "/";
   const pageName = (p: string) => (p === "/" ? "Home" : PAGE_OPTIONS.find((o) => o.path === p)?.label ?? p.slice(1));
@@ -169,7 +170,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
           )}
           <div className="mt-3">{tabs(pendingPaths, "#refresh")}</div>
           <div className="overflow-hidden rounded-lg border border-white/10 bg-white">
-            <iframe title={isRedesign ? "New design preview" : "Refresh preview"} srcDoc={shown(waiting)} sandbox="allow-scripts" className="h-[520px] w-full" />
+            <iframe title={isRedesign ? "New design preview" : "Refresh preview"} srcDoc={withContactBar(shown(waiting), kit)} sandbox="allow-scripts" className="h-[520px] w-full" />
           </div>
           <div className="mt-3 flex flex-wrap gap-3">
             <form action={publishRefresh}>
@@ -214,7 +215,7 @@ export default async function SitePage({ params, searchParams }: PageProps<"/das
         active={active}
         page={view}
         pageLabel={pageName(view)}
-        previewHtml={withPinScript(editable.html)}
+        previewHtml={withPinScript(withContactBar(editable.html, kit))}
         defaultNotes={str(sp.ask)?.slice(0, 2000) ?? ""}
         tabs={tabs(paths, "#preview")}
         toolbar={

@@ -7,21 +7,34 @@ export function PricingCards({ claim }: { claim?: string | null } = {}) {
       <div className="grid grid-cols-2 gap-2.5 sm:gap-6 lg:grid-cols-4">
         {PLANS.map((plan) => {
           const highlight = plan.badge === "Best value";
+          const trial = plan.trialDays > 0;
           return (
             <div
               key={plan.id}
               className={`reveal flex flex-col rounded-2xl border p-3 sm:p-6 ${
-                highlight ? "border-emerald bg-charcoal shadow-[0_0_40px_-10px] shadow-emerald/40" : "border-white/10 bg-charcoal/60"
+                trial
+                  ? "border-emerald bg-charcoal shadow-[0_0_48px_-8px] shadow-emerald/60 ring-1 ring-emerald"
+                  : highlight
+                    ? "border-emerald/60 bg-charcoal"
+                    : "border-white/10 bg-charcoal/60"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-lg font-semibold text-white">{plan.name}</h3>
-                {plan.badge && (
+                {plan.badge && !trial && (
                   <span className="shrink-0 rounded-full bg-emerald/15 px-3 py-1 text-xs font-medium text-emerald">{plan.badge}</span>
                 )}
               </div>
               {plan.audience && <p className="mt-2 text-sm font-medium text-amber-300">{plan.audience}</p>}
-              <p className="mt-4 text-4xl font-bold text-white">${plan.price}</p>
+              {trial && (
+                <div data-trial className="mt-4 rounded-xl bg-emerald p-3 text-obsidian sm:p-4">
+                  <p className="text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl">{plan.trialDays} days free</p>
+                  <p className="mt-1 text-sm leading-snug font-semibold">$0 today. Cancel before day {plan.trialDays + 1} and pay nothing.</p>
+                </div>
+              )}
+              <p className="mt-4 text-4xl font-bold text-white">
+                {trial && <span className="mr-2 align-middle text-base font-medium text-slate-300">then</span>}${plan.price}
+              </p>
               <p className="mt-1 text-sm text-slate-400">{plan.priceLabel}</p>
               {plan.spotlight && (
                 <div className="mt-4 rounded-xl border border-emerald/40 bg-emerald/10 p-3">
@@ -43,7 +56,7 @@ export function PricingCards({ claim }: { claim?: string | null } = {}) {
               <Link
                 href={`/checkout/${plan.id}${claim ? `?claim=${encodeURIComponent(claim)}` : ""}`}
                 className={`mt-6 block w-full rounded-full px-2 py-2.5 text-center font-medium max-sm:text-sm sm:px-4 transition ${
-                  highlight ? "bg-emerald text-obsidian hover:bg-emerald-dark" : "bg-white/10 text-white hover:bg-white/20"
+                  trial || highlight ? "bg-emerald text-obsidian hover:bg-emerald-dark" : "bg-white/10 text-white hover:bg-white/20"
                 }`}
               >
                 {plan.trialDays ? `Start ${plan.trialDays}-day free trial` : `Get ${plan.name}`}

@@ -5,6 +5,7 @@ import { attachDomain, detachDomain, isValidDomain, isWebsterDomain, slugify } f
 import { getPlan } from "@/lib/plans";
 import { changesFromHtml } from "@/lib/agent";
 import { BRAND_FIELDS, stripChangesNote } from "@/lib/brand";
+import { isWebLink, tidyPhone } from "@/lib/contact-bar";
 import { canBuild, siteRole, sitesCountedFor } from "@/lib/access";
 import { createTransfers, handoverOptions, validEmail } from "@/lib/transfers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -60,9 +61,14 @@ export async function createSite(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
   if (!name) redirect(`/dashboard/new?error=${encodeURIComponent("Give your site a name.")}`);
 
+  // The form checks these too; one that still isn't right is left out rather than losing everything typed.
+  const phone = tidyPhone(String(formData.get("phone") ?? ""));
+  const review = String(formData.get("google_review_url") ?? "").trim().slice(0, 1000);
+
   const { data: site, error } = await createServiceClient()
     .from("sites")
     .insert({
+      brand_kit: { ...(phone ? { phone } : {}), ...(isWebLink(review) ? { google_review_url: review } : {}) },
       owner_id: user.id,
       name,
       slug: slugify(name),
@@ -211,9 +217,10 @@ export async function saveBrandKit(formData: FormData) {
   for (const f of BRAND_FIELDS) {
     const v = String(formData.get(f.key) ?? "").trim().slice(0, 1000);
     if (!v) continue;
-    if ((f.key === "logo_url" || f.key === "google_review_url") && !/^https:\/\/[^\s"'<>]+$/.test(v)) {
+    if ((f.key === "logo_url" || f.key === "google_review_url") && !isWebLink(v)) {
       back(site.id, `error=${encodeURIComponent(`${f.label} must be a link starting with https://`)}#brand-kit`);
     }
+    if (f.key === "phone" && !tidyPhone(v)) back(site.id, `error=${encodeURIComponent("That phone number doesn't look right. Use digits, like (512) 555-0142.")}#brand-kit`);
     kit[f.key] = v;
   }
   await createServiceClient().from("sites").update({ brand_kit: kit }).eq("id", site.id);
