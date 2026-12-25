@@ -47,6 +47,7 @@ try {
   check((await page.locator("text=Renews").count()) === 0 && (await page.locator("text=until you cancel").count()) > 0, "Pricing shows renewal terms");
 
   // 2. Sign up via the trial button (signed-out -> sign-up -> back to checkout)
+  check((await page.locator("[data-trial]:has-text('3 days free')").count()) === 1, "The free trial stands out on Standard, and only there");
   await page.click("text=Start 3-day free trial");
   await page.waitForURL(/\/login\?mode=signup/);
   await page.fill("input[name=full_name]", "Rosa Martinez");
